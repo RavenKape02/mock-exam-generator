@@ -1,6 +1,11 @@
 {
-	"model": "gpt-image-2.5-sunburst",
-	"size": "1024x1024",
-	"background": "transparent",
-	"prompt": "A single isolated cut-out on a transparent background, seen straight from the front: a flower with exactly eight identical rounded petals evenly spaced around a smooth pearl-white centre, petals fading from white at the centre to chalk yellow #E2B13C at the tips, centre pale green. No stem, no leaves. Centred, filling about 80% of the frame. Soft matte 3D clay render, rounded simple forms, smooth surfaces, soft studio light from the upper left, one soft contact shadow. Palette only: chalkboard green #1F8A5B, deep board green #16352B, mint #E1F3E9, chalk yellow #F2D06B, warm white, a little graphite #1D1F24. No purple, violet or lavender. Clean and uncluttered, generous empty space. No text, letters, numbers or symbols on anything. No logos. No people."
+  "model": "bytedance/seedream/v5/flash/text-to-image",
+  "cutout": "fal-ai/bria/background/remove",
+  "prompt": "Isolated on a plain pure white background with nothing else in the frame. Seen straight from the front: a flower with exactly eight identical rounded petals evenly spaced around a smooth pearl-white centre. Petals are solid chalk yellow #F2D06B, a little lighter toward the centre; the centre is pale green. No stem, no leaves. Centred, filling about 80% of the frame. Soft matte 3D clay render, rounded simple forms, smooth satin-matte surfaces with no glossy shine, soft diffuse studio light from the upper left, one soft contact shadow. Palette only: chalkboard green #1F8A5B, deep board green #16352B, mint #E1F3E9, chalk yellow #F2D06B, warm white, a little graphite #1D1F24. No purple, violet or lavender. Clean and uncluttered, generous empty space. No text, letters, numbers or symbols anywhere. No logos. No people.",
+  "image_size": {
+    "width": 1024,
+    "height": 1024
+  },
+  "output_format": "png",
+  "watermark": false
 }
