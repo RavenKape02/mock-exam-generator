@@ -393,7 +393,7 @@
 									direction === 'next' ? 'animate-slide-next' : 'animate-slide-prev'
 								)}
 							>
-								<QuestionStem question={item.question} id="q-stem" />
+								<QuestionStem question={item.question} id="q-stem" priority />
 								<fieldset class="flex flex-col gap-2">
 									<legend class="sr-only">Choose an answer</legend>
 									{#each item.question.options as option, i (option.label)}

@@ -48,6 +48,4 @@ export const SUBJECT_ICONS: Record<SubjectSlug, Component> = {
 	abstract: Shapes
 };
 
-/** Pixel sizes of the figures in static/figures, so images reserve their space. */
-
 export const OPTION_LABELS = ['A', 'B', 'C', 'D'] as const;

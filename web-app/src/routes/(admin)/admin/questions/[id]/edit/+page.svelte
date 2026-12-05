@@ -1,6 +1,6 @@
 <script lang="ts">
 	// A7 Edit question. Prototype: Save and Cancel both return to A4; nothing is stored.
-	import { resolve, asset } from '$app/paths';
+	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import SearchX from '@lucide/svelte/icons/search-x';
 	import Upload from '@lucide/svelte/icons/upload';
@@ -19,7 +19,6 @@
 	import { LEVELS } from '#lib/data/levels.js';
 	import { cn } from '#lib/utils.js';
 	import { OPTION_LABELS } from '#lib/components/admin/format.js';
-	import { figureSize } from '#lib/data/figures.js';
 	import type { PageProps } from './$types';
 
 	let { params }: PageProps = $props();
@@ -115,12 +114,11 @@
 				<Field.Label for="figure-file">Figure</Field.Label>
 				<div class="flex flex-col gap-3 sm:flex-row sm:items-center">
 					{#if q.figure}
-						{@const size = figureSize(q.figure)}
 						<img
-							src={asset(q.figure as Parameters<typeof asset>[0])}
+							src={q.figure.url}
 							alt="Current figure for question {q.id}"
-							width={size.width}
-							height={size.height}
+							width={q.figure.width}
+							height={q.figure.height}
 							loading="lazy"
 							class="h-28 w-auto max-w-full self-start rounded-xl border bg-card object-contain"
 						/>

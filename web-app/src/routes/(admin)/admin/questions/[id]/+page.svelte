@@ -1,6 +1,6 @@
 <script lang="ts">
 	// A4 Question detail, with D5 Remove question.
-	import { resolve, asset } from '$app/paths';
+	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Trash from '@lucide/svelte/icons/trash';
@@ -21,7 +21,6 @@
 	import { LEVELS } from '#lib/data/levels.js';
 	import { cn } from '#lib/utils.js';
 	import { runLabel } from '#lib/components/admin/format.js';
-	import { figureSize } from '#lib/data/figures.js';
 	import type { PageProps } from './$types';
 
 	let { params }: PageProps = $props();
@@ -129,13 +128,12 @@
 			</section>
 
 			{#if q.figure}
-				{@const size = figureSize(q.figure)}
 				<figure class="overflow-hidden rounded-2xl border bg-card">
 					<img
-						src={asset(q.figure as Parameters<typeof asset>[0])}
-						alt="Figure for question {q.id}"
-						width={size.width}
-						height={size.height}
+						src={q.figure.url}
+						alt={q.figure.alt || `Figure for question ${q.id}`}
+						width={q.figure.width}
+						height={q.figure.height}
 						loading="lazy"
 						class="mx-auto h-auto max-h-[26rem] w-auto max-w-full"
 					/>

@@ -46,14 +46,10 @@ export interface PaperQuestion {
 	dependsOn: string | null;
 }
 
-export interface Question {
-	id: string;
-	topic: string;
-	passageId: string | null;
-	stem: string;
-	figure: string | null;
-	options: Option[];
+/** A question with its answer, as review and the admin screens get it. */
+export interface Question extends PaperQuestion {
 	key: string;
+	/** null when nobody has written one yet ("No explanation yet") */
 	explanation: string | null;
 }
 
@@ -128,7 +124,7 @@ export interface AdminQuestion {
 	subject: SubjectSlug;
 	topic: string;
 	stem: string;
-	figure: string | null;
+	figure: FigureRef | null;
 	passageId: string | null;
 	options: Option[];
 	key: string;

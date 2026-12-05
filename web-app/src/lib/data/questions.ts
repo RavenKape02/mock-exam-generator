@@ -3,9 +3,32 @@
 
 import sample from './sample-questions.json';
 import { POOL_SIZE, poolMeta } from './mock.js';
-import type { AdminQuestion, SubjectQuestions, SubjectSlug } from '#lib/types.js';
+import { sampleFigure } from './figures.js';
+import type {
+	AdminQuestion,
+	Passage,
+	Question,
+	SubjectQuestions,
+	SubjectSlug
+} from '#lib/types.js';
 
-export const questionsBySubject = (sample as { subjects: SubjectQuestions[] }).subjects;
+/** The sample file's shape: figures are paths under static/, with no sizes. */
+interface SampleSubject extends Omit<SubjectQuestions, 'questions' | 'passages'> {
+	passages: Omit<Passage, 'title'>[];
+	questions: (Omit<Question, 'figure' | 'dependsOn'> & { figure: string | null })[];
+}
+
+export const questionsBySubject: SubjectQuestions[] = (
+	sample as { subjects: SampleSubject[] }
+).subjects.map((s) => ({
+	...s,
+	passages: s.passages.map((p) => ({ ...p, title: null })),
+	questions: s.questions.map((q) => ({
+		...q,
+		figure: q.figure ? sampleFigure(q.figure) : null,
+		dependsOn: null
+	}))
+}));
 
 export function subjectQuestions(slug: SubjectSlug): SubjectQuestions | undefined {
 	return questionsBySubject.find((s) => s.slug === slug);
