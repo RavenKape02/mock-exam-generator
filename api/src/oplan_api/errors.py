@@ -15,6 +15,7 @@ from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from oplan_api.schemas.common import ErrorBody
@@ -143,6 +144,26 @@ async def _unhandled_handler(_request: Request, exc: Exception) -> JSONResponse:
     return error_response(500, "internal")
 
 
+# Postgres text cannot hold a NUL character. psycopg refuses one in a text
+# parameter before sending it (no SQLSTATE); jsonb refuses "\u0000" with
+# 22P05 (untranslatable_character). Both come from what the client sent.
+UNTRANSLATABLE_CHARACTER = "22P05"
+UNSTORABLE_TEXT_MESSAGE = "Text cannot contain NUL characters."
+
+
+def is_unstorable_text(exc: DataError) -> bool:
+    """Whether the database refused a value only because it held a NUL character."""
+    if getattr(exc.orig, "sqlstate", None) == UNTRANSLATABLE_CHARACTER:
+        return True
+    return "NUL (0x00)" in str(exc.orig)
+
+
+async def _data_error_handler(_request: Request, exc: DataError) -> JSONResponse:
+    if not is_unstorable_text(exc):
+        raise exc  # any other data error is a bug: the unhandled handler answers 500
+    return error_response(422, "validation", UNSTORABLE_TEXT_MESSAGE)
+
+
 def _status_phrase(status_code: int) -> str:
     try:
         return HTTPStatus(status_code).phrase
@@ -155,4 +176,5 @@ def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(AppError, _app_error_handler)
     app.add_exception_handler(RequestValidationError, _validation_handler)
     app.add_exception_handler(StarletteHTTPException, _http_exception_handler)
+    app.add_exception_handler(DataError, _data_error_handler)
     app.add_exception_handler(Exception, _unhandled_handler)

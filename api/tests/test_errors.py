@@ -1,9 +1,12 @@
 from collections.abc import Iterator
 
+import psycopg
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
+from psycopg.errors import NumericValueOutOfRange, UntranslatableCharacter
 from pydantic import BaseModel
+from sqlalchemy.exc import DataError
 
 from oplan_api.errors import AppError, default_message, register_error_handlers
 
@@ -49,6 +52,20 @@ def error_client() -> Iterator[TestClient]:
     @app.get("/boom")
     def boom() -> None:
         raise RuntimeError("secret internals")
+
+    @app.get("/nul-text")
+    def nul_text() -> None:
+        # What psycopg raises, before sending anything, for a NUL in a text parameter.
+        orig = psycopg.DataError("PostgreSQL text fields cannot contain NUL (0x00) bytes")
+        raise DataError("SELECT 1", {}, orig)
+
+    @app.get("/nul-json")
+    def nul_json() -> None:
+        raise DataError("SELECT 1", {}, UntranslatableCharacter("unsupported Unicode escape"))
+
+    @app.get("/out-of-range")
+    def out_of_range() -> None:
+        raise DataError("SELECT 1", {}, NumericValueOutOfRange("secret internals"))
 
     with TestClient(app, raise_server_exceptions=False) as client:
         yield client
@@ -127,6 +144,28 @@ def test_unhandled_error_hides_internals(error_client: TestClient) -> None:
         "message": "Something went wrong on our side. Please try again.",
         "details": {},
     }
+    assert "secret internals" not in response.text
+
+
+@pytest.mark.parametrize("path", ["/nul-text", "/nul-json"])
+def test_a_nul_character_the_database_refuses_is_a_validation_error(
+    error_client: TestClient, path: str
+) -> None:
+    response = error_client.get(path)
+
+    assert response.status_code == 422
+    assert response.json() == {
+        "code": "validation",
+        "message": "Text cannot contain NUL characters.",
+        "details": {},
+    }
+
+
+def test_any_other_data_error_is_still_internal(error_client: TestClient) -> None:
+    response = error_client.get("/out-of-range")
+
+    assert response.status_code == 500
+    assert response.json()["code"] == "internal"
     assert "secret internals" not in response.text
 
 
