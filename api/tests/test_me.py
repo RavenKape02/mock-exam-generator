@@ -10,12 +10,30 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from oplan_api.config import Settings
-from oplan_api.models import Exam, UsageDay, User
+from oplan_api.models import (
+    Answer,
+    Exam,
+    ExamItem,
+    ExamSection,
+    ExamSubjectScore,
+    ExamTopicResult,
+    SeenQuestion,
+    UsageDay,
+    User,
+)
 from oplan_api.models.users import QUESTION_COUNTS
 from oplan_api.schemas.me import QuestionCount
 from oplan_api.services.timeutil import local_day, utc_now
 from tests.conftest import make_settings
-from tests.factories import make_exam, make_user
+from tests.factories import (
+    add_item,
+    add_section,
+    make_exam,
+    make_question,
+    make_topic,
+    make_user,
+    seeded_subject,
+)
 from tests.tokens import TokenFactory
 
 ADMIN_ID = "user_admin1"
@@ -306,3 +324,67 @@ def test_delete_me_leaves_other_users_alone(
     delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"})
 
     assert rows_for(db_session, other.clerk_id) == (1, 1, 0)
+
+
+def test_delete_me_removes_a_graded_exam_with_all_its_rows(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, doomed: User, clerk_calls
+) -> None:
+    subject = seeded_subject(db_session)
+    topic = make_topic(db_session, subject)
+    question = make_question(db_session, topic)
+    exam = make_exam(
+        db_session, doomed, status="done", submitted_at=func.now(), submit_reason="submit"
+    )
+    add_section(db_session, exam, subject)
+    add_item(db_session, exam, question, 0)
+    now = utc_now()
+    db_session.add_all(
+        [
+            Answer(
+                exam_id=exam.id,
+                position=0,
+                question_id=question.id,
+                chosen="A",
+                key="B",
+                is_correct=False,
+            ),
+            ExamSubjectScore(exam_id=exam.id, subject_id=subject.id, correct=0, total=1),
+            ExamTopicResult(
+                exam_id=exam.id,
+                user_id=doomed.clerk_id,
+                subject_id=subject.id,
+                topic_id=topic.id,
+                correct=0,
+                total=1,
+            ),
+            SeenQuestion(
+                user_id=doomed.clerk_id,
+                question_id=question.id,
+                first_seen_at=now,
+                last_seen_at=now,
+            ),
+        ]
+    )
+    db_session.flush()
+    clerk_calls(lambda _request: httpx.Response(200))
+
+    response = delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"})
+
+    assert response.status_code == 204
+    db_session.expunge_all()
+    for model in (ExamSection, ExamItem, Answer, ExamSubjectScore, ExamTopicResult):
+        assert (
+            db_session.scalar(
+                select(func.count()).select_from(model).where(model.exam_id == exam.id)
+            )
+            == 0
+        ), model.__name__
+    assert (
+        db_session.scalar(
+            select(func.count())
+            .select_from(SeenQuestion)
+            .where(SeenQuestion.user_id == doomed.clerk_id)
+        )
+        == 0
+    )
+    assert rows_for(db_session, doomed.clerk_id) == (0, 0, 0)
