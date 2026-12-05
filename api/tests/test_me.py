@@ -1,0 +1,308 @@
+from collections.abc import Callable, Iterator
+from datetime import date
+from typing import get_args
+
+import httpx
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from oplan_api.config import Settings
+from oplan_api.models import Exam, UsageDay, User
+from oplan_api.models.users import QUESTION_COUNTS
+from oplan_api.schemas.me import QuestionCount
+from oplan_api.services.timeutil import local_day, utc_now
+from tests.conftest import make_settings
+from tests.factories import make_exam, make_user
+from tests.tokens import TokenFactory
+
+ADMIN_ID = "user_admin1"
+FAKE_SECRET = "made-up-clerk-secret"
+
+
+@pytest.fixture
+def settings() -> Settings:
+    return make_settings(admin_clerk_ids=ADMIN_ID, clerk_secret_key=FAKE_SECRET)
+
+
+def today() -> date:
+    return local_day(utc_now(), make_settings().tz)
+
+
+# --- GET /api/me ------------------------------------------------------------
+
+
+def test_me_needs_a_token(auth_client: TestClient) -> None:
+    response = auth_client.get("/api/me")
+
+    assert response.status_code == 401
+    assert response.json()["code"] == "unauthenticated"
+
+
+def test_me_for_a_new_student(auth_client: TestClient, tokens: TokenFactory) -> None:
+    response = auth_client.get("/api/me", headers=tokens.headers("user_fresh1"))
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["role"] == "student"
+    assert body["isTestAccount"] is False
+    assert body["settings"] == {"defaultCount": 60, "timerOnByDefault": True}
+    assert body["examCount"] == 0
+    usage = body["usage"]
+    assert usage["usedToday"] == 0
+    assert usage["dailyLimit"] == 1200
+    assert usage["left"] == 1200
+    assert usage["resetsAt"].endswith("T00:00:00+08:00")
+
+
+def test_me_says_admin_for_listed_ids(auth_client: TestClient, tokens: TokenFactory) -> None:
+    assert auth_client.get("/api/me", headers=tokens.headers(ADMIN_ID)).json()["role"] == "admin"
+
+
+def test_me_reports_usage_test_flag_and_done_exams(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session
+) -> None:
+    user = make_user(db_session, clerk_id="user_busy1", is_test_account=True)
+    db_session.add(UsageDay(user_id=user.clerk_id, day=today(), questions=240))
+    make_exam(db_session, user, status="done", submitted_at=func.now(), submit_reason="submit")
+    make_exam(db_session, user, status="done", submitted_at=func.now(), submit_reason="submit")
+    make_exam(db_session, user, status="abandoned", abandoned_at=func.now())
+    make_exam(db_session, user)  # in progress
+
+    body = auth_client.get("/api/me", headers=tokens.headers("user_busy1")).json()
+
+    assert body["isTestAccount"] is True
+    assert body["usage"]["usedToday"] == 240
+    assert body["usage"]["left"] == 960
+    assert body["examCount"] == 2
+
+
+def test_me_never_returns_personal_data(auth_client: TestClient, tokens: TokenFactory) -> None:
+    body = auth_client.get("/api/me", headers=tokens.headers("user_private1")).json()
+
+    assert set(body) == {"role", "isTestAccount", "settings", "usage", "examCount"}
+
+
+# --- PATCH /api/me/settings -------------------------------------------------
+
+
+def test_question_count_choices_match_the_database() -> None:
+    assert get_args(QuestionCount) == QUESTION_COUNTS
+
+
+def test_patch_settings_changes_both_fields(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session
+) -> None:
+    response = auth_client.patch(
+        "/api/me/settings",
+        headers=tokens.headers("user_set1"),
+        json={"defaultCount": 20, "timerOnByDefault": False},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"defaultCount": 20, "timerOnByDefault": False}
+    user = db_session.get(User, "user_set1", populate_existing=True)
+    assert user is not None
+    assert (user.default_count, user.timer_on_by_default) == (20, False)
+
+
+def test_patch_settings_leaves_unsent_fields_alone(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session
+) -> None:
+    make_user(db_session, clerk_id="user_set2", default_count=30, timer_on_by_default=False)
+
+    response = auth_client.patch(
+        "/api/me/settings", headers=tokens.headers("user_set2"), json={"defaultCount": 50}
+    )
+
+    assert response.json() == {"defaultCount": 50, "timerOnByDefault": False}
+
+
+def test_an_empty_patch_changes_nothing(auth_client: TestClient, tokens: TokenFactory) -> None:
+    response = auth_client.patch("/api/me/settings", headers=tokens.headers("user_set3"), json={})
+
+    assert response.status_code == 200
+    assert response.json() == {"defaultCount": 60, "timerOnByDefault": True}
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"defaultCount": 25},
+        {"defaultCount": "20"},
+        {"defaultCount": None},
+        {"timerOnByDefault": None},
+        {"timerOnByDefault": "yes"},
+        {"timerOnByDefault": 1},
+        {"theme": "dark"},
+    ],
+)
+def test_bad_settings_are_422(auth_client: TestClient, tokens: TokenFactory, body: dict) -> None:
+    response = auth_client.patch("/api/me/settings", headers=tokens.headers("user_set4"), json=body)
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation"
+
+
+def test_patch_settings_needs_a_token(auth_client: TestClient) -> None:
+    response = auth_client.patch("/api/me/settings", json={"defaultCount": 20})
+
+    assert response.status_code == 401
+
+
+# --- DELETE /api/me ---------------------------------------------------------
+
+Handler = Callable[[httpx.Request], httpx.Response]
+
+
+@pytest.fixture
+def clerk_calls(auth_app: FastAPI) -> Iterator[Callable[[Handler], list[httpx.Request]]]:
+    """Point the app's HTTP client at a fake Clerk; returns the requests it received."""
+    clients: list[httpx.Client] = []
+
+    def use(handler: Handler) -> list[httpx.Request]:
+        seen: list[httpx.Request] = []
+
+        def record(request: httpx.Request) -> httpx.Response:
+            seen.append(request)
+            return handler(request)
+
+        client = httpx.Client(transport=httpx.MockTransport(record))
+        clients.append(client)
+        auth_app.state.http_client = client
+        return seen
+
+    yield use
+    for client in clients:
+        client.close()
+
+
+def delete_me(client: TestClient, tokens: TokenFactory, sub: str, body: object) -> httpx.Response:
+    return client.request("DELETE", "/api/me", headers=tokens.headers(sub), json=body)
+
+
+def rows_for(db_session: Session, user_id: str) -> tuple[int, int, int]:
+    def count(model: type, column: object) -> int:
+        return db_session.scalar(select(func.count()).select_from(model).where(column == user_id))
+
+    return (
+        count(User, User.clerk_id),
+        count(Exam, Exam.user_id),
+        count(UsageDay, UsageDay.user_id),
+    )
+
+
+@pytest.fixture
+def doomed(db_session: Session) -> User:
+    user = make_user(db_session, clerk_id="user_doomed1")
+    db_session.add(UsageDay(user_id=user.clerk_id, day=today(), questions=60))
+    make_exam(db_session, user, status="done", submitted_at=func.now(), submit_reason="submit")
+    return user
+
+
+def test_delete_me_removes_every_row_and_the_clerk_user(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, doomed: User, clerk_calls
+) -> None:
+    seen = clerk_calls(lambda _request: httpx.Response(200, json={"deleted": True}))
+
+    response = delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"})
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert rows_for(db_session, doomed.clerk_id) == (0, 0, 0)
+    [request] = seen
+    assert request.method == "DELETE"
+    assert str(request.url) == "https://api.clerk.com/v1/users/user_doomed1"
+    assert request.headers["authorization"] == f"Bearer {FAKE_SECRET}"
+
+
+def test_delete_me_counts_a_clerk_404_as_done(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, doomed: User, clerk_calls
+) -> None:
+    clerk_calls(lambda _request: httpx.Response(404, json={"errors": []}))
+
+    response = delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"})
+
+    assert response.status_code == 204
+    assert rows_for(db_session, doomed.clerk_id) == (0, 0, 0)
+
+
+def refuse(_request: httpx.Request) -> httpx.Response:
+    return httpx.Response(500, json={"errors": [{"message": "made up"}]})
+
+
+def time_out(request: httpx.Request) -> httpx.Response:
+    raise httpx.ConnectTimeout("made up", request=request)
+
+
+@pytest.mark.parametrize("handler", [refuse, time_out], ids=["clerk 500", "clerk timeout"])
+def test_delete_me_rolls_back_when_clerk_fails(
+    auth_client: TestClient,
+    tokens: TokenFactory,
+    db_session: Session,
+    doomed: User,
+    clerk_calls,
+    handler: Handler,
+) -> None:
+    clerk_calls(handler)
+
+    response = delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"})
+
+    assert response.status_code == 502
+    assert response.json()["code"] == "clerk_failed"
+    assert FAKE_SECRET not in response.text
+    assert rows_for(db_session, doomed.clerk_id) == (1, 1, 1)
+
+
+def test_delete_me_without_a_secret_key_deletes_nothing(
+    auth_app: FastAPI, tokens: TokenFactory, db_session: Session, doomed: User, clerk_calls
+) -> None:
+    auth_app.state.settings = make_settings()
+    seen = clerk_calls(lambda _request: httpx.Response(200))
+    with TestClient(auth_app) as client:
+        response = delete_me(client, tokens, doomed.clerk_id, {"confirm": "DELETE"})
+
+    assert response.status_code == 502
+    assert seen == []
+    assert rows_for(db_session, doomed.clerk_id) == (1, 1, 1)
+
+
+@pytest.mark.parametrize("body", [{}, {"confirm": "delete"}, {"confirm": "yes"}, None])
+def test_delete_me_needs_the_confirm_word(
+    auth_client: TestClient,
+    tokens: TokenFactory,
+    db_session: Session,
+    doomed: User,
+    clerk_calls,
+    body,
+) -> None:
+    seen = clerk_calls(lambda _request: httpx.Response(200))
+
+    response = delete_me(auth_client, tokens, doomed.clerk_id, body)
+
+    assert response.status_code == 422
+    assert seen == []
+    assert rows_for(db_session, doomed.clerk_id) == (1, 1, 1)
+
+
+def test_delete_me_needs_a_token(auth_client: TestClient, clerk_calls) -> None:
+    seen = clerk_calls(lambda _request: httpx.Response(200))
+
+    response = auth_client.request("DELETE", "/api/me", json={"confirm": "DELETE"})
+
+    assert response.status_code == 401
+    assert seen == []
+
+
+def test_delete_me_leaves_other_users_alone(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, doomed: User, clerk_calls
+) -> None:
+    other = make_user(db_session, clerk_id="user_bystander1")
+    make_exam(db_session, other)
+    clerk_calls(lambda _request: httpx.Response(200))
+
+    delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"})
+
+    assert rows_for(db_session, other.clerk_id) == (1, 1, 0)
