@@ -49,10 +49,10 @@
 				</InputOTP.Root>
 			</Field.Field>
 
-			<Button type="submit" class="h-11 w-full rounded-full text-[0.9375rem]">Verify email</Button>
+			<Button type="submit" class="h-11 w-full rounded-full text-base">Verify email</Button>
 
 			<div
-				class="flex min-h-11 flex-wrap items-center justify-center gap-x-1 text-sm text-muted-foreground"
+				class="flex min-h-11 flex-wrap items-center justify-center gap-x-1 text-base text-muted-foreground"
 			>
 				{#if resent}
 					<span class="inline-flex items-center gap-1.5 text-success" role="status">
