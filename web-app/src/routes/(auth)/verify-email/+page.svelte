@@ -4,13 +4,19 @@
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Check from '@lucide/svelte/icons/check';
 	import MailCheck from '@lucide/svelte/icons/mail-check';
-	import { REGEXP_ONLY_DIGITS } from 'bits-ui';
 	import AuthHeading from '#lib/components/auth/AuthHeading.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
-	import * as InputOTP from '#lib/components/ui/input-otp/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
 
 	let code = $state('');
+
+	// One native field: pasting, autofill from the email app and the phone's number pad all
+	// work without a library. Anything that is not a digit is dropped as the student types.
+	function oninput(event: Event & { currentTarget: HTMLInputElement }) {
+		code = event.currentTarget.value.replace(/\D/g, '').slice(0, 6);
+		event.currentTarget.value = code;
+	}
 	let resent = $state(false);
 
 	// Prototype: any code works.
@@ -35,18 +41,17 @@
 		<Field.Group>
 			<Field.Field>
 				<Field.Label for="code">6-digit code</Field.Label>
-				<InputOTP.Root maxlength={6} inputId="code" pattern={REGEXP_ONLY_DIGITS} bind:value={code}>
-					{#snippet children({ cells })}
-						<InputOTP.Group class="w-full">
-							{#each cells as cell, i (i)}
-								<InputOTP.Slot
-									{cell}
-									class="h-13 min-w-0 flex-1 bg-card text-xl font-medium tabular-nums first:rounded-l-xl last:rounded-r-xl"
-								/>
-							{/each}
-						</InputOTP.Group>
-					{/snippet}
-				</InputOTP.Root>
+				<Input
+					id="code"
+					name="code"
+					value={code}
+					{oninput}
+					inputmode="numeric"
+					autocomplete="one-time-code"
+					maxlength={6}
+					spellcheck={false}
+					class="h-14 rounded-xl bg-card pl-[0.6em] text-center text-2xl font-medium tracking-[0.6em] tabular-nums md:text-2xl"
+				/>
 			</Field.Field>
 
 			<Button type="submit" class="h-11 w-full rounded-full text-base">Verify email</Button>
