@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from oplan_api.config import Settings
 from oplan_api.db import get_db, normalize_database_url
 from oplan_api.main import create_app
+from tests.tokens import TokenFactory
 
 API_DIR = Path(__file__).resolve().parents[1]
 # The compose Postgres (compose.yaml). Its throwaway login exists only there.
@@ -164,4 +165,23 @@ def db_app(app: FastAPI, db_session: Session) -> Iterator[FastAPI]:
 @pytest.fixture
 def db_client(db_app: FastAPI) -> Iterator[TestClient]:
     with TestClient(db_app) as test_client:
+        yield test_client
+
+
+@pytest.fixture(scope="session")
+def tokens() -> TokenFactory:
+    """Mints made-up Clerk session tokens (one key pair per test run)."""
+    return TokenFactory()
+
+
+@pytest.fixture
+def auth_app(db_app: FastAPI, tokens: TokenFactory) -> FastAPI:
+    """The database app, trusting ``tokens`` instead of Clerk's JWKS."""
+    db_app.state.clerk_verifier = tokens.verifier()
+    return db_app
+
+
+@pytest.fixture
+def auth_client(auth_app: FastAPI) -> Iterator[TestClient]:
+    with TestClient(auth_app) as test_client:
         yield test_client
