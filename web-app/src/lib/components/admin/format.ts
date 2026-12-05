@@ -12,12 +12,12 @@ const dateFormat = new Intl.DateTimeFormat('en-US', {
 	month: 'short',
 	day: 'numeric',
 	year: 'numeric',
-	timeZone: 'UTC'
+	timeZone: 'Asia/Manila'
 });
 
-/** "2026-10-30" → "Oct 30, 2026" */
+/** "2026-10-30" or an ISO timestamp → "Oct 30, 2026", in Manila time */
 export function formatDate(iso: string): string {
-	return dateFormat.format(new Date(`${iso}T00:00:00Z`));
+	return dateFormat.format(new Date(iso));
 }
 
 export function formatNumber(n: number): string {

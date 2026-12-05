@@ -3,21 +3,22 @@ import { SUBJECTS, latestDone } from '#lib/data/mock.js';
 import { topicsFor } from '#lib/data/topics.js';
 import type { ExamLevel, ExamRecord, SubjectSlug } from '#lib/types.js';
 
-// Dates in mock data are plain ISO days, so format them in UTC to avoid an off-by-one day.
+// Dates show in Manila time, the study's time zone (the daily limit resets at Manila midnight).
+// A plain ISO day ("2026-10-29") parses as UTC midnight, which is the same day in Manila.
 const shortFmt = new Intl.DateTimeFormat('en-US', {
 	month: 'short',
 	day: 'numeric',
-	timeZone: 'UTC'
+	timeZone: 'Asia/Manila'
 });
 const longFmt = new Intl.DateTimeFormat('en-US', {
 	month: 'long',
 	day: 'numeric',
 	year: 'numeric',
-	timeZone: 'UTC'
+	timeZone: 'Asia/Manila'
 });
 const numberFmt = new Intl.NumberFormat('en-US');
 
-/** "Oct 29" */
+/** "Oct 29", from an ISO day or timestamp */
 export const shortDate = (iso: string) => shortFmt.format(new Date(iso));
 /** "October 29, 2026" */
 export const longDate = (iso: string) => longFmt.format(new Date(iso));
