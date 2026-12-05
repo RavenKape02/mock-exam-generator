@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Attachment } from 'svelte/attachments';
+	import { ApiError } from '#lib/api/client.js';
 	import { getClerkUI } from '#lib/auth/clerk.js';
 
 	let { mode }: { mode: 'sign-in' | 'sign-up' } = $props();
@@ -27,7 +28,11 @@
 			.catch((error: unknown) => {
 				if (cancelled) return;
 				status = 'error';
-				message = error instanceof Error ? error.message : 'Something went wrong.';
+				// API errors (the keys come from /api/public-config) already say what to do.
+				message =
+					error instanceof ApiError
+						? error.message
+						: `${error instanceof Error ? error.message : 'Something went wrong.'} Check your connection, then refresh the page.`;
 			});
 
 		return () => {
@@ -63,7 +68,7 @@
 		>
 	{:else if status === 'error'}
 		<p class="text-base text-danger" role="alert">
-			{message} Check your connection, then refresh the page.
+			{message}
 		</p>
 	{/if}
 	<div {@attach clerkScreen}></div>

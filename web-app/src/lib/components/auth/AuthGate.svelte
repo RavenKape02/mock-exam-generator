@@ -47,7 +47,11 @@
 		} catch (error) {
 			// A 401 is already on its way to the log-in page.
 			if (error instanceof ApiError && error.status === 401) return;
-			message = error instanceof Error ? error.message : 'Something went wrong.';
+			// API errors are whole sentences that already say what to do; others get the advice added.
+			message =
+				error instanceof ApiError
+					? error.message
+					: `${error instanceof Error ? error.message : 'Something went wrong.'} Check your connection, then try again.`;
 			status = 'error';
 		}
 	}
@@ -80,7 +84,7 @@
 			<Empty.Header>
 				<Empty.Media variant="icon"><CloudOff /></Empty.Media>
 				<Empty.Title>We could not open this page</Empty.Title>
-				<Empty.Description>{message} Check your connection, then try again.</Empty.Description>
+				<Empty.Description>{message}</Empty.Description>
 			</Empty.Header>
 			<Empty.Content>
 				<Button onclick={check} class="h-11 rounded-full px-5">Try again</Button>
