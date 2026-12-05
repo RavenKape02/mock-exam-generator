@@ -20,3 +20,12 @@ class ErrorBody(ApiModel):
     code: str
     message: str
     details: dict[str, Any] = Field(default_factory=dict)
+
+
+class FigureRef(ApiModel):
+    """A figure the browser loads straight from the public figures domain."""
+
+    url: str
+    width: int
+    height: int
+    alt: str | None = None
