@@ -119,7 +119,10 @@
 					class="grid gap-2.5 @md:grid-cols-2"
 				>
 					{#each EXAMS as e (e.name)}
-						<Field.Label for="exam-{e.name}" class="has-[>[data-slot=field]]:rounded-2xl">
+						<Field.Label
+							for="exam-{e.name.replace(' ', '-')}"
+							class="has-[>[data-slot=field]]:rounded-2xl"
+						>
 							<Field.Field orientation="horizontal" class="min-h-16 p-3.5!">
 								<Field.Content>
 									<Field.Title>
@@ -130,7 +133,11 @@
 										{EXAM_SUBJECTS[e.name].map((s) => SUBJECTS[s].name).join(', ')}
 									</Field.Description>
 								</Field.Content>
-								<RadioGroup.Item value={e.name} id="exam-{e.name}" />
+								<RadioGroup.Item
+									value={e.name}
+									id="exam-{e.name.replace(' ', '-')}"
+									aria-label={e.name}
+								/>
 							</Field.Field>
 						</Field.Label>
 					{/each}
@@ -176,7 +183,11 @@
 											{SUBJECTS[slug].name}
 										</Field.Title>
 									</Field.Content>
-									<RadioGroup.Item value={slug} id="subject-{slug}" />
+									<RadioGroup.Item
+										value={slug}
+										id="subject-{slug}"
+										aria-label={SUBJECTS[slug].name}
+									/>
 								</Field.Field>
 							</Field.Label>
 						{/each}
@@ -226,7 +237,7 @@
 			<!-- Timer -->
 			<Field.Field orientation="horizontal" class="rounded-2xl bg-muted p-3.5">
 				<Field.Content>
-					<Field.Label for="timer">Timer</Field.Label>
+					<Field.Label for="timer" id="timer-label">Timer</Field.Label>
 					<Field.Description class="text-xs">
 						{#if timed}
 							{Math.round((count / 60) * MINUTES_PER_60)} minutes for each subject. You can turn it off
@@ -236,7 +247,7 @@
 						{/if}
 					</Field.Description>
 				</Field.Content>
-				<Switch id="timer" bind:checked={timed} />
+				<Switch id="timer" aria-labelledby="timer-label" bind:checked={timed} />
 			</Field.Field>
 		</Field.Group>
 	</Panel>
