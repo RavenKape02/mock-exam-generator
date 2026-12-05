@@ -8,7 +8,7 @@ from oplan_api.models.bank import Figure, Passage, Question
 from oplan_api.models.base import Base
 from oplan_api.models.catalog import Level, Section, Source, Subject, Topic
 from oplan_api.models.exams import Answer, Exam, ExamItem, ExamSection
-from oplan_api.models.generation import GenerationItem, GenerationRun
+from oplan_api.models.generation import Fallback, GenerationItem, GenerationRun, RunBankItem
 from oplan_api.models.results import ExamSubjectScore, ExamTopicResult, SeenQuestion
 from oplan_api.models.users import UsageDay, User
 
@@ -20,12 +20,14 @@ __all__ = [
     "ExamSection",
     "ExamSubjectScore",
     "ExamTopicResult",
+    "Fallback",
     "Figure",
     "GenerationItem",
     "GenerationRun",
     "Level",
     "Passage",
     "Question",
+    "RunBankItem",
     "Section",
     "SeenQuestion",
     "Source",

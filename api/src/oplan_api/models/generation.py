@@ -17,6 +17,7 @@ from sqlalchemy import (
     Integer,
     SmallInteger,
     Text,
+    func,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
@@ -85,3 +86,28 @@ class GenerationItem(Base):
     human_answer: Mapped[str | None] = mapped_column(CHAR(1))
     human_note: Mapped[str | None] = mapped_column(Text)
     labelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Fallback(Base):
+    """The bank question that replaced one flagged generated question."""
+
+    __tablename__ = "fallbacks"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    run_id: Mapped[str] = mapped_column(Text, ForeignKey("generation_runs.id"))
+    flagged_item_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("generation_items.id"), unique=True
+    )
+    bank_question_id: Mapped[str] = mapped_column(Text, ForeignKey("questions.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RunBankItem(Base):
+    """A figure question a run took straight from the bank (not a fallback)."""
+
+    __tablename__ = "run_bank_items"
+    __table_args__ = (CheckConstraint("reason IN ('figure', 'picture_passage')", name="reason"),)
+
+    run_id: Mapped[str] = mapped_column(Text, ForeignKey("generation_runs.id"), primary_key=True)
+    question_id: Mapped[str] = mapped_column(Text, ForeignKey("questions.id"), primary_key=True)
+    reason: Mapped[str] = mapped_column(Text)  # 'figure' | 'picture_passage'
