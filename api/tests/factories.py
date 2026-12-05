@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from oplan_api.models import Level, Question, Subject, Topic, User
+from oplan_api.models import Exam, Level, Question, Subject, Topic, User
 
 _ids = count(1)
 
@@ -61,3 +61,20 @@ def make_user(session: Session, **fields: Any) -> User:
     session.add(user)
     session.flush()
     return user
+
+
+def make_exam(session: Session, user: User, **fields: Any) -> Exam:
+    """A full college exam in progress, unless ``fields`` say otherwise."""
+    values: dict[str, Any] = {
+        "level_id": seeded_subject(session).level_id,
+        "type": "full",
+        "per_subject": 10,
+        "timed": True,
+        "question_count": 40,
+        "seed": 12345,
+    }
+    values.update(fields)
+    exam = Exam(user_id=user.clerk_id, **values)
+    session.add(exam)
+    session.flush()
+    return exam

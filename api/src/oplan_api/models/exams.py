@@ -1,0 +1,94 @@
+"""Exams as built and taken: the exam, its sections, items and answers."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    SmallInteger,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from oplan_api.models.base import Base
+from oplan_api.models.users import QUESTION_COUNTS_SQL
+
+
+class Exam(Base):
+    """One exam a user started.
+
+    The daily limit is charged when it starts. ``exams_one_in_progress`` allows
+    a single in-progress exam per user (resume or abandon). Only a submit sets
+    ``status = 'done'`` and marks its questions as seen; an abandoned exam
+    does not. The timer runs on the client; the server keeps the start
+    (``created_at``) and submit times.
+    """
+
+    __tablename__ = "exams"
+    __table_args__ = (
+        CheckConstraint("type IN ('full', 'subject')", name="type"),
+        CheckConstraint(f"per_subject IN ({QUESTION_COUNTS_SQL})", name="per_subject"),
+        CheckConstraint("status IN ('in_progress', 'done', 'abandoned')", name="status"),
+        CheckConstraint("question_count > 0", name="question_count"),
+        CheckConstraint("submit_reason IN ('submit', 'time-up')", name="submit_reason"),
+        CheckConstraint("ms_left >= 0", name="ms_left"),
+        CheckConstraint("(type = 'subject') = (subject_id IS NOT NULL)", name="subject_id"),
+        CheckConstraint("(status = 'done') = (submitted_at IS NOT NULL)", name="submitted_at"),
+        CheckConstraint("(status = 'abandoned') = (abandoned_at IS NOT NULL)", name="abandoned_at"),
+        Index("exams_user_idx", "user_id", text("created_at DESC")),
+        Index(
+            "exams_one_in_progress",
+            "user_id",
+            unique=True,
+            postgresql_where=text("status = 'in_progress'"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID, primary_key=True, server_default=func.gen_random_uuid()
+    )
+    user_id: Mapped[str] = mapped_column(Text, ForeignKey("users.clerk_id", ondelete="CASCADE"))
+    level_id: Mapped[int] = mapped_column(SmallInteger, ForeignKey("levels.id"))
+    type: Mapped[str] = mapped_column(Text)  # 'full' | 'subject'
+    subject_id: Mapped[int | None] = mapped_column(SmallInteger, ForeignKey("subjects.id"))
+    per_subject: Mapped[int] = mapped_column(SmallInteger)
+    timed: Mapped[bool] = mapped_column(Boolean)  # timer on when the exam started
+    status: Mapped[str] = mapped_column(Text, server_default=text("'in_progress'"))
+    question_count: Mapped[int] = mapped_column(SmallInteger)
+    seed: Mapped[int] = mapped_column(BigInteger)  # RNG seed used to pick and order
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    abandoned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    submit_reason: Mapped[str | None] = mapped_column(Text)  # 'submit' | 'time-up'
+    ms_left: Mapped[int | None] = mapped_column(Integer)
+    # {answers, flags, current, startedSubjects, timerOn}, saved while the exam runs.
+    progress: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'"))
+    progress_saved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ExamSection(Base):
+    """One subject block of an exam, in the order it is taken."""
+
+    __tablename__ = "exam_sections"
+    __table_args__ = (UniqueConstraint("exam_id", "subject_id"),)
+
+    exam_id: Mapped[uuid.UUID] = mapped_column(
+        UUID, ForeignKey("exams.id", ondelete="CASCADE"), primary_key=True
+    )
+    position: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    subject_id: Mapped[int] = mapped_column(SmallInteger, ForeignKey("subjects.id"))
+    question_count: Mapped[int] = mapped_column(SmallInteger)
+    minutes: Mapped[int] = mapped_column(SmallInteger)
