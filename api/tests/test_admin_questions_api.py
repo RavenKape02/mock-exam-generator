@@ -390,6 +390,44 @@ def test_editing_an_unknown_question_is_404(
     assert response.status_code == 404
 
 
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"stem": "Two\u0000plus two?"},
+        {"options": [{"label": "A", "text": "3\u0000"}, {"label": "B", "text": "4"}]},
+    ],
+)
+def test_an_edit_with_a_nul_character_is_refused(
+    auth_client: TestClient,
+    tokens: TokenFactory,
+    db_session: Session,
+    topic: Topic,
+    overrides: dict[str, Any],
+) -> None:
+    question = make_question(db_session, topic)
+    body = edit_body(topic, key="A", **overrides)
+
+    response = auth_client.patch(
+        f"/api/admin/questions/{question.id}", json=body, headers=tokens.headers(ADMIN_ID)
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation"
+
+
+@pytest.mark.parametrize(
+    "path",
+    ["/questions?cursor=AA", "/questions?q=a%00b", "/questions/a%00b", "/runs/a%00b"],
+)
+def test_a_nul_character_in_the_url_is_refused(
+    auth_client: TestClient, tokens: TokenFactory, path: str
+) -> None:
+    response = auth_client.get(f"/api/admin{path}", headers=tokens.headers(ADMIN_ID))
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation"
+
+
 # --- remove and restore -------------------------------------------------------
 
 
