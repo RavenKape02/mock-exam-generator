@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from oplan_api.models import Exam, ExamSubjectScore, Level, Subject
@@ -39,7 +39,8 @@ def subject_trends(
         select(
             ExamSubjectScore.subject_id,
             Exam.id,
-            Exam.submitted_at,
+            # Done exams always have a submit time; coalesce keeps the type non-null.
+            func.coalesce(Exam.submitted_at, Exam.created_at),
             ExamSubjectScore.correct,
             ExamSubjectScore.total,
         )
