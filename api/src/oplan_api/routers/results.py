@@ -1,4 +1,4 @@
-"""Grading and results: submitting an exam.
+"""Grading and results: submitting an exam and reading its result.
 
 Every route answers 404 for an exam that is missing or belongs to someone
 else (``exam_or_404``), so exam ids cannot be probed.
@@ -11,11 +11,14 @@ from fastapi import APIRouter
 from oplan_api.auth.deps import CurrentUser
 from oplan_api.db import DbSession
 from oplan_api.deps import AppSettings
+from oplan_api.errors import AppError
 from oplan_api.routers.taking import exam_abandoned, exam_or_404
 from oplan_api.schemas.exam_record import ExamRecord
+from oplan_api.schemas.results import ExamDetail
 from oplan_api.schemas.submit import SubmitExam
 from oplan_api.services.exam_state import ExamAbandonedError
 from oplan_api.services.records import exam_record
+from oplan_api.services.scoring import previous_score
 from oplan_api.services.submit import submit_exam
 
 router = APIRouter(tags=["exams"])
@@ -38,3 +41,16 @@ def submit(
         raise exam_abandoned() from None
     db.commit()
     return exam_record(db, exam, settings.tz)
+
+
+@router.get("/exams/{exam_id}")
+def read_exam(exam_id: str, user: CurrentUser, db: DbSession, settings: AppSettings) -> ExamDetail:
+    """One exam's record and the score of the last done exam like it.
+
+    An abandoned exam has no record and is not found, as in the exam list.
+    """
+    exam = exam_or_404(db, user.clerk_id, exam_id)
+    if exam.status == "abandoned":
+        raise AppError(404, "not_found", "We could not find that exam.")
+    record = exam_record(db, exam, settings.tz)
+    return ExamDetail(**dict(record), previous=previous_score(db, exam, settings.tz))
