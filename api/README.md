@@ -55,6 +55,26 @@ uv run alembic downgrade -1
 uv run alembic check            # models and migrations agree
 ```
 
+## Loading the question bank
+
+The bank stays outside this public repo. `oplan-load` reads it from
+`BANK_DIR` (or `--bank`) and upserts it into whatever `DATABASE_URL` points to:
+
+```sh
+uv run oplan-load --dry-run          # read, check and write, print the report, roll back
+uv run oplan-load                    # the same, committed in one transaction
+uv run oplan-load --only college     # one level (the other level is never retired)
+uv run oplan-load --force-edited     # overwrite questions an admin has edited
+```
+
+It reads the files listed in `src/oplan_api/loader/manifest.py` (a
+`bank.toml` in `BANK_DIR` replaces that list), checks every key, option,
+topic, passage, depends_on link and figure file, and stops before writing if
+anything fails. Questions with letter-only options and no figure are stored
+as `inactive`. Questions no longer in the files are set `inactive` with the
+reason `missing from bank`, never deleted. Running it twice writes nothing the
+second time. A database host other than this machine gets `sslmode=require`.
+
 ## Configuration
 
 Settings come from environment variables. When they exist, the repo-root
@@ -84,7 +104,8 @@ src/oplan_api/
   main.py        create_app(): routers, middleware, error handlers
   config.py      Settings, read from the environment
   db.py          engine, sessions, get_db / DbSession, DATABASE_URL normalizing
-  models/        SQLAlchemy ORM models (Base so far)
+  models/        SQLAlchemy ORM models, one module per area
+  loader/        the offline bank loader (oplan-load)
   errors.py      AppError and the JSON error envelope
   schemas/       Pydantic models, camelCase on the wire (ApiModel)
   routers/       one module per area (health so far)
