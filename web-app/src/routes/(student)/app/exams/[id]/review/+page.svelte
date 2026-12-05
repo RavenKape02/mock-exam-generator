@@ -250,7 +250,7 @@
 				</ul>
 
 				<section class="rounded-2xl bg-muted p-4" aria-label="Explanation">
-					<h3 class="mb-1.5 text-sm font-semibold">Explanation</h3>
+					<h2 class="mb-1.5 text-sm font-semibold">Explanation</h2>
 					{#if item.question.explanation}
 						<RichText
 							text={item.question.explanation}
