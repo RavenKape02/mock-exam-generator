@@ -6,6 +6,7 @@
 	import { afterNavigate, onNavigate } from '$app/navigation';
 	import { asset } from '$app/paths';
 	import { smoothWindow } from '#lib/motion/smooth-scroll.js';
+	import { preloadAllPages } from '#lib/navigation/preload.js';
 	import type Lenis from 'lenis';
 	import type { LayoutProps } from './$types';
 
@@ -16,6 +17,7 @@
 	let lenis: Lenis | undefined;
 	onMount(() => {
 		lenis = smoothWindow();
+		preloadAllPages();
 		return () => lenis?.destroy();
 	});
 	afterNavigate(() => {
