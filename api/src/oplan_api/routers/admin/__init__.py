@@ -9,9 +9,10 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 
 from oplan_api.auth.deps import require_admin
-from oplan_api.routers.admin import overview, questions, runs
+from oplan_api.routers.admin import labels, overview, questions, runs
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 router.include_router(overview.router)
 router.include_router(questions.router)
 router.include_router(runs.router)
+router.include_router(labels.router)
