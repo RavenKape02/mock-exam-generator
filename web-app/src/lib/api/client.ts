@@ -54,6 +54,13 @@ const NETWORK_ERROR: ApiErrorBody = {
 	details: {}
 };
 
+const SESSION_REJECTED: ApiErrorBody = {
+	code: 'session_rejected',
+	message:
+		'We could not confirm your log-in. Log out and log in again. If it keeps happening, tell the study team.',
+	details: {}
+};
+
 function url(path: string, query?: Record<string, QueryValue>): string {
 	const params = new URLSearchParams();
 	for (const [key, value] of Object.entries(query ?? {})) {
@@ -87,7 +94,8 @@ async function errorBody(response: Response): Promise<ApiErrorBody> {
 /**
  * Call the API and return the parsed JSON (undefined for 204 No Content).
  *
- * A 401 sends the user to the log-in page. Every other failure throws an `ApiError`.
+ * With no Clerk session, the user goes to the log-in page. Every failure throws an `ApiError`;
+ * a 401 from the server despite a fresh token has the code `session_rejected`.
  */
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
 	const { method = 'GET', body, query, auth = true, keepalive, signal } = options;
@@ -121,7 +129,12 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 		throw new ApiError(0, NETWORK_ERROR);
 	}
 
-	if (response.status === 401 && auth) sendToLogin();
+	if (response.status === 401 && auth) {
+		// The server refused a token Clerk had just issued, so the session itself is fine and the
+		// server cannot verify it (for example, this site is not an authorized party). The log-in
+		// page would see the signed-in user and send them straight back here, in a loop.
+		throw new ApiError(401, SESSION_REJECTED);
+	}
 	if (!response.ok) throw new ApiError(response.status, await errorBody(response));
 	if (response.status === 204) return undefined as T;
 	return (await response.json()) as T;

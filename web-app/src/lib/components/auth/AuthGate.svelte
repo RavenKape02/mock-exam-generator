@@ -45,8 +45,9 @@
 			}
 			status = 'ready';
 		} catch (error) {
-			// A 401 is already on its way to the log-in page.
-			if (error instanceof ApiError && error.status === 401) return;
+			// No session: already on its way to the log-in page. (A token the server refused is
+			// `session_rejected` and shows as an error, since logging in again would loop.)
+			if (error instanceof ApiError && error.code === 'unauthenticated') return;
 			// API errors are whole sentences that already say what to do; others get the advice added.
 			message =
 				error instanceof ApiError
