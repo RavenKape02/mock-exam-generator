@@ -37,6 +37,11 @@ class SubjectBuild:
         return sum(unit.size for unit in self.units)
 
     @property
+    def repeats(self) -> set[str]:
+        """Ids of picked questions the user has already seen (the repeat fallback's picks)."""
+        return {q.id for q in self.questions if q.last_seen_at is not None}
+
+    @property
     def short_by(self) -> int:
         return max(self.requested - self.count, 0)
 
@@ -54,6 +59,7 @@ def build_subject(
     picker = SubjectPicker(build_units(pool.questions), targets, n, rng)
     picker.fill_fresh()
     picker.cover_shortfall()
+    picker.fill_repeats()
     return SubjectBuild(
         pool=pool,
         requested=n,

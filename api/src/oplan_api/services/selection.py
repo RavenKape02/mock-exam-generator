@@ -12,11 +12,20 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
+from datetime import UTC, datetime
 from fractions import Fraction
 from random import Random
 
 from oplan_api.services.planner import TopicTarget, largest_remainder
 from oplan_api.services.units import Unit
+
+NEVER = datetime.min.replace(tzinfo=UTC)
+
+
+def staleness(unit: Unit) -> tuple[bool, datetime]:
+    """Sort key for repeats: never-seen units first, then the least recently seen."""
+    seen = unit.last_seen_at
+    return (seen is not None, seen or NEVER)
 
 
 class SubjectPicker:
@@ -83,6 +92,32 @@ class SubjectPicker:
             if self.total == before:
                 self.take_any(remaining)
                 return
+
+    def repeat_units(self) -> list[Unit]:
+        """Unpicked units with no question in another in-progress exam, stalest first.
+
+        Equal times keep the seeded shuffle, so ties break at random.
+        """
+        free = [u for u in self.order if u.free and not self.is_picked(u)]
+        return sorted(free, key=staleness)
+
+    def fill_repeats(self) -> None:
+        """Step 9: when unseen questions run out, reuse the least recently seen ones.
+
+        The topics still short of their first target are filled first, then
+        any topic, with the same unit and passage rules. Questions picked here
+        that the user has seen are marked as repeats on the exam.
+        """
+        if self.total >= self.limit:
+            return
+        ranked = self.repeat_units()
+        self.room = {t.topic_id: max(t.count - self.charged[t.topic_id], 0) for t in self.targets}
+        short = sorted(
+            (t for t in self.targets if self.room[t.topic_id] > 0),
+            key=lambda t: (-self.room[t.topic_id], t.sort_order, t.topic_id),
+        )
+        self.fill([t.topic_id for t in short], ranked)
+        self.take_any(ranked)
 
     def take_any(self, ranked: Sequence[Unit]) -> None:
         """Take units in ``ranked`` order, ignoring topic room, while they fit the subject."""
