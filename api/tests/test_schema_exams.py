@@ -7,7 +7,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from oplan_api.models import Exam, ExamSection, Topic, User
+from oplan_api.models import Answer, Exam, ExamSection, Topic, User
 from tests.factories import (
     add_item,
     add_section,
@@ -127,3 +127,55 @@ def test_an_item_must_sit_in_a_section_of_its_exam(db_session: Session, exam_wit
 
     with pytest.raises(IntegrityError, match="exam_items_exam_id_section_position_fkey"):
         add_item(db_session, exam, make_question(db_session, topic), 0, section_position=3)
+
+
+def test_answers_go_with_their_exam(db_session: Session, exam_with_section) -> None:
+    exam, topic = exam_with_section
+    question = make_question(db_session, topic)
+    add_item(db_session, exam, question, 0)
+    db_session.add(
+        Answer(
+            exam_id=exam.id,
+            position=0,
+            question_id=question.id,
+            chosen=None,
+            key="B",
+            is_correct=False,
+        )
+    )
+    db_session.flush()
+
+    db_session.execute(delete(Exam).where(Exam.id == exam.id))
+    db_session.expunge_all()
+
+    assert db_session.scalars(select(Answer).where(Answer.exam_id == exam.id)).all() == []
+
+
+def test_an_answer_needs_an_item(db_session: Session, exam_with_section) -> None:
+    exam, topic = exam_with_section
+    question = make_question(db_session, topic)
+    db_session.add(
+        Answer(exam_id=exam.id, position=5, question_id=question.id, key="B", is_correct=False)
+    )
+
+    with pytest.raises(IntegrityError, match="answers_exam_id_position_fkey"):
+        db_session.flush()
+
+
+def test_a_chosen_answer_is_a_label(db_session: Session, exam_with_section) -> None:
+    exam, topic = exam_with_section
+    question = make_question(db_session, topic)
+    add_item(db_session, exam, question, 0)
+    db_session.add(
+        Answer(
+            exam_id=exam.id,
+            position=0,
+            question_id=question.id,
+            chosen="Z",
+            key="B",
+            is_correct=False,
+        )
+    )
+
+    with pytest.raises(IntegrityError, match="answers_chosen_check"):
+        db_session.flush()

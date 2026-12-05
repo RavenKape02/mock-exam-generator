@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
+    CHAR,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -126,3 +127,28 @@ class ExamItem(Base):
     question_id: Mapped[str] = mapped_column(Text, ForeignKey("questions.id"))
     passage_id: Mapped[str | None] = mapped_column(Text, ForeignKey("passages.id"))
     is_repeat: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+
+
+class Answer(Base):
+    """A graded answer to one exam item. ``chosen`` is NULL when left blank.
+
+    ``key`` is the key at grading time, so fixing a question's key later does
+    not change old scores.
+    """
+
+    __tablename__ = "answers"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["exam_id", "position"],
+            ["exam_items.exam_id", "exam_items.position"],
+            ondelete="CASCADE",
+        ),
+        CheckConstraint("chosen ~ '^[A-E]$'", name="chosen"),
+    )
+
+    exam_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True)
+    position: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    question_id: Mapped[str] = mapped_column(Text, ForeignKey("questions.id"))
+    chosen: Mapped[str | None] = mapped_column(CHAR(1))
+    key: Mapped[str] = mapped_column(CHAR(1))
+    is_correct: Mapped[bool] = mapped_column(Boolean)
