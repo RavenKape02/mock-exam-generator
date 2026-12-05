@@ -41,8 +41,8 @@
 		'bg-sidebar-primary text-sidebar-primary-foreground',
 		placement === 'rail' && 'ring-2 ring-sidebar-accent'
 	)}
-	aria-label="Account menu"
 >
+	<span class="sr-only">Account menu,</span>
 	{initials}
 </button>
 
