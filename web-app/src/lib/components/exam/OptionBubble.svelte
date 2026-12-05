@@ -51,7 +51,16 @@
 			review === 'key'
 				? 'border-success text-success'
 				: shaded
-					? 'border-transparent'
+					? // The circle takes the fill once the fill animation ends, so the letter always
+						// sits on a real background.
+						cn(
+							'border-transparent delay-100',
+							review === 'correct'
+								? 'bg-success'
+								: review === 'wrong'
+									? 'bg-danger'
+									: 'bg-foreground'
+						)
 					: 'border-foreground/30 text-foreground/80'
 		)}
 		aria-hidden="true"
