@@ -9,12 +9,15 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     SmallInteger,
     Text,
+    func,
     text,
 )
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from oplan_api.models.base import Base
@@ -61,3 +64,73 @@ class Passage(Base):
     title: Mapped[str | None] = mapped_column(Text)
     language: Mapped[str | None] = mapped_column(Text)  # NULL when unknown (college)
     text: Mapped[str] = mapped_column(Text)
+
+
+class Question(Base):
+    """A multiple-choice question from the bank or, later, the batch pipeline.
+
+    ``options`` is a list of ``{"label": "A", "text": "..."}``. ``flags`` and
+    ``key`` are never sent to a student before grading. Questions are never
+    hard-deleted; ``status = 'removed'`` is the admin soft delete.
+    """
+
+    __tablename__ = "questions"
+    __table_args__ = (
+        # The topic must belong to the question's subject.
+        ForeignKeyConstraint(["topic_id", "subject_id"], ["topics.id", "topics.subject_id"]),
+        CheckConstraint("origin IN ('bank', 'generated')", name="origin"),
+        CheckConstraint("key ~ '^[A-E]$'", name="key"),
+        CheckConstraint("key_source IN ('printed', 'fixed')", name="key_source"),
+        CheckConstraint("status IN ('active', 'inactive', 'flagged', 'removed')", name="status"),
+        CheckConstraint(
+            "jsonb_typeof(options) = 'array' AND jsonb_array_length(options) BETWEEN 2 AND 5",
+            name="options",
+        ),
+        CheckConstraint("depends_on IS NULL OR depends_on <> id", name="depends_on"),
+        CheckConstraint("(status = 'removed') = (removed_at IS NOT NULL)", name="removed_at"),
+        Index(
+            "questions_pick_idx",
+            "subject_id",
+            "topic_id",
+            postgresql_where=text("status = 'active'"),
+        ),
+        Index(
+            "questions_passage_idx", "passage_id", postgresql_where=text("passage_id IS NOT NULL")
+        ),
+        Index(
+            "questions_depends_idx", "depends_on", postgresql_where=text("depends_on IS NOT NULL")
+        ),
+        Index("questions_figure_idx", "figure_id", postgresql_where=text("figure_id IS NOT NULL")),
+        Index("questions_origin_idx", "origin", "subject_id"),
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    origin: Mapped[str] = mapped_column(Text, server_default=text("'bank'"))
+    subject_id: Mapped[int] = mapped_column(SmallInteger, ForeignKey("subjects.id"))
+    topic_id: Mapped[int] = mapped_column(Integer)
+    source_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("sources.id")
+    )  # NULL: generated
+    passage_id: Mapped[str | None] = mapped_column(Text, ForeignKey("passages.id"))
+    depends_on: Mapped[str | None] = mapped_column(Text, ForeignKey("questions.id"))
+    figure_id: Mapped[str | None] = mapped_column(Text, ForeignKey("figures.id"))
+    figure_alt: Mapped[str | None] = mapped_column(Text)  # per-question alt override
+    section_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("sections.id"))
+    subsection: Mapped[str | None] = mapped_column(Text)
+    printed_number: Mapped[int | None] = mapped_column(Integer)
+    page: Mapped[int | None] = mapped_column(Integer)
+    sort_key: Mapped[int] = mapped_column(Integer, server_default=text("0"))  # order in its file
+    stem: Mapped[str] = mapped_column(Text)
+    options: Mapped[list[dict[str, str]]] = mapped_column(JSONB)
+    key: Mapped[str] = mapped_column(CHAR(1))
+    key_source: Mapped[str] = mapped_column(Text, server_default=text("'printed'"))
+    explanation: Mapped[str | None] = mapped_column(Text)
+    topic_hint: Mapped[str | None] = mapped_column(Text)
+    stimulus_note: Mapped[str | None] = mapped_column(Text)
+    flags: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
+    status: Mapped[str] = mapped_column(Text, server_default=text("'active'"))
+    inactive_reason: Mapped[str | None] = mapped_column(Text)
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # admin edits
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
