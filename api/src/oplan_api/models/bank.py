@@ -15,8 +15,8 @@ from sqlalchemy import (
     SmallInteger,
     Text,
     func,
-    text,
 )
+from sqlalchemy import text as sql_text  # `text` is also a Passage column
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -40,7 +40,7 @@ class Figure(Base):
     original_path: Mapped[str] = mapped_column(Text)  # relative to BANK_DIR
     source_sha256: Mapped[str] = mapped_column(CHAR(64))  # of the original file
     sha256: Mapped[str] = mapped_column(CHAR(64))  # of the uploaded (resized) bytes
-    content_type: Mapped[str] = mapped_column(Text, server_default=text("'image/webp'"))
+    content_type: Mapped[str] = mapped_column(Text, server_default=sql_text("'image/webp'"))
     width: Mapped[int] = mapped_column(Integer)
     height: Mapped[int] = mapped_column(Integer)
     bytes: Mapped[int] = mapped_column(Integer)
@@ -55,6 +55,7 @@ class Passage(Base):
     __tablename__ = "passages"
     __table_args__ = (
         CheckConstraint("language IN ('en', 'fil')", name="language"),
+        CheckConstraint("origin IN ('bank', 'generated')", name="origin"),
         Index("passages_subject_idx", "subject_id"),
     )
 
@@ -64,6 +65,8 @@ class Passage(Base):
     title: Mapped[str | None] = mapped_column(Text)
     language: Mapped[str | None] = mapped_column(Text)  # NULL when unknown (college)
     text: Mapped[str] = mapped_column(Text)
+    origin: Mapped[str] = mapped_column(Text, server_default=sql_text("'bank'"))
+    run_id: Mapped[str | None] = mapped_column(Text, ForeignKey("generation_runs.id"))
 
 
 class Question(Base):
@@ -92,20 +95,26 @@ class Question(Base):
             "questions_pick_idx",
             "subject_id",
             "topic_id",
-            postgresql_where=text("status = 'active'"),
+            postgresql_where=sql_text("status = 'active'"),
         ),
         Index(
-            "questions_passage_idx", "passage_id", postgresql_where=text("passage_id IS NOT NULL")
+            "questions_passage_idx",
+            "passage_id",
+            postgresql_where=sql_text("passage_id IS NOT NULL"),
         ),
         Index(
-            "questions_depends_idx", "depends_on", postgresql_where=text("depends_on IS NOT NULL")
+            "questions_depends_idx",
+            "depends_on",
+            postgresql_where=sql_text("depends_on IS NOT NULL"),
         ),
-        Index("questions_figure_idx", "figure_id", postgresql_where=text("figure_id IS NOT NULL")),
+        Index(
+            "questions_figure_idx", "figure_id", postgresql_where=sql_text("figure_id IS NOT NULL")
+        ),
         Index("questions_origin_idx", "origin", "subject_id"),
     )
 
     id: Mapped[str] = mapped_column(Text, primary_key=True)
-    origin: Mapped[str] = mapped_column(Text, server_default=text("'bank'"))
+    origin: Mapped[str] = mapped_column(Text, server_default=sql_text("'bank'"))
     subject_id: Mapped[int] = mapped_column(SmallInteger, ForeignKey("subjects.id"))
     topic_id: Mapped[int] = mapped_column(Integer)
     source_id: Mapped[int | None] = mapped_column(
@@ -119,16 +128,18 @@ class Question(Base):
     subsection: Mapped[str | None] = mapped_column(Text)
     printed_number: Mapped[int | None] = mapped_column(Integer)
     page: Mapped[int | None] = mapped_column(Integer)
-    sort_key: Mapped[int] = mapped_column(Integer, server_default=text("0"))  # order in its file
+    sort_key: Mapped[int] = mapped_column(
+        Integer, server_default=sql_text("0")
+    )  # order in its file
     stem: Mapped[str] = mapped_column(Text)
     options: Mapped[list[dict[str, str]]] = mapped_column(JSONB)
     key: Mapped[str] = mapped_column(CHAR(1))
-    key_source: Mapped[str] = mapped_column(Text, server_default=text("'printed'"))
+    key_source: Mapped[str] = mapped_column(Text, server_default=sql_text("'printed'"))
     explanation: Mapped[str | None] = mapped_column(Text)
     topic_hint: Mapped[str | None] = mapped_column(Text)
     stimulus_note: Mapped[str | None] = mapped_column(Text)
-    flags: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
-    status: Mapped[str] = mapped_column(Text, server_default=text("'active'"))
+    flags: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=sql_text("'{}'"))
+    status: Mapped[str] = mapped_column(Text, server_default=sql_text("'active'"))
     inactive_reason: Mapped[str | None] = mapped_column(Text)
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # admin edits
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
