@@ -12,6 +12,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { getRun, SUBJECTS } from '#lib/data/mock.js';
 	import { getAdminQuestion } from '#lib/data/questions.js';
+	import { LEVELS } from '#lib/data/levels.js';
 	import { topicName } from '#lib/data/topics.js';
 	import type { AdminQuestion, RunTopicRow, SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
@@ -62,7 +63,10 @@
 		</Empty.Content>
 	</Empty.Root>
 {:else}
-	<PageHeader title={runLabel(run.id)} description="{run.exam} · {formatDate(run.date)}" />
+	<PageHeader
+		title={runLabel(run.id)}
+		description="{LEVELS[run.level].name} · {formatDate(run.date)}"
+	/>
 
 	<div class="grid items-start gap-3.5 lg:grid-cols-12">
 		<section

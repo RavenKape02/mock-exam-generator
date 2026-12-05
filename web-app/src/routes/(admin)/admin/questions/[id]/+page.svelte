@@ -18,6 +18,7 @@
 	import { SUBJECTS } from '#lib/data/mock.js';
 	import { getAdminQuestion, subjectQuestions } from '#lib/data/questions.js';
 	import { topicName } from '#lib/data/topics.js';
+	import { LEVELS } from '#lib/data/levels.js';
 	import { cn } from '#lib/utils.js';
 	import { runLabel } from '#lib/components/admin/format.js';
 	import { figureSize } from '#lib/data/figures.js';
@@ -68,9 +69,8 @@
 
 	<PageHeader
 		title="Question {q.id}"
-		description="{SUBJECTS[q.subject].name} · {topicName(q.subject, q.topic)} · {q.exam} {isPool
-			? 'ready pool'
-			: 'bank'}"
+		description="{SUBJECTS[q.subject].name} · {topicName(q.subject, q.topic)} · {LEVELS[q.level]
+			.name} {isPool ? 'ready pool' : 'bank'}"
 	>
 		{#snippet actions()}
 			<Button
@@ -243,8 +243,8 @@
 				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 text-[13px]">
 					<dt class="text-muted-foreground">ID</dt>
 					<dd class="truncate text-right font-medium tabular">{q.id}</dd>
-					<dt class="text-muted-foreground">Exam</dt>
-					<dd class="text-right font-medium">{q.exam}</dd>
+					<dt class="text-muted-foreground">Level</dt>
+					<dd class="text-right font-medium">{LEVELS[q.level].name}</dd>
 					<dt class="text-muted-foreground">Subject</dt>
 					<dd class="text-right font-medium">{SUBJECTS[q.subject].name}</dd>
 					<dt class="text-muted-foreground">Topic</dt>

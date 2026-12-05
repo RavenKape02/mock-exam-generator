@@ -17,21 +17,22 @@
 	import PassagePanel from '#lib/components/exam/PassagePanel.svelte';
 	import QuestionStem from '#lib/components/exam/QuestionStem.svelte';
 	import { buildExam, type BubbleStatus, type ExamItem } from '#lib/components/exam/exam.js';
-	import { EXAM_SUBJECTS, getExam, NEW_EXAM_ID, SUBJECTS } from '#lib/data/mock.js';
+	import { levelName } from '#lib/data/levels.js';
+	import { getExam, LEVEL_SUBJECTS, NEW_EXAM_ID, SUBJECTS } from '#lib/data/mock.js';
 	import { prototype } from '#lib/state/prototype.svelte.js';
 	import type { ExamRecord, SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
 
 	// ---- The exam (fixed for this visit) -------------------------------------------------
-	type Setup = Pick<ExamRecord, 'exam' | 'type' | 'subject' | 'perSubject' | 'timed'>;
+	type Setup = Pick<ExamRecord, 'level' | 'type' | 'subject' | 'perSubject' | 'timed'>;
 
 	const examId = page.params.id ?? NEW_EXAM_ID;
 	const record = getExam(examId);
 	// A new exam uses the choices from New exam's Start; after a reload those are gone,
-	// so it falls back to today's defaults (a full UPCAT with the Settings count and timer).
+	// so it falls back to today's defaults (a full college exam with the Settings count and timer).
 	const setup: Setup = record ??
 		(examId === NEW_EXAM_ID ? prototype.pendingExam : null) ?? {
-			exam: 'UPCAT',
+			level: 'college',
 			type: 'full',
 			perSubject: prototype.defaultCount,
 			timed: prototype.timerOnByDefault
@@ -41,11 +42,11 @@
 	const items = sections.flatMap((s) => s.items);
 	const title =
 		setup.type === 'subject' && setup.subject
-			? `${setup.exam} ${SUBJECTS[setup.subject].name}`
-			: `${setup.exam} full mock exam`;
+			? `${levelName(setup.level)} ${SUBJECTS[setup.subject].name}`
+			: `${levelName(setup.level)} full mock exam`;
 	// Prototype truth: the real exam has this many questions; only the samples are on screen.
 	const plannedCount =
-		setup.perSubject * (setup.type === 'full' ? EXAM_SUBJECTS[setup.exam].length : 1);
+		setup.perSubject * (setup.type === 'full' ? LEVEL_SUBJECTS[setup.level].length : 1);
 	const sampleNote =
 		plannedCount > items.length
 			? `Prototype: ${items.length} sample questions stand in for this exam's ${plannedCount}.`

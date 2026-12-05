@@ -15,19 +15,23 @@
 		RUNS_PLANNED,
 		RUNS_DONE,
 		runs,
-		EXAM_SUBJECTS
+		LEVEL_SUBJECTS
 	} from '#lib/data/mock.js';
+	import { LEVELS } from '#lib/data/levels.js';
 	import type { SubjectSlug } from '#lib/types.js';
 	import { formatDate, formatNumber, runLabel } from '#lib/components/admin/format.js';
 
 	const countRows = (counts: Partial<Record<SubjectSlug, number>>, subjects: SubjectSlug[]) =>
 		subjects.map((subject) => ({ subject, value: counts[subject] ?? 0 }));
 
-	const upcatBank = countRows(bankCounts.UPCAT, EXAM_SUBJECTS.UPCAT);
-	const upcatBankTotal = upcatBank.reduce((n, r) => n + r.value, 0);
-	const pshsBankTotal = Object.values(bankCounts['PSHS NCE']).reduce((n, v) => n + (v ?? 0), 0);
+	const collegeBank = countRows(bankCounts.college, LEVEL_SUBJECTS.college);
+	const collegeBankTotal = collegeBank.reduce((n, r) => n + r.value, 0);
+	const highSchoolBankTotal = Object.values(bankCounts.high_school).reduce(
+		(n, v) => n + (v ?? 0),
+		0
+	);
 
-	const poolRows = countRows(poolCounts, EXAM_SUBJECTS.UPCAT);
+	const poolRows = countRows(poolCounts, LEVEL_SUBJECTS.college);
 	const poolTotal = poolRows.reduce((n, r) => n + r.value, 0);
 
 	const runsDone = RUNS_DONE;
@@ -66,20 +70,20 @@
 		</div>
 
 		<div class="mb-3 flex items-baseline justify-between gap-3">
-			<h3 class="text-[13px] font-medium">UPCAT</h3>
+			<h3 class="text-[13px] font-medium">{LEVELS.college.name}</h3>
 			<span class="text-xs text-muted-foreground tabular">
-				<span class="font-medium text-foreground">{formatNumber(upcatBankTotal)}</span>
+				<span class="font-medium text-foreground">{formatNumber(collegeBankTotal)}</span>
 				hand-checked questions
 			</span>
 		</div>
-		<CountBars rows={upcatBank} unit="questions" />
+		<CountBars rows={collegeBank} unit="questions" />
 
 		<Separator class="my-4" />
 
 		<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-			<h3 class="text-[13px] font-medium">PSHS NCE</h3>
+			<h3 class="text-[13px] font-medium">{LEVELS.high_school.name}</h3>
 			<span class="flex items-center gap-2 text-xs text-muted-foreground tabular">
-				{pshsBankTotal} questions
+				{highSchoolBankTotal} questions
 				<Badge variant="secondary">Bank on hold</Badge>
 			</span>
 		</div>
@@ -113,7 +117,7 @@
 			<div class="min-w-44 flex-1">
 				<p class="text-[13px] font-medium">
 					Latest: {runLabel(latest.id)}
-					<span class="font-normal text-muted-foreground">· {latest.exam}</span>
+					<span class="font-normal text-muted-foreground">· {LEVELS[latest.level].name}</span>
 				</p>
 				<p class="text-xs text-muted-foreground">{formatDate(latest.date)}</p>
 				<dl class="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-[13px] tabular">

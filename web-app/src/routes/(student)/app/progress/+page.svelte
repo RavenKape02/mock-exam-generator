@@ -13,13 +13,13 @@
 	import { SHORT_SUBJECT, percent, shortDate } from '#lib/components/student/format.js';
 	import { previewEmpty } from '#lib/components/student/preview.js';
 	import { pill } from '#lib/components/student/styles.js';
-	import { EXAM_SUBJECTS, SUBJECTS, exams } from '#lib/data/mock.js';
+	import { LEVEL_SUBJECTS, SUBJECTS, exams } from '#lib/data/mock.js';
 	import { topicName } from '#lib/data/topics.js';
 	import type { ExamRecord, SubjectSlug } from '#lib/types.js';
 
 	type View = 'all' | SubjectSlug;
 
-	const SUBJECT_ORDER = EXAM_SUBJECTS.UPCAT;
+	const SUBJECT_ORDER = LEVEL_SUBJECTS.college;
 
 	let view = $state<View>('all');
 

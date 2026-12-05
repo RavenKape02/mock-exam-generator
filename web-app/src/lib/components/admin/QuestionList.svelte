@@ -14,12 +14,13 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { EXAM_SUBJECTS, SUBJECTS } from '#lib/data/mock.js';
+	import { LEVELS, LEVEL_ORDER } from '#lib/data/levels.js';
+	import { LEVEL_SUBJECTS, SUBJECTS } from '#lib/data/mock.js';
 	import { adminQuestions } from '#lib/data/questions.js';
 	import { topicName, topicsFor } from '#lib/data/topics.js';
 	import type {
 		AdminQuestion,
-		ExamName,
+		ExamLevel,
 		QuestionKind,
 		QuestionSource,
 		SubjectSlug
@@ -35,22 +36,22 @@
 
 	const ALL = 'all';
 
-	let exam = $state<ExamName>('UPCAT');
+	let level = $state<ExamLevel>('college');
 	let subject = $state<SubjectSlug | typeof ALL>(ALL);
 	let topic = $state<string>(ALL);
 	let kind = $state<QuestionKind | typeof ALL>(ALL);
 	let query = $state('');
 
 	const isPool = $derived(source === 'pool');
-	const examSubjects = $derived(EXAM_SUBJECTS[exam]);
+	const levelSubjects = $derived(LEVEL_SUBJECTS[level]);
 	const topics = $derived(subject === ALL ? [] : topicsFor(subject));
 
 	const sourceQuestions = $derived(adminQuestions.filter((q) => q.source === source));
-	const examQuestions = $derived(sourceQuestions.filter((q) => q.exam === exam));
+	const levelQuestions = $derived(sourceQuestions.filter((q) => q.level === level));
 
 	const shown = $derived.by(() => {
 		const needle = query.trim().toLowerCase();
-		return examQuestions.filter(
+		return levelQuestions.filter(
 			(q) =>
 				(subject === ALL || q.subject === subject) &&
 				(topic === ALL || q.topic === topic) &&
@@ -66,8 +67,8 @@
 		subject !== ALL || topic !== ALL || kind !== ALL || query.trim() !== ''
 	);
 
-	function setExam(value: string) {
-		exam = value as ExamName;
+	function setLevel(value: string) {
+		level = value as ExamLevel;
 		subject = ALL;
 		topic = ALL;
 	}
@@ -85,13 +86,11 @@
 	}
 
 	const href = (q: AdminQuestion) => resolve(`admin/questions/${q.id}`);
-	const examOptions: { value: ExamName; label: string }[] = [
-		{ value: 'UPCAT', label: 'UPCAT' },
-		{ value: 'PSHS NCE', label: 'PSHS NCE' }
-	];
+	const levelOptions = LEVEL_ORDER.map((slug) => ({ value: slug, label: LEVELS[slug].name }));
+	const levelLabel = $derived(LEVELS[level].name);
 	const subjectOptions = $derived([
 		{ value: ALL, label: 'All' },
-		...examSubjects.map((slug) => ({ value: slug, label: SUBJECTS[slug].name }))
+		...levelSubjects.map((slug) => ({ value: slug, label: SUBJECTS[slug].name }))
 	] as { value: SubjectSlug | typeof ALL; label: string }[]);
 	const topicOptions = $derived([
 		{ value: ALL, label: 'All' },
@@ -129,10 +128,10 @@
 
 		<div class="grid grid-cols-2 gap-2 md:flex md:flex-wrap">
 			<NativeSelect
-				label="Exam"
-				options={examOptions}
-				value={exam}
-				onchange={setExam}
+				label="Level"
+				options={levelOptions}
+				value={level}
+				onchange={setLevel}
 				class={filter}
 			/>
 			<NativeSelect
@@ -156,20 +155,24 @@
 		</div>
 	</div>
 
-	{#if examQuestions.length === 0}
+	{#if levelQuestions.length === 0}
 		<Empty.Root class="py-14">
 			<Empty.Header>
 				<Empty.Media variant="icon"><Library /></Empty.Media>
-				<Empty.Title>{exam} bank on hold</Empty.Title>
+				<Empty.Title>{levelLabel} bank on hold</Empty.Title>
 				<Empty.Description>
 					{isPool
-						? `No ${exam} questions have been generated yet, because its bank is on hold.`
-						: `The ${exam} bank is on hold, so it has no questions yet.`}
+						? `No ${levelLabel.toLowerCase()} questions have been generated yet, because its bank is on hold.`
+						: `The ${levelLabel.toLowerCase()} bank is on hold, so it has no questions yet.`}
 				</Empty.Description>
 			</Empty.Header>
 			<Empty.Content>
-				<Button variant="outline" class="h-11 rounded-full px-4" onclick={() => setExam('UPCAT')}>
-					Show UPCAT questions
+				<Button
+					variant="outline"
+					class="h-11 rounded-full px-4"
+					onclick={() => setLevel('college')}
+				>
+					Show {LEVELS.college.name.toLowerCase()} questions
 				</Button>
 			</Empty.Content>
 		</Empty.Root>

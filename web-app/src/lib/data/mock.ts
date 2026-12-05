@@ -2,9 +2,10 @@
 // Question text lives in questions.ts and topic names in topics.ts (both real, from the UPCAT bank),
 // so pages that don't show questions never download them.
 
+import { levelName } from './levels.js';
 import { topicName, topicsFor } from './topics.js';
 import type {
-	ExamName,
+	ExamLevel,
 	ExamRecord,
 	QuestionKind,
 	Run,
@@ -37,9 +38,9 @@ export const SUBJECTS: Record<SubjectSlug, Subject> = {
 	}
 };
 
-export const EXAM_SUBJECTS: Record<ExamName, SubjectSlug[]> = {
-	UPCAT: ['math', 'science', 'reading', 'language'],
-	'PSHS NCE': ['science', 'math', 'english', 'abstract']
+export const LEVEL_SUBJECTS: Record<ExamLevel, SubjectSlug[]> = {
+	college: ['math', 'science', 'reading', 'language'],
+	high_school: ['science', 'math', 'english', 'abstract']
 };
 
 /** Minutes per subject at 60 questions; scaled down for shorter exams. */
@@ -66,7 +67,7 @@ const upcatTopics = (scores: Record<string, [number, number]>): TopicScore[] =>
 export const exams: ExamRecord[] = [
 	{
 		id: 'e-107',
-		exam: 'UPCAT',
+		level: 'college',
 		type: 'full',
 		perSubject: 20,
 		date: '2026-10-31',
@@ -79,7 +80,7 @@ export const exams: ExamRecord[] = [
 	},
 	{
 		id: 'e-106',
-		exam: 'UPCAT',
+		level: 'college',
 		type: 'full',
 		perSubject: 60,
 		date: '2026-10-29',
@@ -116,7 +117,7 @@ export const exams: ExamRecord[] = [
 	},
 	{
 		id: 'e-105',
-		exam: 'UPCAT',
+		level: 'college',
 		type: 'subject',
 		subject: 'math',
 		perSubject: 30,
@@ -134,7 +135,7 @@ export const exams: ExamRecord[] = [
 	},
 	{
 		id: 'e-104',
-		exam: 'UPCAT',
+		level: 'college',
 		type: 'full',
 		perSubject: 60,
 		date: '2026-10-22',
@@ -150,7 +151,7 @@ export const exams: ExamRecord[] = [
 	},
 	{
 		id: 'e-103',
-		exam: 'UPCAT',
+		level: 'college',
 		type: 'subject',
 		subject: 'science',
 		perSubject: 20,
@@ -162,7 +163,7 @@ export const exams: ExamRecord[] = [
 	},
 	{
 		id: 'e-102',
-		exam: 'UPCAT',
+		level: 'college',
 		type: 'full',
 		perSubject: 60,
 		date: '2026-10-12',
@@ -201,7 +202,8 @@ export function examScore(e: ExamRecord) {
 }
 
 export function examTitle(e: ExamRecord): string {
-	return e.type === 'full' ? `${e.exam} full mock exam` : `${e.exam} ${SUBJECTS[e.subject!].name}`;
+	const level = levelName(e.level);
+	return e.type === 'full' ? `${level} full mock exam` : `${level} ${SUBJECTS[e.subject!].name}`;
 }
 
 /** Weakest topics across the latest exam, lowest share correct first. */
@@ -220,9 +222,9 @@ export function weakTopics(e: ExamRecord = latestDone, limit = 4) {
 // Admin (researcher)
 // ---------------------------------------------------------------------------
 
-export const bankCounts: Record<ExamName, Partial<Record<SubjectSlug, number>>> = {
-	UPCAT: { math: 119, science: 118, reading: 169, language: 169 },
-	'PSHS NCE': {}
+export const bankCounts: Record<ExamLevel, Partial<Record<SubjectSlug, number>>> = {
+	college: { math: 119, science: 118, reading: 169, language: 169 },
+	high_school: {}
 };
 
 export const poolCounts: Partial<Record<SubjectSlug, number>> = {
@@ -269,7 +271,7 @@ export const runs: Run[] = Array.from({ length: 8 }, (_, i) => {
 	const disagreements = rows.reduce((sum, r) => sum + r.replaced, 0);
 	return {
 		id,
-		exam: 'UPCAT' as const,
+		level: 'college' as const,
 		date: `2026-10-${String(30 - i * 2).padStart(2, '0')}`,
 		generated: rows.reduce((sum, r) => sum + r.generated, 0),
 		disagreements,

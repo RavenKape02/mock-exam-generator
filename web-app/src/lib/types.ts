@@ -1,4 +1,5 @@
-export type ExamName = 'UPCAT' | 'PSHS NCE';
+/** An entrance-exam level, as the API names it. Labels live in data/levels.ts. */
+export type ExamLevel = 'college' | 'high_school';
 export type ExamType = 'full' | 'subject';
 export type SubjectSlug = 'math' | 'science' | 'reading' | 'language' | 'english' | 'abstract';
 
@@ -60,7 +61,7 @@ export interface TopicScore {
 
 export interface ExamRecord {
 	id: string;
-	exam: ExamName;
+	level: ExamLevel;
 	type: ExamType;
 	/** Set when type is 'subject'. */
 	subject?: SubjectSlug;
@@ -82,7 +83,7 @@ export type QuestionKind = 'new' | 'variant';
 export interface AdminQuestion {
 	id: string;
 	source: QuestionSource;
-	exam: ExamName;
+	level: ExamLevel;
 	subject: SubjectSlug;
 	topic: string;
 	stem: string;
@@ -108,7 +109,7 @@ export interface RunTopicRow {
 
 export interface Run {
 	id: string;
-	exam: ExamName;
+	level: ExamLevel;
 	date: string;
 	generated: number;
 	disagreements: number;

@@ -35,6 +35,7 @@
 		latestDone,
 		weakTopics
 	} from '#lib/data/mock.js';
+	import { LEVELS } from '#lib/data/levels.js';
 	import { cn } from '#lib/utils.js';
 
 	// ?preview=empty shows the dashboard of a student who has not taken an exam yet.
@@ -91,7 +92,9 @@
 	>
 		<div class="relative z-10 flex max-w-[25rem] flex-col items-start gap-2.5">
 			{#if saved}
-				<h1 id="hero-title" class={heading}>Continue your {saved.exam} mock exam</h1>
+				<h1 id="hero-title" class={heading}>
+					Continue your {LEVELS[saved.level].short.toLowerCase()} mock exam
+				</h1>
 				<p class="text-sm leading-normal text-foreground/75">
 					{examTypeLabel(saved)}, {saved.perSubject} questions{saved.type === 'full'
 						? ' per subject'

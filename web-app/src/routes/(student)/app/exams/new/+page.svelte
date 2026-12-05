@@ -20,7 +20,7 @@
 	import { pill } from '#lib/components/student/styles.js';
 	import {
 		DAILY_LIMIT,
-		EXAM_SUBJECTS,
+		LEVEL_SUBJECTS,
 		MINUTES_PER_60,
 		NEW_EXAM_ID,
 		QUESTION_COUNTS,
@@ -29,28 +29,29 @@
 		weakTopics
 	} from '#lib/data/mock.js';
 	import { prototype, type QuestionCount } from '#lib/state/prototype.svelte.js';
-	import type { ExamName, ExamType, SubjectSlug } from '#lib/types.js';
+	import { LEVELS } from '#lib/data/levels.js';
+	import type { ExamLevel, ExamType, SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
 
-	const EXAMS: { name: ExamName; ready: boolean }[] = [
-		{ name: 'UPCAT', ready: true },
-		{ name: 'PSHS NCE', ready: false }
+	const EXAMS: { level: ExamLevel; ready: boolean }[] = [
+		{ level: 'college', ready: true },
+		{ level: 'high_school', ready: false }
 	];
 
-	let exam = $state<ExamName>('UPCAT');
+	let level = $state<ExamLevel>('college');
 	let type = $state<ExamType>('full');
 	let subject = $state<SubjectSlug>('math');
 	let count = $state<QuestionCount>(prototype.defaultCount);
 	let timed = $state(prototype.timerOnByDefault);
 
-	function pickExam(next: ExamName) {
-		exam = next;
-		// Keep the subject picker valid: PSHS NCE has English and Abstract Reasoning instead.
-		if (!EXAM_SUBJECTS[next].includes(subject)) subject = EXAM_SUBJECTS[next][0];
+	function pickLevel(next: ExamLevel) {
+		level = next;
+		// Keep the subject picker valid: high school has English and Abstract Reasoning instead.
+		if (!LEVEL_SUBJECTS[next].includes(subject)) subject = LEVEL_SUBJECTS[next][0];
 	}
 
-	const ready = $derived(EXAMS.find((e) => e.name === exam)?.ready ?? false);
-	const examSubjects = $derived(EXAM_SUBJECTS[exam]);
+	const ready = $derived(EXAMS.find((e) => e.level === level)?.ready ?? false);
+	const examSubjects = $derived(LEVEL_SUBJECTS[level]);
 	const subjects = $derived(type === 'full' ? examSubjects : [subject]);
 	const total = $derived(count * subjects.length);
 	const minutes = $derived(Math.round((count / 60) * MINUTES_PER_60) * subjects.length);
@@ -79,7 +80,7 @@
 	// Hand the choices to Take exam right before the link navigates (client-side, lost on reload).
 	function start() {
 		prototype.pendingExam = {
-			exam,
+			level,
 			type,
 			subject: type === 'subject' ? subject : undefined,
 			perSubject: count,
@@ -89,7 +90,7 @@
 
 	const blocker = $derived(
 		!ready
-			? 'PSHS NCE questions are coming soon. Pick UPCAT for now.'
+			? `${LEVELS.high_school.name} questions are coming soon. Pick ${LEVELS.college.name.toLowerCase()} for now.`
 			: over
 				? `This exam needs ${num(total)} questions, but you have ${num(left)} left today. Pick fewer questions, or come back tomorrow.`
 				: ''
@@ -115,28 +116,25 @@
 			<Field.Set>
 				<Field.Legend>Exam</Field.Legend>
 				<RadioGroup.Root
-					bind:value={() => exam, (v) => pickExam(v as ExamName)}
+					bind:value={() => level, (v) => pickLevel(v as ExamLevel)}
 					class="grid gap-2.5 @md:grid-cols-2"
 				>
-					{#each EXAMS as e (e.name)}
-						<Field.Label
-							for="exam-{e.name.replace(' ', '-')}"
-							class="has-[>[data-slot=field]]:rounded-2xl"
-						>
+					{#each EXAMS as e (e.level)}
+						<Field.Label for="level-{e.level}" class="has-[>[data-slot=field]]:rounded-2xl">
 							<Field.Field orientation="horizontal" class="min-h-16 p-3.5!">
 								<Field.Content>
 									<Field.Title>
-										{e.name}
+										{LEVELS[e.level].name}
 										{#if !e.ready}<Badge variant="secondary">Coming soon</Badge>{/if}
 									</Field.Title>
 									<Field.Description class="text-xs">
-										{EXAM_SUBJECTS[e.name].map((s) => SUBJECTS[s].name).join(', ')}
+										{LEVEL_SUBJECTS[e.level].map((s) => SUBJECTS[s].name).join(', ')}
 									</Field.Description>
 								</Field.Content>
 								<RadioGroup.Item
-									value={e.name}
-									id="exam-{e.name.replace(' ', '-')}"
-									aria-label={e.name}
+									value={e.level}
+									id="level-{e.level}"
+									aria-label={LEVELS[e.level].name}
 								/>
 							</Field.Field>
 						</Field.Label>
@@ -145,10 +143,10 @@
 				{#if !ready}
 					<Alert.Root>
 						<Info />
-						<Alert.Title>PSHS NCE questions are coming soon</Alert.Title>
+						<Alert.Title>{LEVELS.high_school.name} questions are coming soon</Alert.Title>
 						<Alert.Description>
-							We are still building the PSHS NCE question bank. You can look around, but only UPCAT
-							exams can start for now.
+							We are still building the high school question bank. You can look around, but only
+							college entrance exams can start for now.
 						</Alert.Description>
 					</Alert.Root>
 				{/if}
@@ -261,7 +259,7 @@
 		<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
 			<dt class="text-muted-foreground">Exam</dt>
 			<dd class="text-right font-medium">
-				{exam}, {type === 'full' ? 'full' : SUBJECTS[subject].name}
+				{LEVELS[level].short}, {type === 'full' ? 'full' : SUBJECTS[subject].name}
 			</dd>
 			<dt class="text-muted-foreground">Questions</dt>
 			<dd class="text-right font-medium tabular">

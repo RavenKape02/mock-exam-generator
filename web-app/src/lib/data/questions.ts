@@ -15,7 +15,7 @@ const bankQuestions: AdminQuestion[] = questionsBySubject.flatMap((s) =>
 	s.questions.map((q) => ({
 		...q,
 		source: 'bank' as const,
-		exam: 'UPCAT' as const,
+		level: 'college' as const,
 		subject: s.slug
 	}))
 );

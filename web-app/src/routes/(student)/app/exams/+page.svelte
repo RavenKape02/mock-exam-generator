@@ -21,6 +21,7 @@
 	} from '#lib/components/student/format.js';
 	import { previewEmpty } from '#lib/components/student/preview.js';
 	import { pill } from '#lib/components/student/styles.js';
+	import { LEVELS } from '#lib/data/levels.js';
 	import { SUBJECTS, examScore, examTitle, exams, inProgress } from '#lib/data/mock.js';
 	import type { ExamType } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
@@ -151,7 +152,7 @@
 										href={resolve(`app/exams/${e.id}/results`)}
 										class="rounded-sm after:absolute after:inset-0 after:content-['']"
 									>
-										{e.exam}
+										{LEVELS[e.level].name}
 										<span class="sr-only"
 											>, {examTypeLabel(e)}, {shortDate(e.date)}. See results</span
 										>

@@ -16,6 +16,7 @@
 	import { SUBJECTS } from '#lib/data/mock.js';
 	import { getAdminQuestion } from '#lib/data/questions.js';
 	import { topicsFor } from '#lib/data/topics.js';
+	import { LEVELS } from '#lib/data/levels.js';
 	import { cn } from '#lib/utils.js';
 	import { OPTION_LABELS } from '#lib/components/admin/format.js';
 	import { figureSize } from '#lib/data/figures.js';
@@ -78,7 +79,7 @@
 
 	<PageHeader
 		title="Edit question"
-		description="{q.id} · {SUBJECTS[q.subject].name} · {q.exam} {q.source === 'pool'
+		description="{q.id} · {SUBJECTS[q.subject].name} · {LEVELS[q.level].name} {q.source === 'pool'
 			? 'ready pool'
 			: 'bank'}"
 	/>

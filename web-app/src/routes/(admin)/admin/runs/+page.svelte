@@ -5,6 +5,7 @@
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import { runs, RUNS_DONE, RUNS_PLANNED } from '#lib/data/mock.js';
+	import { LEVELS } from '#lib/data/levels.js';
 	import type { Run } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
 	import { formatDate, runLabel } from '#lib/components/admin/format.js';
@@ -51,14 +52,14 @@
 					<span
 						class="text-xs font-medium text-muted-foreground tabular transition-colors group-hover:text-foreground"
 						><span class="sr-only"
-							>{runLabel(r.id)}, {r.exam}: {r.disagreements} of {r.generated} disagreed,</span
+							>{runLabel(r.id)}, {LEVELS[r.level].name}: {r.disagreements} of {r.generated} disagreed,</span
 						>{rate(r)}%</span
 					>
 					<span class="flex w-full flex-1 items-end justify-center" aria-hidden="true">
 						<span
 							class={cn(
 								'block w-full max-w-12 origin-bottom animate-grow-y rounded-lg transition-[filter] duration-150 group-hover:brightness-110',
-								r.exam === 'UPCAT' ? 'bg-brand' : 'bg-brand-glow'
+								r.level === 'college' ? 'bg-brand' : 'bg-brand-glow'
 							)}
 							style:height="{(rate(r) / maxRate) * 100}%"
 							style:animation-delay="{120 + i * 50}ms"
@@ -111,7 +112,7 @@
 				<Table.Header>
 					<Table.Row class="hover:bg-transparent">
 						<Table.Head class={head}>Run</Table.Head>
-						<Table.Head class={head}>Exam</Table.Head>
+						<Table.Head class={head}>Level</Table.Head>
 						<Table.Head class={head}>Date</Table.Head>
 						<Table.Head class="{head} text-right">Generated</Table.Head>
 						<Table.Head class="{head} text-right">Disagreements</Table.Head>
@@ -130,7 +131,7 @@
 									{runLabel(r.id)}
 								</a>
 							</Table.Cell>
-							<Table.Cell class="px-3 py-3.5 text-[13px]">{r.exam}</Table.Cell>
+							<Table.Cell class="px-3 py-3.5 text-[13px]">{LEVELS[r.level].short}</Table.Cell>
 							<Table.Cell class="px-3 py-3.5 text-[13px] text-muted-foreground tabular">
 								{formatDate(r.date)}
 							</Table.Cell>
@@ -165,7 +166,7 @@
 								<span class="text-[13px] font-medium tabular">{runLabel(r.id)}</span>
 								<span class="text-xs text-muted-foreground tabular">{formatDate(r.date)}</span>
 							</span>
-							<span class="text-xs text-muted-foreground">{r.exam}</span>
+							<span class="text-xs text-muted-foreground">{LEVELS[r.level].name}</span>
 							<span class="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs tabular">
 								<span><span class="font-medium">{r.generated}</span> generated</span>
 								<span><span class="font-medium">{r.disagreements}</span> disagreed</span>
