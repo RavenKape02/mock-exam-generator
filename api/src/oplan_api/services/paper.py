@@ -1,0 +1,111 @@
+"""The paper of an in-progress exam: sections, numbered questions, passages and progress.
+
+Questions are read into ``PaperQuestion``, which has no ``key`` or
+``explanation`` field, so neither can leak into the response by accident.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from oplan_api.config import Settings
+from oplan_api.models import Exam, ExamItem, ExamSection, Figure, Passage, Question, Subject, Topic
+from oplan_api.schemas.paper import (
+    OptionOut,
+    Paper,
+    PaperItem,
+    PaperQuestion,
+    PaperSection,
+    PassageOut,
+    Progress,
+)
+from oplan_api.services.figures import figure_ref
+from oplan_api.services.records import exam_record, timer_on
+
+# Saved in ``exams.progress``; the timer state comes from there too, ``msLeft`` from its column.
+_PROGRESS_KEYS = frozenset({"answers", "flags", "current", "startedSubjects"})
+
+
+def saved_progress(exam: Exam) -> Progress:
+    """The exam's saved progress, with defaults for a paper never saved before.
+
+    The progress was checked when it was saved, so it is read back as is;
+    anything unreadable (an older shape) falls back to a fresh start.
+    """
+    data: dict[str, Any] = {
+        key: value for key, value in exam.progress.items() if key in _PROGRESS_KEYS
+    }
+    data["timerOn"] = timer_on(exam)
+    data["msLeft"] = exam.ms_left
+    try:
+        return Progress.model_validate(data)
+    except ValueError:
+        return Progress(timer_on=exam.timed, ms_left=exam.ms_left)
+
+
+def _question(
+    question: Question, topic: str, figure: Figure | None, base_url: str
+) -> PaperQuestion:
+    # Only an uploaded figure has a working URL. Exams are built from uploaded
+    # figures only; this guards against a figure re-keyed after the exam began.
+    shown = figure if figure is not None and figure.uploaded_at is not None else None
+    return PaperQuestion(
+        id=question.id,
+        topic=topic,
+        passage_id=question.passage_id,
+        stem=question.stem,
+        figure=figure_ref(shown, base_url, question.figure_alt),
+        options=[OptionOut(label=o["label"], text=o["text"]) for o in question.options],
+        depends_on=question.depends_on,
+    )
+
+
+def load_paper(session: Session, exam: Exam, settings: Settings) -> Paper:
+    """Build the paper of ``exam`` in four queries (record, sections, items, passages)."""
+    sections = session.execute(
+        select(ExamSection.position, ExamSection.minutes, Subject.slug)
+        .join(Subject, Subject.id == ExamSection.subject_id)
+        .where(ExamSection.exam_id == exam.id)
+        .order_by(ExamSection.position)
+    ).all()
+    rows = session.execute(
+        select(ExamItem, Question, Topic.slug, Subject.slug, Figure)
+        .join(Question, Question.id == ExamItem.question_id)
+        .join(Topic, Topic.id == ExamItem.topic_id)
+        .join(Subject, Subject.id == ExamItem.subject_id)
+        .outerjoin(Figure, Figure.id == Question.figure_id)
+        .where(ExamItem.exam_id == exam.id)
+        .order_by(ExamItem.position)
+    ).all()
+
+    items: dict[int, list[PaperItem]] = defaultdict(list)
+    passage_ids: set[str] = set()
+    for item, question, topic, subject, figure in rows:
+        if question.passage_id:
+            passage_ids.add(question.passage_id)
+        items[item.section_position].append(
+            PaperItem(
+                index=item.position,
+                n=item.number,
+                subject=subject,
+                question=_question(question, topic, figure, settings.figures_base_url),
+            )
+        )
+    passages = (
+        session.scalars(select(Passage).where(Passage.id.in_(passage_ids))).all()
+        if passage_ids
+        else []
+    )
+    return Paper(
+        record=exam_record(session, exam, settings.tz),
+        sections=[
+            PaperSection(slug=slug, minutes=minutes, items=items[position])
+            for position, minutes, slug in sections
+        ],
+        passages={p.id: PassageOut(id=p.id, title=p.title, text=p.text) for p in passages},
+        progress=saved_progress(exam),
+    )
