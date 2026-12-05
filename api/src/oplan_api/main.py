@@ -13,6 +13,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from oplan_api.auth.clerk import build_verifier
 from oplan_api.config import Settings, get_settings
 from oplan_api.db import dispose_db, init_db
 from oplan_api.errors import register_error_handlers
@@ -44,6 +45,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = settings
+    app.state.clerk_verifier = build_verifier(settings)
     init_db(app, settings)
 
     register_error_handlers(app)
