@@ -153,6 +153,19 @@ def test_submit_marks_every_question_seen_and_counts_repeats(
     assert fresh.first_seen_at == fresh.last_seen_at
 
 
+def test_time_left_is_capped_at_the_exams_time(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    """A huge msLeft (past the INTEGER column) is capped, not a 500; the exam has 5 minutes."""
+    body = {"answers": {}, "msLeft": 3_000_000_000, "reason": "submit"}
+
+    response = submit(auth_client, tokens, built.exam.id, body)
+
+    assert response.status_code == 200
+    db_session.refresh(built.exam)
+    assert built.exam.ms_left == 300_000
+
+
 def test_a_repeat_submit_returns_the_same_record_and_changes_nothing(
     auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
 ) -> None:
