@@ -67,10 +67,19 @@
 						>
 							<span
 								class={cn(
-									'relative grid h-7.5 w-10 place-items-center rounded-[50%] border-[1.5px] text-[12.5px] font-semibold tabular transition-[border-color,box-shadow] duration-150',
+									'relative grid h-7.5 w-10 place-items-center rounded-[50%] border-[1.5px] text-[12.5px] font-semibold tabular transition-[border-color,box-shadow,background-color] duration-150',
 									s === 'blank'
 										? 'border-foreground/30 text-muted-foreground group-hover:border-foreground/60'
-										: 'border-transparent',
+										: // The oval itself takes the fill once the fill animation ends, so the number
+											// always sits on a real background (and contrast checkers can measure it).
+											cn(
+												'border-transparent delay-100',
+												s === 'correct'
+													? 'bg-success'
+													: s === 'wrong'
+														? 'bg-danger'
+														: 'bg-foreground'
+											),
 									mode === 'review' && s === 'blank' && 'border-dashed',
 									isCurrent && 'ring-2 ring-brand ring-offset-2 ring-offset-card'
 								)}
