@@ -61,7 +61,7 @@
 				rows: exam.topics
 					.filter((t) => t.subject === s.slug)
 					.map((t) => ({
-						label: topicName(t.subject, t.topic),
+						label: topicName(exam.level, t.subject, t.topic),
 						percent: percent(t.correct, t.total),
 						detail: `${t.correct}/${t.total}`,
 						color: SUBJECTS[s.slug].color,

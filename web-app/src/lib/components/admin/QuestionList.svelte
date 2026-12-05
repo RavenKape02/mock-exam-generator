@@ -44,7 +44,7 @@
 
 	const isPool = $derived(source === 'pool');
 	const levelSubjects = $derived(LEVEL_SUBJECTS[level]);
-	const topics = $derived(subject === ALL ? [] : topicsFor(subject));
+	const topics = $derived(subject === ALL ? [] : topicsFor(level, subject));
 
 	const sourceQuestions = $derived(adminQuestions.filter((q) => q.source === source));
 	const levelQuestions = $derived(sourceQuestions.filter((q) => q.level === level));
@@ -59,7 +59,7 @@
 				(!needle ||
 					q.id.toLowerCase().includes(needle) ||
 					plainText(q.stem).toLowerCase().includes(needle) ||
-					topicName(q.subject, q.topic).toLowerCase().includes(needle))
+					topicName(q.level, q.subject, q.topic).toLowerCase().includes(needle))
 		);
 	});
 
@@ -252,7 +252,9 @@
 										aria-hidden="true"
 									></span>
 									<span class="flex min-w-0 flex-col">
-										<span class="truncate text-[13px]">{topicName(q.subject, q.topic)}</span>
+										<span class="truncate text-[13px]"
+											>{topicName(q.level, q.subject, q.topic)}</span
+										>
 										<span class="truncate text-xs text-muted-foreground">
 											{SUBJECTS[q.subject].name}
 										</span>
@@ -300,7 +302,7 @@
 								{plainText(q.stem)}
 							</span>
 							<span class="truncate text-xs text-muted-foreground">
-								<span class="tabular">{q.id}</span> · {topicName(q.subject, q.topic)}
+								<span class="tabular">{q.id}</span> · {topicName(q.level, q.subject, q.topic)}
 							</span>
 							{#if isPool || q.figure || q.passageId}
 								<span class="mt-0.5 flex flex-wrap items-center gap-1.5 text-muted-foreground">

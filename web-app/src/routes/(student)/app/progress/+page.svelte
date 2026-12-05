@@ -15,11 +15,13 @@
 	import { pill } from '#lib/components/student/styles.js';
 	import { LEVEL_SUBJECTS, SUBJECTS, exams } from '#lib/data/mock.js';
 	import { topicName } from '#lib/data/topics.js';
-	import type { ExamRecord, SubjectSlug } from '#lib/types.js';
+	import type { ExamLevel, ExamRecord, SubjectSlug } from '#lib/types.js';
 
 	type View = 'all' | SubjectSlug;
 
-	const SUBJECT_ORDER = LEVEL_SUBJECTS.college;
+	// The prototype shows college exams only.
+	const LEVEL: ExamLevel = 'college';
+	const SUBJECT_ORDER = LEVEL_SUBJECTS[LEVEL];
 
 	let view = $state<View>('all');
 
@@ -72,7 +74,7 @@
 		}
 		return Object.values(sums).map((t) => ({
 			...t,
-			name: topicName(t.subject, t.topic),
+			name: topicName(LEVEL, t.subject, t.topic),
 			percent: percent(t.correct, t.total)
 		}));
 	})();

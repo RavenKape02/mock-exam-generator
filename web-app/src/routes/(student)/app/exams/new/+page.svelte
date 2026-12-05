@@ -66,14 +66,14 @@
 	const extra = $derived.by(() => {
 		if (!ready) return [];
 		if (type === 'subject') {
-			return topicSplit(subject, count)
+			return topicSplit(level, subject, count)
 				.toSorted((a, b) => b.count - a.count)
 				.map((t) => ({ ...t, subject }));
 		}
 		return weakTopics(undefined, 3).map((w) => ({
 			name: w.name,
 			subject: w.subject,
-			count: topicSplit(w.subject, count).find((t) => t.slug === w.topic)?.count ?? 0
+			count: topicSplit(level, w.subject, count).find((t) => t.slug === w.topic)?.count ?? 0
 		}));
 	});
 

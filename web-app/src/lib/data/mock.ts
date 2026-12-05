@@ -213,7 +213,7 @@ export function weakTopics(e: ExamRecord = latestDone, limit = 4) {
 		.slice(0, limit)
 		.map((t) => ({
 			...t,
-			name: topicName(t.subject, t.topic),
+			name: topicName(e.level, t.subject, t.topic),
 			percent: Math.round((t.correct / t.total) * 100)
 		}));
 }
@@ -255,14 +255,14 @@ export function poolMeta(i: number) {
 const RUN_SUBJECTS: SubjectSlug[] = ['math', 'science', 'reading', 'language'];
 
 /** Questions generated per topic so one run fills a 240-question UPCAT mock exam (60 per subject). */
-const perTopic = (subject: SubjectSlug) => 60 / topicsFor(subject).length;
+const perTopic = (subject: SubjectSlug) => 60 / topicsFor('college', subject).length;
 
 // The 8 latest runs, newest first. All UPCAT: the PSHS NCE bank is on hold, so it has no runs yet.
 export const runs: Run[] = Array.from({ length: 8 }, (_, i) => {
 	const n = RUNS_DONE - i;
 	const id = `run-${String(n).padStart(3, '0')}`;
 	const rows = RUN_SUBJECTS.flatMap((subject) =>
-		topicsFor(subject).map((t, j) => {
+		topicsFor('college', subject).map((t, j) => {
 			const generated = perTopic(subject);
 			const replaced = (n * 7 + j * 3 + subject.length) % 4;
 			return { subject, topic: t.name, generated, agreed: generated - replaced, replaced };

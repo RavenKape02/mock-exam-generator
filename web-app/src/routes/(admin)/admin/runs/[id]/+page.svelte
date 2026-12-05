@@ -244,7 +244,7 @@
 										{plainText(q.stem)}
 									</span>
 									<span class="truncate text-xs text-muted-foreground">
-										<span class="tabular">{q.id}</span> · {topicName(q.subject, q.topic)}
+										<span class="tabular">{q.id}</span> · {topicName(q.level, q.subject, q.topic)}
 									</span>
 									<span class="text-xs tabular">
 										Key <span class="font-semibold">{q.key}</span>

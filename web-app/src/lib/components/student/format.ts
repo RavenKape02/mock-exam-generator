@@ -1,7 +1,7 @@
 // Small formatting helpers shared by the student screens (S1, S2, S4, S5, S7).
 import { LEVEL_SUBJECTS, SUBJECTS, latestDone } from '#lib/data/mock.js';
 import { topicsFor } from '#lib/data/topics.js';
-import type { ExamRecord, SubjectSlug } from '#lib/types.js';
+import type { ExamLevel, ExamRecord, SubjectSlug } from '#lib/types.js';
 
 // Dates in mock data are plain ISO days, so format them in UTC to avoid an off-by-one day.
 const shortFmt = new Intl.DateTimeFormat('en-US', {
@@ -62,11 +62,12 @@ export interface TopicCount {
  * w_t is the share of topic t answered wrong in the last exam that had it.
  */
 export function topicSplit(
+	level: ExamLevel,
 	subject: SubjectSlug,
 	n: number,
 	exam: ExamRecord = latestDone
 ): TopicCount[] {
-	const topics = topicsFor(subject);
+	const topics = topicsFor(level, subject);
 	const k = topics.length;
 	if (!k) return [];
 

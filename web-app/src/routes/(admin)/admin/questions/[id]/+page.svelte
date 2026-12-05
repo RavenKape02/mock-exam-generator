@@ -69,8 +69,9 @@
 
 	<PageHeader
 		title="Question {q.id}"
-		description="{SUBJECTS[q.subject].name} · {topicName(q.subject, q.topic)} · {LEVELS[q.level]
-			.name} {isPool ? 'ready pool' : 'bank'}"
+		description="{SUBJECTS[q.subject].name} · {topicName(q.level, q.subject, q.topic)} · {LEVELS[
+			q.level
+		].name} {isPool ? 'ready pool' : 'bank'}"
 	>
 		{#snippet actions()}
 			<Button
@@ -99,7 +100,7 @@
 			<header class="flex items-center gap-3">
 				<SubjectTile subject={q.subject} />
 				<div class="min-w-0">
-					<p class="truncate text-sm font-medium">{topicName(q.subject, q.topic)}</p>
+					<p class="truncate text-sm font-medium">{topicName(q.level, q.subject, q.topic)}</p>
 					<p class="truncate text-xs text-muted-foreground">{SUBJECTS[q.subject].name}</p>
 				</div>
 			</header>
@@ -221,7 +222,11 @@
 						{#if q.outcome === 'agreed'}
 							LLM 2 answered blind and picked the same option, so the question went to the pool.
 						{:else}
-							LLM 2 picked a different option, so a bank question on {topicName(q.subject, q.topic)}
+							LLM 2 picked a different option, so a bank question on {topicName(
+								q.level,
+								q.subject,
+								q.topic
+							)}
 							took this one's place in the exam.
 						{/if}
 					</p>
@@ -248,7 +253,7 @@
 					<dt class="text-muted-foreground">Subject</dt>
 					<dd class="text-right font-medium">{SUBJECTS[q.subject].name}</dd>
 					<dt class="text-muted-foreground">Topic</dt>
-					<dd class="text-right font-medium">{topicName(q.subject, q.topic)}</dd>
+					<dd class="text-right font-medium">{topicName(q.level, q.subject, q.topic)}</dd>
 					<dt class="text-muted-foreground">Source</dt>
 					<dd class="text-right font-medium">{listName}</dd>
 					<dt class="text-muted-foreground">Figure</dt>

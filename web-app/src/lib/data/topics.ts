@@ -1,10 +1,11 @@
-// Topic lists per subject (from the UPCAT bank's TOPICS.md). Kept apart from the question
-// data so pages that only show topic names don't download the sample questions.
-// PSHS NCE topics are not set yet: its bank is on hold.
+// Topic lists by level and subject (from the college bank's TOPICS.md). Kept apart from the
+// question data so pages that only show topic names don't download the sample questions.
+// Topics belong to a (level, subject) pair: the same subject slug can have different topics
+// at each level. High school topics are not listed here yet.
 
-import type { SubjectSlug, Topic } from '#lib/types.js';
+import type { ExamLevel, SubjectSlug, Topic } from '#lib/types.js';
 
-export const TOPICS: Partial<Record<SubjectSlug, Topic[]>> = {
+const COLLEGE_TOPICS: Partial<Record<SubjectSlug, Topic[]>> = {
 	math: [
 		{ slug: 'arithmetic', name: 'Arithmetic and Number Sense' },
 		{ slug: 'algebra', name: 'Algebra' },
@@ -35,10 +36,16 @@ export const TOPICS: Partial<Record<SubjectSlug, Topic[]>> = {
 	]
 };
 
-export function topicsFor(subject: SubjectSlug): Topic[] {
-	return TOPICS[subject] ?? [];
+export const TOPICS: Record<ExamLevel, Partial<Record<SubjectSlug, Topic[]>>> = {
+	college: COLLEGE_TOPICS,
+	high_school: {}
+};
+
+export function topicsFor(level: ExamLevel, subject: SubjectSlug): Topic[] {
+	return TOPICS[level][subject] ?? [];
 }
 
-export function topicName(subject: SubjectSlug, slug: string): string {
-	return topicsFor(subject).find((t) => t.slug === slug)?.name ?? slug;
+/** The topic's name, or its slug when the topic is unknown. */
+export function topicName(level: ExamLevel, subject: SubjectSlug, slug: string): string {
+	return topicsFor(level, subject).find((t) => t.slug === slug)?.name ?? slug;
 }

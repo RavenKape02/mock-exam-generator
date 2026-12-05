@@ -25,7 +25,7 @@
 	let { params }: PageProps = $props();
 
 	const q = $derived(getAdminQuestion(params.id));
-	const topics = $derived(q ? topicsFor(q.subject) : []);
+	const topics = $derived(q ? topicsFor(q.level, q.subject) : []);
 
 	// A fresh draft whenever the question changes.
 	const form = $derived.by(() => {
