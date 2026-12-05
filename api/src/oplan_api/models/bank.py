@@ -4,7 +4,17 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import CHAR, CheckConstraint, DateTime, ForeignKey, Integer, Text, text
+from sqlalchemy import (
+    CHAR,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    SmallInteger,
+    Text,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from oplan_api.models.base import Base
@@ -34,3 +44,20 @@ class Figure(Base):
     # The longest alt text among the questions that use the figure.
     alt: Mapped[str | None] = mapped_column(Text)
     uploaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Passage(Base):
+    """A reading passage shared by a group of questions."""
+
+    __tablename__ = "passages"
+    __table_args__ = (
+        CheckConstraint("language IN ('en', 'fil')", name="language"),
+        Index("passages_subject_idx", "subject_id"),
+    )
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    subject_id: Mapped[int] = mapped_column(SmallInteger, ForeignKey("subjects.id"))
+    source_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("sources.id"))
+    title: Mapped[str | None] = mapped_column(Text)
+    language: Mapped[str | None] = mapped_column(Text)  # NULL when unknown (college)
+    text: Mapped[str] = mapped_column(Text)
