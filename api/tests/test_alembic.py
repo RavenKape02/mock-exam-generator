@@ -24,7 +24,7 @@ def test_offline_sql_accepts_a_heroku_style_url() -> None:
     config.set_main_option("sqlalchemy.url", "postgres://user:pw@db.example.com/app")
 
     # SQLAlchemy has no "postgres" dialect, so this only renders if env.py normalized
-    # the URL. (The SQL holds no tables until the first migration exists.)
+    # the URL.
     command.upgrade(config, "head", sql=True)
 
     assert buffer.getvalue().startswith("BEGIN;")
