@@ -1,4 +1,3 @@
-import { runs } from '#lib/data/mock.js';
-import type { EntryGenerator } from './$types';
-
-export const entries: EntryGenerator = () => runs.map((r) => ({ id: r.id }));
+// Exam, question and run ids exist only at runtime, so this page is not prerendered: the static
+// fallback page loads it in the browser.
+export const prerender = false;
