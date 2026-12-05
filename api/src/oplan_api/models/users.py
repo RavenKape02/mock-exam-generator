@@ -2,9 +2,20 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, SmallInteger, Text, func, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    SmallInteger,
+    Text,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from oplan_api.models.base import Base
@@ -32,3 +43,16 @@ class User(Base):
     timer_on_by_default: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     # RQ3 accounts made by the researcher.
     is_test_account: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+
+
+class UsageDay(Base):
+    """Questions charged to a user on one Asia/Manila calendar day."""
+
+    __tablename__ = "usage_days"
+    __table_args__ = (CheckConstraint("questions >= 0", name="questions"),)
+
+    user_id: Mapped[str] = mapped_column(
+        Text, ForeignKey("users.clerk_id", ondelete="CASCADE"), primary_key=True
+    )
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    questions: Mapped[int] = mapped_column(Integer)

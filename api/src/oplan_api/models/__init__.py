@@ -7,7 +7,7 @@ against the migrations) knows every table.
 from oplan_api.models.bank import Figure, Passage, Question
 from oplan_api.models.base import Base
 from oplan_api.models.catalog import Level, Section, Source, Subject, Topic
-from oplan_api.models.users import User
+from oplan_api.models.users import UsageDay, User
 
 __all__ = [
     "Base",
@@ -19,5 +19,6 @@ __all__ = [
     "Source",
     "Subject",
     "Topic",
+    "UsageDay",
     "User",
 ]
