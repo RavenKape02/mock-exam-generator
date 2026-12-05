@@ -21,6 +21,7 @@ from oplan_api.errors import register_error_handlers
 from oplan_api.http_client import close_http_client, init_http_client
 from oplan_api.routers import admin, exams, health, insights, me, public, results, taking
 from oplan_api.routers.health import app_version
+from oplan_api.security_headers import SecurityHeadersMiddleware
 from oplan_api.static import mount_static
 
 API_PREFIX = "/api"
@@ -69,6 +70,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     app.add_middleware(GZipMiddleware, minimum_size=GZIP_MINIMUM_BYTES)
+    # Added last, so it wraps the others and every response gets the headers.
+    app.add_middleware(SecurityHeadersMiddleware)
 
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(public.router, prefix=API_PREFIX)
