@@ -62,3 +62,17 @@ def read_paper(exam_id: str, user: CurrentUser, db: DbSession, settings: AppSett
     exam = exam_or_404(db, user.clerk_id, exam_id)
     in_progress_or_409(exam)
     return load_paper(db, exam, settings)
+
+
+@router.put("/exams/{exam_id}/progress", status_code=204)
+def put_progress(exam_id: str, progress: Progress, user: CurrentUser, db: DbSession) -> Response:
+    """Save answers, flags, the current question and the timer. Nothing is graded."""
+    exam = exam_or_404(db, user.clerk_id, exam_id, lock=True)
+    in_progress_or_409(exam)
+    try:
+        save_progress(db, exam, progress)
+    except ProgressError as exc:
+        db.rollback()
+        raise AppError(422, "validation", str(exc)) from None
+    db.commit()
+    return Response(status_code=204)

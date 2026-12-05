@@ -1,0 +1,90 @@
+"""Saving an in-progress exam's answers, flags, place and timer.
+
+The body is checked against the exam itself: answers and flags only for its
+own questions, each answer one of that question's option labels, the current
+index inside the exam, started subjects among its sections, and no more time
+left than the exam was given. Nothing is graded here.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from oplan_api.models import Exam, ExamItem, ExamSection, Question, Subject
+from oplan_api.schemas.paper import Progress
+from oplan_api.services.timeutil import utc_now
+
+
+class ProgressError(ValueError):
+    """The progress does not fit the exam. The message is safe to show."""
+
+
+@dataclass(frozen=True, slots=True)
+class ExamShape:
+    """What a progress object is checked against."""
+
+    labels: dict[str, frozenset[str]]  # question id -> its option labels
+    subjects: frozenset[str]
+    question_count: int
+    total_ms: int
+
+
+def exam_shape(session: Session, exam: Exam) -> ExamShape:
+    rows = session.execute(
+        select(ExamItem.question_id, Question.options)
+        .join(Question, Question.id == ExamItem.question_id)
+        .where(ExamItem.exam_id == exam.id)
+    ).all()
+    sections = session.execute(
+        select(Subject.slug, ExamSection.minutes)
+        .join(Subject, Subject.id == ExamSection.subject_id)
+        .where(ExamSection.exam_id == exam.id)
+    ).all()
+    return ExamShape(
+        labels={qid: frozenset(o["label"] for o in options) for qid, options in rows},
+        subjects=frozenset(slug for slug, _ in sections),
+        question_count=len(rows),
+        total_ms=sum(minutes for _, minutes in sections) * 60_000,
+    )
+
+
+def check_progress(progress: Progress, shape: ExamShape) -> None:
+    """Raise ``ProgressError`` unless ``progress`` fits the exam."""
+    for qid, label in progress.answers.items():
+        if qid not in shape.labels:
+            raise ProgressError("An answer is for a question that is not in this exam.")
+        if label is not None and label not in shape.labels[qid]:
+            raise ProgressError("An answer is not one of the question's choices.")
+    if any(qid not in shape.labels for qid in progress.flags):
+        raise ProgressError("A flag is on a question that is not in this exam.")
+    if progress.current >= shape.question_count:
+        raise ProgressError("The current question is past the end of the exam.")
+    if any(slug not in shape.subjects for slug in progress.started_subjects):
+        raise ProgressError("A started subject is not part of this exam.")
+    if progress.ms_left is not None and progress.ms_left > shape.total_ms:
+        raise ProgressError("There is more time left than the exam allows.")
+
+
+def stored_progress(progress: Progress) -> dict[str, object]:
+    """The JSON kept in ``exams.progress``: blanks dropped, flags without repeats."""
+    return {
+        "answers": {qid: label for qid, label in progress.answers.items() if label is not None},
+        "flags": list(dict.fromkeys(progress.flags)),
+        "current": progress.current,
+        "startedSubjects": list(dict.fromkeys(progress.started_subjects)),
+        "timerOn": progress.timer_on,
+    }
+
+
+def save_progress(
+    session: Session, exam: Exam, progress: Progress, now: datetime | None = None
+) -> None:
+    """Check ``progress`` against ``exam`` and store it. The caller commits."""
+    check_progress(progress, exam_shape(session, exam))
+    exam.progress = stored_progress(progress)
+    exam.ms_left = progress.ms_left
+    exam.progress_saved_at = now or utc_now()
