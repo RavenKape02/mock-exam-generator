@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Attachment } from 'svelte/attachments';
-	import { getClerk } from '#lib/auth/clerk.js';
+	import { getClerkUI } from '#lib/auth/clerk.js';
 
 	let { mode }: { mode: 'sign-in' | 'sign-up' } = $props();
 
@@ -12,7 +12,7 @@
 		let cancelled = false;
 		let unmount: (() => void) | undefined;
 
-		getClerk()
+		getClerkUI()
 			.then((clerk) => {
 				if (cancelled) return;
 				if (mode === 'sign-in') {

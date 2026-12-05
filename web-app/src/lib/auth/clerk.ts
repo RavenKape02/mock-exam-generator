@@ -7,8 +7,6 @@ declare global {
 	}
 }
 
-let loading: Promise<Clerk> | undefined;
-
 /** Read a colour token from app.css so Clerk matches the current theme (light or dark). */
 function token(name: string, fallback: string) {
 	const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -137,29 +135,60 @@ function appearance() {
 	};
 }
 
-async function start(): Promise<Clerk> {
+/** Clerk's Frontend API host, encoded in the publishable key ("pk_test_<base64 host$>"). */
+function frontendApiHost(publishableKey: string): string {
+	return atob(publishableKey.split('_')[2]).slice(0, -1);
+}
+
+async function start(withUi: boolean): Promise<Clerk> {
 	const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined;
 	if (!publishableKey)
 		throw new Error('VITE_CLERK_PUBLISHABLE_KEY is missing from web-app/.env.local');
-	const domain = atob(publishableKey.split('_')[2]).slice(0, -1);
-	const [{ Clerk }] = await Promise.all([import('@clerk/clerk-js'), loadUiBundle(domain)]);
+	const [{ Clerk }] = await Promise.all([
+		import('@clerk/clerk-js'),
+		withUi ? loadUiBundle(frontendApiHost(publishableKey)) : undefined
+	]);
 	const clerk = new Clerk(publishableKey);
 	await clerk.load({
-		ui: { ClerkUI: window.__internal_ClerkUICtor },
+		...(withUi && { ui: { ClerkUI: window.__internal_ClerkUICtor }, appearance: appearance() }),
 		signInUrl: resolve('login'),
 		signUpUrl: resolve('signup'),
 		signInFallbackRedirectUrl: resolve('app'),
-		signUpFallbackRedirectUrl: resolve('app'),
-		appearance: appearance()
+		signUpFallbackRedirectUrl: resolve('app')
 	} as Parameters<Clerk['load']>[0]);
 	return clerk;
 }
 
-/** Load Clerk once per page visit; later callers share the same instance. */
-export function getClerk(): Promise<Clerk> {
-	loading ??= start().catch((error: unknown) => {
-		loading = undefined;
+/** The one Clerk instance of this page visit, and whether it has the sign-in screens. */
+let instance: { loading: Promise<Clerk>; withUi: boolean } | undefined;
+
+function load(withUi: boolean): Promise<Clerk> {
+	const loading = start(withUi).catch((error: unknown) => {
+		instance = undefined;
 		throw error;
 	});
+	instance = { loading, withUi };
 	return loading;
+}
+
+/**
+ * Clerk without its prebuilt screens: the session and its tokens only. For app and admin
+ * pages, which never show a sign-in form. Later callers share the same instance.
+ */
+export function getClerk(): Promise<Clerk> {
+	return instance?.loading ?? load(false);
+}
+
+/**
+ * Clerk with its prebuilt sign-in and sign-up screens, for the log-in and sign-up pages.
+ *
+ * Clerk takes its screens only when it first loads. If this page visit already loaded it
+ * without them (an in-app link to log in), a full reload starts again with them.
+ */
+export function getClerkUI(): Promise<Clerk> {
+	if (instance && !instance.withUi) {
+		location.reload();
+		return new Promise<never>(() => {});
+	}
+	return instance?.loading ?? load(true);
 }
