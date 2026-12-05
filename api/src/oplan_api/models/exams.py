@@ -12,6 +12,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     SmallInteger,
@@ -92,3 +93,36 @@ class ExamSection(Base):
     subject_id: Mapped[int] = mapped_column(SmallInteger, ForeignKey("subjects.id"))
     question_count: Mapped[int] = mapped_column(SmallInteger)
     minutes: Mapped[int] = mapped_column(SmallInteger)
+
+
+class ExamItem(Base):
+    """One question of an exam, at a fixed position.
+
+    ``position`` is the 0-based index across the exam and ``number`` the stable
+    1-based number the student sees. ``topic_id`` is a snapshot from build time.
+    ``is_repeat`` marks a question picked by the least-recently-seen fallback.
+    """
+
+    __tablename__ = "exam_items"
+    __table_args__ = (
+        UniqueConstraint("exam_id", "number"),
+        UniqueConstraint("exam_id", "question_id"),
+        ForeignKeyConstraint(
+            ["exam_id", "section_position"],
+            ["exam_sections.exam_id", "exam_sections.position"],
+        ),
+        Index("exam_items_question_idx", "question_id"),
+    )
+
+    exam_id: Mapped[uuid.UUID] = mapped_column(
+        UUID, ForeignKey("exams.id", ondelete="CASCADE"), primary_key=True
+    )
+    position: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    number: Mapped[int] = mapped_column(SmallInteger)
+    section_position: Mapped[int] = mapped_column(SmallInteger)
+    subject_id: Mapped[int] = mapped_column(SmallInteger, ForeignKey("subjects.id"))
+    topic_id: Mapped[int] = mapped_column(Integer, ForeignKey("topics.id"))
+    # No ON DELETE: questions are never hard-deleted, so reviews keep loading.
+    question_id: Mapped[str] = mapped_column(Text, ForeignKey("questions.id"))
+    passage_id: Mapped[str | None] = mapped_column(Text, ForeignKey("passages.id"))
+    is_repeat: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))

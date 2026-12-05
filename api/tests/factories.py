@@ -6,7 +6,16 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from oplan_api.models import Exam, Level, Question, Subject, Topic, User
+from oplan_api.models import (
+    Exam,
+    ExamItem,
+    ExamSection,
+    Level,
+    Question,
+    Subject,
+    Topic,
+    User,
+)
 
 _ids = count(1)
 
@@ -78,3 +87,33 @@ def make_exam(session: Session, user: User, **fields: Any) -> Exam:
     session.add(exam)
     session.flush()
     return exam
+
+
+def add_section(session: Session, exam: Exam, subject: Subject, position: int = 0) -> ExamSection:
+    section = ExamSection(
+        exam_id=exam.id,
+        position=position,
+        subject_id=subject.id,
+        question_count=10,
+        minutes=10,
+    )
+    session.add(section)
+    session.flush()
+    return section
+
+
+def add_item(
+    session: Session, exam: Exam, question: Question, position: int, **fields: Any
+) -> ExamItem:
+    values: dict[str, Any] = {
+        "number": position + 1,
+        "section_position": 0,
+        "subject_id": question.subject_id,
+        "topic_id": question.topic_id,
+        "passage_id": question.passage_id,
+    }
+    values.update(fields)
+    item = ExamItem(exam_id=exam.id, position=position, question_id=question.id, **values)
+    session.add(item)
+    session.flush()
+    return item

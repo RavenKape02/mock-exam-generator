@@ -7,8 +7,16 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from oplan_api.models import Exam, ExamSection, User
-from tests.factories import make_exam, make_user, seeded_subject
+from oplan_api.models import Exam, ExamSection, Topic, User
+from tests.factories import (
+    add_item,
+    add_section,
+    make_exam,
+    make_question,
+    make_topic,
+    make_user,
+    seeded_subject,
+)
 
 NOW = datetime(2026, 12, 5, 9, 0, tzinfo=UTC)
 
@@ -87,3 +95,35 @@ def test_deleting_a_user_deletes_their_exams_and_sections(db_session: Session) -
 
     assert db_session.scalars(select(Exam).where(Exam.user_id == user.clerk_id)).all() == []
     assert db_session.scalars(select(ExamSection).where(ExamSection.exam_id == exam.id)).all() == []
+
+
+@pytest.fixture
+def exam_with_section(db_session: Session) -> tuple[Exam, Topic]:
+    math = seeded_subject(db_session)
+    exam = make_exam(db_session, make_user(db_session))
+    add_section(db_session, exam, math)
+    return exam, make_topic(db_session, math)
+
+
+def test_a_question_appears_once_per_exam(db_session: Session, exam_with_section) -> None:
+    exam, topic = exam_with_section
+    question = make_question(db_session, topic)
+    add_item(db_session, exam, question, 0)
+
+    with pytest.raises(IntegrityError, match="exam_items_exam_id_question_id_key"):
+        add_item(db_session, exam, question, 1)
+
+
+def test_numbers_are_unique_within_an_exam(db_session: Session, exam_with_section) -> None:
+    exam, topic = exam_with_section
+    add_item(db_session, exam, make_question(db_session, topic), 0, number=1)
+
+    with pytest.raises(IntegrityError, match="exam_items_exam_id_number_key"):
+        add_item(db_session, exam, make_question(db_session, topic), 1, number=1)
+
+
+def test_an_item_must_sit_in_a_section_of_its_exam(db_session: Session, exam_with_section) -> None:
+    exam, topic = exam_with_section
+
+    with pytest.raises(IntegrityError, match="exam_items_exam_id_section_position_fkey"):
+        add_item(db_session, exam, make_question(db_session, topic), 0, section_position=3)
