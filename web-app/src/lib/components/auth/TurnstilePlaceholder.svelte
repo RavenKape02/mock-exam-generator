@@ -15,7 +15,7 @@
 		<ShieldCheck class="size-4" aria-hidden="true" />
 	</span>
 	<span class="flex min-w-0 flex-1 flex-col leading-tight">
-		<span class="text-sm font-medium">Bot check</span>
-		<span class="truncate text-xs text-muted-foreground">Cloudflare Turnstile · placeholder</span>
+		<span class="text-base font-medium">Bot check</span>
+		<span class="truncate text-sm text-muted-foreground">Cloudflare Turnstile · placeholder</span>
 	</span>
 </div>
