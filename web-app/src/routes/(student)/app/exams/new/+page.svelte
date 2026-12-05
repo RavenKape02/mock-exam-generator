@@ -107,7 +107,9 @@
 
 <div class="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-12">
 	<!-- Choices -->
-	<Panel i={1} class="md:col-span-2 lg:col-span-8">
+	<!-- The form is the page's main content, so it shows at first paint with no entrance;
+	     only the summary beside it reveals. (A hidden-then-revealed form pushed LCP to 4.3s on a slow phone.) -->
+	<Panel class="md:col-span-2 lg:col-span-8">
 		<Field.Group class="gap-7">
 			<!-- Exam -->
 			<Field.Set>
