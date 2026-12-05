@@ -18,8 +18,9 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			// 404.html lets Cloudflare show the app's own error page for unknown links.
-			adapter: adapter({ fallback: '404.html' })
+			// The SPA fallback. FastAPI serves it with status 200 for /app/* and /admin/* (deep links
+			// to real exam ids) and with 404 for unknown paths, where the app shows its error page.
+			adapter: adapter({ fallback: '200.html' })
 		})
 	],
 	server: { proxy: apiProxy },
