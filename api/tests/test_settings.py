@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from oplan_api.config import DEFAULT_AUTHORIZED_PARTIES, Settings
+from oplan_api.config import DEFAULT_AUTHORIZED_PARTIES, DEFAULT_STATIC_DIR, Settings
 from tests.conftest import make_settings
 
 
@@ -39,7 +39,7 @@ def test_empty_values_count_as_unset(monkeypatch: pytest.MonkeyPatch) -> None:
 
     settings = Settings(_env_file=None)
 
-    assert settings.static_dir is None
+    assert settings.static_dir == DEFAULT_STATIC_DIR
     assert settings.daily_limit == 1200
 
 

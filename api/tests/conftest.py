@@ -34,8 +34,12 @@ DEFAULT_TEST_DATABASE_URL = "postgresql+psycopg://oplan:oplan@127.0.0.1:5434/opl
 
 
 def make_settings(**overrides: Any) -> Settings:
-    """Settings for tests: no env files, ``APP_ENV=test`` unless overridden."""
-    values: dict[str, Any] = {"app_env": "test"}
+    """Settings for tests: no env files, ``APP_ENV=test`` unless overridden.
+
+    No web app is served unless a test passes its own ``static_dir``, so a local
+    ``web-app/build`` never changes what the API tests see.
+    """
+    values: dict[str, Any] = {"app_env": "test", "static_dir": None}
     values.update(overrides)
     return Settings(_env_file=None, **values)
 

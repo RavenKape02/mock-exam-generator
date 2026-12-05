@@ -19,6 +19,8 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 API_DIR = Path(__file__).resolve().parents[2]
 REPO_DIR = API_DIR.parent
 ENV_FILES: tuple[Path, ...] = (REPO_DIR / ".env", API_DIR / ".env")
+# The SvelteKit build (web-app/build). A relative STATIC_DIR is read from api/.
+DEFAULT_STATIC_DIR = REPO_DIR / "web-app" / "build"
 
 AppEnv = Literal["development", "test", "production"]
 CommaList = Annotated[list[str], NoDecode]
@@ -62,7 +64,7 @@ class Settings(BaseSettings):
     test_database_url: SecretStr | None = None
 
     # Web
-    static_dir: Path | None = None
+    static_dir: Path | None = DEFAULT_STATIC_DIR
     cors_origins: CommaList = Field(default_factory=lambda: ["http://localhost:5173"])
 
     # Clerk
@@ -106,6 +108,14 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [part.strip() for part in value.split(",") if part.strip()]
         return value
+
+    @field_validator("static_dir")
+    @classmethod
+    def _static_dir_from_api_dir(cls, value: Path | None) -> Path | None:
+        """Read a relative ``STATIC_DIR`` from ``api/``, whatever the working directory."""
+        if value is None or value.is_absolute():
+            return value
+        return (API_DIR / value).resolve()
 
     @field_validator("log_level")
     @classmethod
