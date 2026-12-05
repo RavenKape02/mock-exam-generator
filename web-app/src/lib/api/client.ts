@@ -1,0 +1,128 @@
+// The one way the web app talks to the API: plain fetch, JSON in and out.
+// Signed-in calls get a fresh Clerk session token every time; the token is never stored
+// (it lasts about a minute and Clerk refreshes it).
+
+import { getClerk } from '#lib/auth/clerk.js';
+import { sendToLogin } from '#lib/auth/login.js';
+
+/** `/api` on the same origin (the dev server proxies it); VITE_API_URL overrides it. */
+export const API_BASE = ((import.meta.env.VITE_API_URL as string | undefined) || '/api').replace(
+	/\/+$/,
+	''
+);
+
+/** The body every API error sends: a stable code, a sentence for the UI and extra data. */
+export interface ApiErrorBody {
+	code: string;
+	message: string;
+	details: Record<string, unknown>;
+}
+
+/** A failed API call. `status` is 0 when the server could not be reached. */
+export class ApiError extends Error implements ApiErrorBody {
+	readonly status: number;
+	readonly code: string;
+	readonly details: Record<string, unknown>;
+
+	constructor(status: number, body: ApiErrorBody) {
+		super(body.message);
+		this.name = 'ApiError';
+		this.status = status;
+		this.code = body.code;
+		this.details = body.details;
+	}
+}
+
+type QueryValue = string | number | boolean | null | undefined;
+
+export interface RequestOptions {
+	method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+	/** Sent as JSON. */
+	body?: unknown;
+	/** Added to the URL; null and undefined values are left out. */
+	query?: Record<string, QueryValue>;
+	/** Send the Clerk session token (default). Public endpoints pass false. */
+	auth?: boolean;
+	/** Let the request finish after the page closes (autosave on leave). */
+	keepalive?: boolean;
+	signal?: AbortSignal;
+}
+
+const NETWORK_ERROR: ApiErrorBody = {
+	code: 'network',
+	message: 'We could not reach Oplan Aral. Check your connection and try again.',
+	details: {}
+};
+
+function url(path: string, query?: Record<string, QueryValue>): string {
+	const params = new URLSearchParams();
+	for (const [key, value] of Object.entries(query ?? {})) {
+		if (value !== null && value !== undefined) params.set(key, String(value));
+	}
+	const search = params.toString();
+	return `${API_BASE}/${path.replace(/^\/+/, '')}${search ? `?${search}` : ''}`;
+}
+
+async function sessionToken(): Promise<string | null> {
+	const clerk = await getClerk();
+	return (await clerk.session?.getToken()) ?? null;
+}
+
+async function errorBody(response: Response): Promise<ApiErrorBody> {
+	try {
+		const body = (await response.json()) as Partial<ApiErrorBody>;
+		if (typeof body.code === 'string' && typeof body.message === 'string') {
+			return { code: body.code, message: body.message, details: body.details ?? {} };
+		}
+	} catch {
+		// Not JSON (a proxy or gateway page): fall through to a generic error.
+	}
+	return {
+		code: 'http_error',
+		message: 'Something went wrong on our side. Please try again.',
+		details: {}
+	};
+}
+
+/**
+ * Call the API and return the parsed JSON (undefined for 204 No Content).
+ *
+ * A 401 sends the user to the log-in page. Every other failure throws an `ApiError`.
+ */
+export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+	const { method = 'GET', body, query, auth = true, keepalive, signal } = options;
+	const headers = new Headers({ Accept: 'application/json' });
+	if (body !== undefined) headers.set('Content-Type', 'application/json');
+
+	if (auth) {
+		const token = await sessionToken();
+		if (!token) {
+			sendToLogin();
+			throw new ApiError(401, {
+				code: 'unauthenticated',
+				message: 'Please log in to continue.',
+				details: {}
+			});
+		}
+		headers.set('Authorization', `Bearer ${token}`);
+	}
+
+	let response: Response;
+	try {
+		response = await fetch(url(path, query), {
+			method,
+			headers,
+			body: body === undefined ? undefined : JSON.stringify(body),
+			keepalive,
+			signal
+		});
+	} catch (error) {
+		if (signal?.aborted) throw error;
+		throw new ApiError(0, NETWORK_ERROR);
+	}
+
+	if (response.status === 401 && auth) sendToLogin();
+	if (!response.ok) throw new ApiError(response.status, await errorBody(response));
+	if (response.status === 204) return undefined as T;
+	return (await response.json()) as T;
+}
