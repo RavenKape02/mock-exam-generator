@@ -76,3 +76,18 @@ def put_progress(exam_id: str, progress: Progress, user: CurrentUser, db: DbSess
         raise AppError(422, "validation", str(exc)) from None
     db.commit()
     return Response(status_code=204)
+
+
+@router.delete("/exams/{exam_id}", status_code=204)
+def delete_exam(exam_id: str, user: CurrentUser, db: DbSession) -> Response:
+    """Abandon an in-progress exam. Repeating it is harmless; a submitted exam is 409.
+
+    The questions it charged to today's limit stay charged.
+    """
+    exam = exam_or_404(db, user.clerk_id, exam_id, lock=True)
+    try:
+        abandon_exam(exam)
+    except ExamDoneError:
+        raise exam_done() from None
+    db.commit()
+    return Response(status_code=204)
