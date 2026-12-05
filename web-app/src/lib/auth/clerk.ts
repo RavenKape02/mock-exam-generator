@@ -1,5 +1,6 @@
 import type { Clerk } from '@clerk/clerk-js';
 import { resolve } from '$app/paths';
+import { getPublicConfig } from '#lib/api/public-config.js';
 
 declare global {
 	interface Window {
@@ -141,9 +142,8 @@ function frontendApiHost(publishableKey: string): string {
 }
 
 async function start(withUi: boolean): Promise<Clerk> {
-	const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined;
-	if (!publishableKey)
-		throw new Error('VITE_CLERK_PUBLISHABLE_KEY is missing from web-app/.env.local');
+	const { clerkPublishableKey: publishableKey } = await getPublicConfig();
+	if (!publishableKey) throw new Error('Log-in is not set up on this server yet.');
 	const [{ Clerk }] = await Promise.all([
 		import('@clerk/clerk-js'),
 		withUi ? loadUiBundle(frontendApiHost(publishableKey)) : undefined
