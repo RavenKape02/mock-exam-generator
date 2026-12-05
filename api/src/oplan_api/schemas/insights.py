@@ -1,4 +1,4 @@
-"""The progress page: trends and weak topics over done exams."""
+"""The progress page and the dashboard: trends and weak topics over done exams."""
 
 from __future__ import annotations
 
@@ -6,8 +6,10 @@ import datetime as dt
 import uuid
 
 from oplan_api.schemas.base import ApiModel
-from oplan_api.schemas.exam_record import TopicScore
+from oplan_api.schemas.exam_record import ExamRecord, TopicScore
 from oplan_api.schemas.exams import SubjectSlug
+from oplan_api.schemas.results import ScorePoint
+from oplan_api.schemas.usage import Usage
 
 
 class WeakTopic(ApiModel):
@@ -40,3 +42,20 @@ class ProgressReport(ApiModel):
     subjects: list[SubjectTrend]
     topics: list[TopicScore]
     weakest: list[WeakTopic]
+
+
+class Dashboard(ApiModel):
+    """The student home page for one level.
+
+    ``inProgress`` is the user's in-progress exam whatever its level (there is
+    at most one). ``recent`` is the latest done exams, newest first;
+    ``fullTrend`` the latest full exams' scores, oldest first; ``weakTopics``
+    the weakest topics of ``latestDone``.
+    """
+
+    in_progress: ExamRecord | None
+    latest_done: ExamRecord | None
+    recent: list[ExamRecord]
+    full_trend: list[ScorePoint]
+    weak_topics: list[WeakTopic]
+    usage: Usage
