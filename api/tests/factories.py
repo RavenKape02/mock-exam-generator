@@ -10,12 +10,16 @@ from oplan_api.models import (
     Exam,
     ExamItem,
     ExamSection,
+    Figure,
     Level,
+    Passage,
     Question,
+    Source,
     Subject,
     Topic,
     User,
 )
+from oplan_api.services.timeutil import utc_now
 
 _ids = count(1)
 
@@ -63,6 +67,38 @@ def make_question(session: Session, topic: Topic, **fields: Any) -> Question:
     session.add(question)
     session.flush()
     return question
+
+
+def make_passage(session: Session, subject: Subject, **fields: Any) -> Passage:
+    values: dict[str, Any] = {"id": next_id("test-passage"), "text": "A made-up passage."}
+    values.update(fields)
+    passage = Passage(subject_id=subject.id, **values)
+    session.add(passage)
+    session.flush()
+    return passage
+
+
+def make_figure(session: Session, subject: Subject, *, uploaded: bool = True) -> Figure:
+    """A made-up figure row (no file anywhere), uploaded unless told otherwise."""
+    source = Source(slug=next_id("test-source"), level_id=subject.level_id)
+    session.add(source)
+    session.flush()
+    figure_id = next_id("test-fig")
+    figure = Figure(
+        id=figure_id,
+        source_id=source.id,
+        r2_key=f"test/{figure_id}.webp",
+        original_path=f"test/{figure_id}.png",
+        source_sha256="0" * 64,
+        sha256="1" * 64,
+        width=100,
+        height=80,
+        bytes=1234,
+        uploaded_at=utc_now() if uploaded else None,
+    )
+    session.add(figure)
+    session.flush()
+    return figure
 
 
 def make_user(session: Session, **fields: Any) -> User:
