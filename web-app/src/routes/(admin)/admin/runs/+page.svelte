@@ -47,13 +47,12 @@
 				<a
 					href={href(r)}
 					class="group flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5 rounded-xl focus-visible:outline-offset-4"
-					aria-label="{runLabel(
-						r.id
-					)}, {r.exam}: {r.disagreements} of {r.generated} disagreed ({rate(r)}%)"
 				>
 					<span
 						class="text-xs font-medium text-muted-foreground tabular transition-colors group-hover:text-foreground"
-						aria-hidden="true">{rate(r)}%</span
+						><span class="sr-only"
+							>{runLabel(r.id)}, {r.exam}: {r.disagreements} of {r.generated} disagreed,</span
+						>{rate(r)}%</span
 					>
 					<span class="flex w-full flex-1 items-end justify-center" aria-hidden="true">
 						<span
