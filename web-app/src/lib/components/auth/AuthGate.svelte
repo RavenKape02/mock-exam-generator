@@ -31,18 +31,22 @@
 
 	async function check() {
 		status = 'checking';
+		// Pages read topic names from the catalog while they render (high school has no built-in
+		// list), so it loads before the page shows. It is public, so it loads alongside Clerk.
+		const catalogReady = loadCatalog();
+		// Awaited below; this only keeps a signed-out visit from logging an unhandled rejection.
+		catalogReady.catch(() => {});
 		try {
 			const clerk = await getClerk();
 			if (!clerk.user) {
 				sendToLogin();
 				return;
 			}
-			// Topic names come from the catalog; pages fall back to built-in names until it loads.
-			loadCatalog().catch(() => {});
 			if (admin && (await getMe()).role !== 'admin') {
 				status = 'forbidden';
 				return;
 			}
+			await catalogReady;
 			status = 'ready';
 		} catch (error) {
 			// No session: already on its way to the log-in page. (A token the server refused is
