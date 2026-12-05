@@ -22,6 +22,7 @@ from oplan_api.deps import AppSettings
 from oplan_api.errors import AppError
 from oplan_api.http_client import HttpClient
 from oplan_api.models.users import QUESTION_COUNTS
+from oplan_api.schemas.exam_record import ExamList, ExamStatus
 from oplan_api.schemas.exams import (
     CreatedExam,
     CreateExam,
@@ -36,7 +37,9 @@ from oplan_api.services.exam_create import (
     NoQuestionsError,
     start_exam,
 )
+from oplan_api.services.exam_list import CursorError, ExamFilter, decode_cursor, list_exams
 from oplan_api.services.exam_plan import build_for, exam_plan
+from oplan_api.services.records import exam_records
 from oplan_api.services.scope import ExamScope, ScopeError, resolve_scope
 from oplan_api.services.turnstile import TurnstileError, client_ip, verify_turnstile
 from oplan_api.services.usage import usage_for
@@ -64,6 +67,29 @@ def scope_or_error(
         return resolve_scope(db, level, exam_type, subject)
     except ScopeError as exc:
         raise AppError(422, exc.code, exc.message) from None
+
+
+@router.get("/exams")
+def read_exams(
+    user: CurrentUser,
+    db: DbSession,
+    settings: AppSettings,
+    status: ExamStatus | None = None,
+    exam_type: Annotated[ExamType | None, Query(alias="type")] = None,
+    level: ExamLevel | None = None,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+) -> ExamList:
+    """The user's exams, newest first, in pages. Abandoned exams are left out."""
+    try:
+        after = decode_cursor(cursor) if cursor else None
+    except CursorError:
+        raise AppError(422, "validation", "That page link is not valid.") from None
+    filters = ExamFilter(
+        status=status.replace("-", "_") if status else None, type=exam_type, level=level
+    )
+    exams, next_cursor = list_exams(db, user.clerk_id, filters, limit, after)
+    return ExamList(items=exam_records(db, exams, settings.tz), next_cursor=next_cursor)
 
 
 # Declared before any /exams/{id} route, so "plan" is never read as an exam id.

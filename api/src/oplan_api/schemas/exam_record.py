@@ -1,0 +1,73 @@
+"""An exam as the history, dashboard and results pages see it."""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from typing import Any, Literal
+
+from pydantic import SerializerFunctionWrapHandler, model_serializer
+
+from oplan_api.schemas.base import ApiModel
+from oplan_api.schemas.exams import ExamLevel, ExamType, SubjectSlug
+
+ExamStatus = Literal["in-progress", "done"]
+
+# Keys the TypeScript type marks optional, sent only when they apply.
+_IN_PROGRESS_ONLY = ("answered", "msLeft", "ms_left")
+
+
+class SubjectScore(ApiModel):
+    slug: SubjectSlug
+    correct: int
+    total: int
+
+
+class TopicScore(ApiModel):
+    subject: SubjectSlug
+    topic: str
+    correct: int
+    total: int
+
+
+class ExamRecord(ApiModel):
+    """One exam. Scores are empty while it is in progress.
+
+    ``date`` is the exam day in Manila (the submit day once done, else the
+    start day). ``subject`` is sent for one-subject exams only. ``answered``
+    and ``msLeft`` are sent for in-progress exams only; ``msLeft`` is null
+    while the timer is off.
+    """
+
+    id: uuid.UUID
+    level: ExamLevel
+    type: ExamType
+    subject: SubjectSlug | None = None
+    per_subject: int
+    question_count: int
+    timed: bool
+    status: ExamStatus
+    created_at: dt.datetime
+    submitted_at: dt.datetime | None
+    date: dt.date
+    subjects: list[SubjectScore]
+    topics: list[TopicScore]
+    answered: int | None = None
+    ms_left: int | None = None
+
+    @model_serializer(mode="wrap")
+    def _drop_unset_optionals(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        data: dict[str, Any] = handler(self)
+        if self.subject is None:
+            data.pop("subject", None)
+        if self.status != "in-progress":
+            for key in _IN_PROGRESS_ONLY:
+                data.pop(key, None)
+        return data
+
+
+class ExamList(ApiModel):
+    """A page of exams, newest first. ``nextCursor`` is null on the last page."""
+
+    items: list[ExamRecord]
+    next_cursor: str | None
