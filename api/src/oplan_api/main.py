@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from oplan_api.config import Settings, get_settings
 from oplan_api.db import dispose_db, init_db
 from oplan_api.errors import register_error_handlers
-from oplan_api.routers import health
+from oplan_api.routers import health, public
 from oplan_api.routers.health import app_version
 
 API_PREFIX = "/api"
@@ -60,4 +60,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     app.include_router(health.router, prefix=API_PREFIX)
+    app.include_router(public.router, prefix=API_PREFIX)
     return app
