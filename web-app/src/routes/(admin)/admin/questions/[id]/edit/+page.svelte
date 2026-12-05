@@ -187,7 +187,7 @@
 								orientation="horizontal"
 								class="min-h-11 items-center justify-center gap-2.5 sm:px-4"
 							>
-								<RadioGroup.Item value={label} id="key-{label}" />
+								<RadioGroup.Item value={label} id="key-{label}" aria-label={label} />
 								<span class="font-medium">{label}</span>
 							</Field.Field>
 						</Field.Label>
