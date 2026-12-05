@@ -193,6 +193,11 @@
 }
 
 @theme {
+	/* Type floor: the smallest text (meta, captions, chart labels) is 13px, not Tailwind's 12px,
+	   so it stays readable on low-end phones (panel feedback, 2026-11). */
+	--text-xs: 0.8125rem;
+	--text-xs--line-height: calc(1.125 / 0.8125);
+
 	/* Motion: small changes fast, bigger movement a bit longer (docs/PROTOTYPE_PLAN.md) */
 	--ease-standard: cubic-bezier(0.2, 0, 0, 1);
 	--ease-enter: cubic-bezier(0, 0, 0, 1);
