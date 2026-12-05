@@ -12,9 +12,10 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
+from fractions import Fraction
 from random import Random
 
-from oplan_api.services.planner import TopicTarget
+from oplan_api.services.planner import TopicTarget, largest_remainder
 from oplan_api.services.units import Unit
 
 
@@ -53,6 +54,41 @@ class SubjectPicker:
             for t in sorted(self.targets, key=lambda t: (-t.count, t.sort_order, t.topic_id))
         ]
         self.fill(topic_ids, self.fresh_units())
+
+    def cover_shortfall(self) -> None:
+        """Step 8: hand what the short topics could not fill to topics that still have units.
+
+        Each round spreads the whole shortfall over the topics with unseen
+        units left, by largest remainder in proportion to their share ``x_t``.
+        If a round takes nothing (the units left are too big for their share),
+        one last pass takes any unit that still fits in the subject.
+        """
+        while self.total < self.limit:
+            remaining = self.fresh_units()
+            open_ids = {u.topic_id for u in remaining}
+            open_targets = [t for t in self.targets if t.topic_id in open_ids]
+            if not open_targets:
+                return
+            short = self.limit - self.total
+            share_sum = sum((t.share for t in open_targets), Fraction(0))
+            extra = largest_remainder(
+                short,
+                [short * t.share / share_sum for t in open_targets],
+                [(-(t.miss_rate or 0), t.sort_order, t.topic_id) for t in open_targets],
+            )
+            self.room = {t.topic_id: e for t, e in zip(open_targets, extra, strict=True)}
+            before = self.total
+            order = sorted(open_targets, key=lambda t: (-self.room[t.topic_id], t.sort_order))
+            self.fill([t.topic_id for t in order], remaining)
+            if self.total == before:
+                self.take_any(remaining)
+                return
+
+    def take_any(self, ranked: Sequence[Unit]) -> None:
+        """Take units in ``ranked`` order, ignoring topic room, while they fit the subject."""
+        for unit in ranked:
+            if not self.is_picked(unit) and self.total + unit.size <= self.limit:
+                self.take(unit, charge_room=False)
 
     def fill(self, topic_ids: Iterable[int], ranked: Sequence[Unit]) -> None:
         """Fill ``topic_ids`` in turn from ``ranked`` (best first), pulling passage siblings."""

@@ -53,6 +53,7 @@ def build_subject(
     targets = split_counts(pool.slots, n, history)
     picker = SubjectPicker(build_units(pool.questions), targets, n, rng)
     picker.fill_fresh()
+    picker.cover_shortfall()
     return SubjectBuild(
         pool=pool,
         requested=n,
