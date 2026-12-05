@@ -14,7 +14,8 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter()
+			// 404.html lets Cloudflare show the app's own error page for unknown links.
+			adapter: adapter({ fallback: '404.html' })
 		})
 	]
 });
