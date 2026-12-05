@@ -9,7 +9,8 @@ import their modules: routers/taking.py, services/exam_state.py, records.py, sch
 - services/scores.py: `tally` (per subject, per build-time topic snapshot), `save_scores` (topic results carry user_id).
 - services/seen.py: `mark_seen` one INSERT .. ON CONFLICT (last_seen_at = now, times_seen + 1).
 - services/submit.py `submit_exam(session, locked exam, SubmitExam)` -> False when already done (idempotent),
-  ExamAbandonedError when abandoned; sets status/submitted_at/submit_reason/ms_left, clears progress.
+  ExamAbandonedError when abandoned; sets status/submitted_at/submit_reason/ms_left (capped at the exam's minutes by
+  `recorded_ms_left`, so a huge msLeft is not an INTEGER overflow 500), clears progress.
 - routers/results.py (after taking in main.py): POST /exams/{id}/submit (lock, 200 ExamRecord),
   GET /exams/{id} (ExamDetail = ExamRecord + previous ScorePoint; abandoned -> 404),
   GET /exams/{id}/review (409 exam_not_done / exam_abandoned; key = answers.key; explanation null allowed).
