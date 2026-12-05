@@ -4,6 +4,10 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
+// The API runs on its own port in dev (`uv run uvicorn` in api/). The app always calls /api on
+// its own origin, as it does in production where FastAPI serves both.
+const apiProxy = { '/api': 'http://localhost:8000' };
+
 export default defineConfig({
 	plugins: [
 		enhancedImages(),
@@ -17,5 +21,7 @@ export default defineConfig({
 			// 404.html lets Cloudflare show the app's own error page for unknown links.
 			adapter: adapter({ fallback: '404.html' })
 		})
-	]
+	],
+	server: { proxy: apiProxy },
+	preview: { proxy: apiProxy }
 });
