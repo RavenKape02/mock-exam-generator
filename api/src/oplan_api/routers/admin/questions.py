@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 
 from oplan_api.auth.deps import AdminUser
 from oplan_api.db import DbSession
@@ -19,6 +19,7 @@ from oplan_api.schemas.admin.questions import (
     QuestionKind,
     QuestionSource,
     QuestionStatus,
+    RemoveQuestion,
 )
 from oplan_api.schemas.exams import ExamLevel, SubjectSlug
 from oplan_api.services.admin.question_detail import load_question_detail
@@ -32,6 +33,11 @@ from oplan_api.services.admin.question_list import (
     QuestionFilter,
     decode_cursor,
     list_questions,
+)
+from oplan_api.services.admin.question_remove import (
+    NotRemovedError,
+    remove_question,
+    restore_question,
 )
 from oplan_api.services.admin.question_view import load_admin_questions
 
@@ -127,5 +133,40 @@ def update_question(
                 "errors": [{"loc": ["body", "topic"], "msg": "unknown topic", "type": "topic"}]
             },
         ) from None
+    db.commit()
+    return admin_question(db, question_id, settings.figures_base_url)
+
+
+@router.delete("/questions/{question_id}", status_code=204)
+def delete_question(
+    question_id: str,
+    admin: AdminUser,
+    db: DbSession,
+    body: RemoveQuestion | None = None,
+) -> Response:
+    """Soft delete: the question is never served again, but past exams and reviews keep it.
+
+    Removing a question that is already removed changes nothing.
+    """
+    question = locked_question(db, question_id)
+    if question is None:
+        raise question_not_found()
+    remove_question(db, question, body.reason if body else None, admin.clerk_id)
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/questions/{question_id}/restore")
+def restore(
+    question_id: str, admin: AdminUser, db: DbSession, settings: AppSettings
+) -> AdminQuestion:
+    """Undo a removal; the question gets back the status it had. 409 if it is not removed."""
+    question = locked_question(db, question_id)
+    if question is None:
+        raise question_not_found()
+    try:
+        restore_question(db, question, admin.clerk_id)
+    except NotRemovedError:
+        raise AppError(409, "not_removed", "This question is not removed.") from None
     db.commit()
     return admin_question(db, question_id, settings.figures_base_url)

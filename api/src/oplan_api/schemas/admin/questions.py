@@ -155,3 +155,9 @@ class QuestionEdit(ApiModel):
         if self.explanation is not None and not self.explanation.strip():
             self.explanation = None
         return self
+
+
+class RemoveQuestion(ApiModel):
+    """Why a question is removed (say, an RQ3 report), kept in the audit log."""
+
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1_000)] | None = None
