@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Literal
+import uuid
+from typing import Literal, Self
+
+from pydantic import Field, StrictBool, model_validator
 
 from oplan_api.schemas.base import ApiModel
+from oplan_api.schemas.me import QuestionCount
 from oplan_api.schemas.usage import Usage
 
 ExamLevel = Literal["college", "high_school"]
@@ -38,3 +42,28 @@ class ExamPlan(ApiModel):
     total: int
     minutes: int
     usage: Usage
+
+
+class CreateExam(ApiModel):
+    """Start an exam. ``subject`` is required for a one-subject exam and refused otherwise."""
+
+    level: ExamLevel
+    type: ExamType
+    subject: SubjectSlug | None = None
+    per_subject: QuestionCount
+    timed: StrictBool
+    # Cloudflare caps tokens at 2048 characters.
+    turnstile_token: str = Field(min_length=1, max_length=2048)
+
+    @model_validator(mode="after")
+    def _subject_matches_type(self) -> Self:
+        if (self.type == "subject") != (self.subject is not None):
+            raise ValueError("subject is required for a one-subject exam, and only for one")
+        return self
+
+
+class CreatedExam(ApiModel):
+    """The new exam's id, and how many questions short each subject came out (usually 0)."""
+
+    id: uuid.UUID
+    short_by: dict[str, int]

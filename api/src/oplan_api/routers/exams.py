@@ -1,23 +1,47 @@
-"""Building exams: the plan preview and, later, starting, taking and grading."""
+"""Building exams: the plan preview and starting an exam.
+
+``POST /exams`` checks the session token, then the Turnstile token, and only
+then touches the database: ``verified_start`` is declared before
+``CurrentUser``, and FastAPI solves dependencies in declaration order, so a
+failed Turnstile check never even creates the ``users`` row.
+"""
 
 from __future__ import annotations
 
+import logging
 import secrets
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 
-from oplan_api.auth.deps import CurrentUser
+from oplan_api.auth.clerk import ClerkSession
+from oplan_api.auth.deps import CurrentUser, clerk_session
 from oplan_api.db import DbSession
 from oplan_api.deps import AppSettings
 from oplan_api.errors import AppError
+from oplan_api.http_client import HttpClient
 from oplan_api.models.users import QUESTION_COUNTS
-from oplan_api.schemas.exams import ExamLevel, ExamPlan, ExamType, SubjectSlug
+from oplan_api.schemas.exams import (
+    CreatedExam,
+    CreateExam,
+    ExamLevel,
+    ExamPlan,
+    ExamType,
+    SubjectSlug,
+)
+from oplan_api.services.exam_create import (
+    DailyLimitError,
+    ExamInProgressError,
+    NoQuestionsError,
+    start_exam,
+)
 from oplan_api.services.exam_plan import build_for, exam_plan
 from oplan_api.services.scope import ExamScope, ScopeError, resolve_scope
+from oplan_api.services.turnstile import TurnstileError, client_ip, verify_turnstile
 from oplan_api.services.usage import usage_for
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["exams"])
 
 
@@ -63,3 +87,67 @@ def plan(
     scope = scope_or_error(db, level, exam_type, subject, count)
     builds = build_for(db, user.clerk_id, scope, count, new_seed())
     return exam_plan(builds, settings.minutes_per_question, usage_for(db, user.clerk_id, settings))
+
+
+def verified_start(
+    body: CreateExam,
+    request: Request,
+    _session: Annotated[ClerkSession, Depends(clerk_session)],
+    http: HttpClient,
+    settings: AppSettings,
+) -> CreateExam:
+    """The start-exam request, once its Turnstile token is confirmed (403 otherwise).
+
+    It needs a valid session token first, so anonymous requests cannot burn
+    Turnstile checks, and it does no database work.
+    """
+    secret = settings.turnstile_secret_key
+    try:
+        verify_turnstile(
+            http,
+            secret=secret.get_secret_value() if secret else None,
+            token=body.turnstile_token,
+            remote_ip=client_ip(request.headers),
+            allowed_hostnames=settings.turnstile_allowed_hostnames,
+        )
+    except TurnstileError as exc:
+        logger.info("turnstile check failed: %s", exc)
+        raise AppError(
+            403,
+            "turnstile_failed",
+            "We could not confirm you are a person. Please try again.",
+        ) from None
+    return body
+
+
+@router.post("/exams", status_code=201)
+def create_exam(
+    start: Annotated[CreateExam, Depends(verified_start)],
+    user: CurrentUser,
+    db: DbSession,
+    settings: AppSettings,
+) -> CreatedExam:
+    """Build and save a new exam and charge its questions to today's limit, in one transaction."""
+    scope = scope_or_error(db, start.level, start.type, start.subject, start.per_subject)
+    try:
+        started = start_exam(
+            db, user.clerk_id, scope, start.per_subject, start.timed, new_seed(), settings
+        )
+    except ExamInProgressError as exc:
+        raise AppError(
+            409,
+            "in_progress",
+            "You already have an exam in progress. Continue it or discard it first.",
+            details={"id": str(exc.exam_id)},
+        ) from None
+    except DailyLimitError as exc:
+        raise AppError(
+            409,
+            "daily_limit",
+            "This exam would pass today's question limit. The limit resets at midnight.",
+            details={"usedToday": exc.used_today, "left": exc.left},
+        ) from None
+    except NoQuestionsError:
+        raise AppError(409, "no_questions", "There are no questions for this exam yet.") from None
+    db.commit()
+    return CreatedExam(id=started.exam.id, short_by=started.short_by)
