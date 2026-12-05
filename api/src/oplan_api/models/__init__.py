@@ -5,6 +5,6 @@ against the migrations) knows every table.
 """
 
 from oplan_api.models.base import Base
-from oplan_api.models.catalog import Level, Subject
+from oplan_api.models.catalog import Level, Subject, Topic
 
-__all__ = ["Base", "Level", "Subject"]
+__all__ = ["Base", "Level", "Subject", "Topic"]

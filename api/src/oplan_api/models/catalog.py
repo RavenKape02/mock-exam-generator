@@ -7,6 +7,7 @@ from sqlalchemy import (
     CheckConstraint,
     ForeignKey,
     Identity,
+    Integer,
     SmallInteger,
     Text,
     UniqueConstraint,
@@ -52,3 +53,21 @@ class Subject(Base):
     # Abstract reasoning: every question is a figure, and none can be generated.
     is_figure_only: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     is_generatable: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+
+
+class Topic(Base):
+    """A topic of one subject. The bank loader upserts these; they are data, not migrations."""
+
+    __tablename__ = "topics"
+    __table_args__ = (
+        UniqueConstraint("subject_id", "slug"),
+        # Target of the composite foreign key from questions (topic must match subject).
+        UniqueConstraint("id", "subject_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, Identity(always=True), primary_key=True)
+    subject_id: Mapped[int] = mapped_column(SmallInteger, ForeignKey("subjects.id"))
+    slug: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    sort_order: Mapped[int] = mapped_column(SmallInteger)
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
