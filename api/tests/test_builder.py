@@ -245,6 +245,9 @@ def test_repeats_are_marked_on_the_laid_out_items() -> None:
     assert marks == {"a": False, "b": True}
 
 
-@pytest.mark.parametrize(("count", "rate", "minutes"), [(60, 1.0, 60), (10, 1.5, 15), (7, 0.5, 4)])
+@pytest.mark.parametrize(
+    ("count", "rate", "minutes"),
+    [(60, 1.0, 60), (10, 1.5, 15), (7, 0.5, 4), (50, 1.1, 55), (25, 2.2, 55)],
+)
 def test_section_minutes_round_up(count: int, rate: float, minutes: int) -> None:
     assert section_minutes(count, rate) == minutes

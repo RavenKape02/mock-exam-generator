@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from decimal import Decimal
 from random import Random
 
 from oplan_api.services.ordering import order_units
@@ -64,8 +65,12 @@ class PlannedItem:
 
 
 def section_minutes(count: int, minutes_per_question: float) -> int:
-    """``ceil(count * MINUTES_PER_QUESTION)``: 60 questions get 60 minutes by default."""
-    return math.ceil(count * minutes_per_question)
+    """``ceil(count * MINUTES_PER_QUESTION)``: 60 questions get 60 minutes by default.
+
+    The product is taken in decimal, so a setting such as 1.1 gives 50 questions
+    55 minutes, not the 56 that binary float rounding (55.000000000000007) would.
+    """
+    return math.ceil(Decimal(str(minutes_per_question)) * count)
 
 
 def build_subject(
