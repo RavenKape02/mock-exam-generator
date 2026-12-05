@@ -10,7 +10,7 @@ from oplan_api.schemas.admin.users import AdminUserRow
 from oplan_api.services.admin.audit import write_audit
 
 
-def _rows_query() -> Select[tuple[User, int]]:
+def _rows_query() -> Select[User, int]:
     done = func.count(Exam.id).filter(Exam.status == "done")
     return (
         select(User, done)

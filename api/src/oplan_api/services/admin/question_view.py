@@ -20,10 +20,13 @@ from oplan_api.models import (
 from oplan_api.schemas.admin.questions import AdminQuestion
 from oplan_api.services.figures import figure_ref
 
-AdminRow = Row[tuple[Question, str, str, str, Figure | None, GenerationItem | None, str | None]]
+# Question, level, subject and topic slugs, figure, generation item, fallback bank question id.
+# The last three come from outer joins and are None when missing.
+AdminColumns = tuple[Question, str, str, str, Figure, GenerationItem, str]
+AdminRow = Row[*AdminColumns]
 
 
-def admin_question_select() -> Select[Any]:
+def admin_question_select() -> Select[*AdminColumns]:
     """Questions with their level, subject and topic slugs, figure, generation item and fallback.
 
     Every join is one-to-one (``generation_items.question_id`` and
@@ -54,7 +57,7 @@ def to_admin_question(row: AdminRow, figures_base_url: str) -> AdminQuestion:
     The figure is shown even before it is uploaded (students never get such a
     question), so a missing upload shows up as a broken image in the admin.
     """
-    question, level, subject, topic, figure, item, replaced_by = row
+    question, level, subject, topic, figure, item, replaced_by = row.tuple()
     pool: dict[str, Any] = {}
     if item is not None:
         pool = {
