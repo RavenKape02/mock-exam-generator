@@ -486,10 +486,11 @@
 				variant="ghost"
 				class="h-12 min-w-0 flex-1 rounded-full text-sm font-semibold tabular"
 				onclick={() => (sheetOpen = true)}
-				aria-label="Answer sheet: {answeredCount} of {items.length} answered"
 			>
 				<span class="h-3.5 w-5 rounded-[50%] bg-foreground" aria-hidden="true"></span>
+				<span class="sr-only">Answer sheet,</span>
 				{answeredCount} / {items.length}
+				<span class="sr-only">answered</span>
 			</Button>
 			<Button class="h-12 rounded-full px-5" onclick={next} disabled={isLast && !onIntro}>
 				{onIntro ? 'Start' : 'Next'}
