@@ -1,0 +1,189 @@
+"""GET /api/exams/{id}/paper: the exam to answer, never with keys or explanations."""
+
+import uuid
+from collections.abc import Iterator
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
+
+from oplan_api.models import User
+from oplan_api.services.timeutil import utc_now
+from tests.factories import make_user
+from tests.papers import EXPLANATION, paper_exam
+from tests.tokens import TokenFactory
+
+USER = "user_paper1"
+
+
+@pytest.fixture
+def user(db_session: Session) -> User:
+    return make_user(db_session, clerk_id=USER)
+
+
+def get_paper(client: TestClient, tokens: TokenFactory, exam_id: object, sub: str = USER):
+    return client.get(f"/api/exams/{exam_id}/paper", headers=tokens.headers(sub))
+
+
+def walk_keys(value: object) -> Iterator[str]:
+    """Every object key anywhere in a JSON value."""
+    if isinstance(value, dict):
+        for key, inner in value.items():
+            yield key
+            yield from walk_keys(inner)
+    elif isinstance(value, list):
+        for inner in value:
+            yield from walk_keys(inner)
+
+
+def test_the_paper_lists_sections_items_and_passages(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    built = paper_exam(db_session, user)
+    first, second, on_a, on_b, no_figure = built.questions
+
+    response = get_paper(auth_client, tokens, built.exam.id)
+
+    assert response.status_code == 200, response.json()
+    body = response.json()
+    assert body["record"]["id"] == str(built.exam.id)
+    assert body["record"]["status"] == "in-progress"
+    assert [(s["slug"], s["minutes"]) for s in body["sections"]] == [("math", 2), ("science", 3)]
+    items = [item for section in body["sections"] for item in section["items"]]
+    assert [(i["index"], i["n"], i["subject"]) for i in items] == [
+        (0, 1, "math"),
+        (1, 2, "math"),
+        (2, 3, "science"),
+        (3, 4, "science"),
+        (4, 5, "science"),
+    ]
+    assert [i["question"]["id"] for i in items] == built.ids
+    pair = items[1]["question"]
+    assert pair["dependsOn"] == first.id
+    assert pair["topic"] == "algebra"
+    assert [o["label"] for o in pair["options"]] == list("ABCDE")
+    assert pair["figure"]["alt"] == "A made-up chart"
+    assert pair["figure"]["url"].startswith("https://figures.oplanaral.tech/test/")
+    assert (pair["figure"]["width"], pair["figure"]["height"]) == (100, 80)
+    assert items[0]["question"]["figure"] is None
+    assert items[2]["question"]["passageId"] == on_a.passage_id
+    assert body["passages"] == {
+        on_a.passage_id: {
+            "id": on_a.passage_id,
+            "title": "A made-up title",
+            "text": "A made-up passage.",
+        }
+    }
+    assert on_b.passage_id == on_a.passage_id
+    assert body["progress"] == {
+        "answers": {},
+        "flags": [],
+        "current": 0,
+        "startedSubjects": [],
+        "timerOn": True,
+        "msLeft": None,
+    }
+    assert second.figure_id and no_figure.figure_id
+
+
+def test_a_figure_that_was_never_uploaded_is_not_linked(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    built = paper_exam(db_session, user)
+
+    body = get_paper(auth_client, tokens, built.exam.id).json()
+
+    last = body["sections"][1]["items"][-1]["question"]
+    assert last["id"] == built.questions[-1].id
+    assert last["figure"] is None
+
+
+def test_the_paper_never_sends_keys_or_explanations(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    built = paper_exam(db_session, user)
+
+    response = get_paper(auth_client, tokens, built.exam.id)
+
+    assert response.status_code == 200
+    keys = set(walk_keys(response.json()))
+    # The grading fields, and the bank's internal notes, stay on the server.
+    hidden = {"key", "explanation", "keySource", "topicHint", "stimulusNote", "isRepeat"}
+    assert not keys & hidden
+    assert EXPLANATION not in response.text
+
+
+def test_saved_progress_comes_back(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    built = paper_exam(
+        db_session,
+        user,
+        ms_left=120_000,
+        progress={
+            "answers": {"made-up": "A"},
+            "flags": [],
+            "current": 3,
+            "startedSubjects": ["math"],
+            "timerOn": True,
+        },
+    )
+
+    progress = get_paper(auth_client, tokens, built.exam.id).json()["progress"]
+
+    assert progress["current"] == 3
+    assert progress["startedSubjects"] == ["math"]
+    assert progress["msLeft"] == 120_000
+
+
+def test_unreadable_saved_progress_starts_fresh(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    built = paper_exam(db_session, user, timed=False, progress={"current": "three"})
+
+    progress = get_paper(auth_client, tokens, built.exam.id).json()["progress"]
+
+    assert progress["current"] == 0
+    assert progress["timerOn"] is False
+
+
+def test_a_submitted_exam_has_no_paper(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    built = paper_exam(db_session, user, status="done", submitted_at=utc_now())
+
+    response = get_paper(auth_client, tokens, built.exam.id)
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "exam_done"
+
+
+def test_an_abandoned_exam_has_no_paper(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    built = paper_exam(db_session, user, status="abandoned", abandoned_at=utc_now())
+
+    response = get_paper(auth_client, tokens, built.exam.id)
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "exam_abandoned"
+
+
+@pytest.mark.parametrize("exam_id", ["theirs", uuid.uuid4(), "not-a-uuid"])
+def test_only_the_owner_sees_the_paper(
+    auth_client: TestClient,
+    tokens: TokenFactory,
+    db_session: Session,
+    user: User,
+    exam_id: object,
+) -> None:
+    theirs = paper_exam(db_session, make_user(db_session, clerk_id="user_other1"))
+
+    response = get_paper(auth_client, tokens, theirs.exam.id if exam_id == "theirs" else exam_id)
+
+    assert response.status_code == 404
+    assert response.json()["code"] == "not_found"
+
+
+def test_the_paper_needs_a_session(auth_client: TestClient) -> None:
+    assert auth_client.get(f"/api/exams/{uuid.uuid4()}/paper").status_code == 401
