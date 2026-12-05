@@ -40,3 +40,22 @@ permission classifier for subagents; slice 1 is also uncommitted).
   because `Settings(_env_file=None)` still reads os.environ. TEST_DATABASE_URL is read from os.environ
   only (never from .env files).
 - Health: `{status, db: ok|down, version}`, 503 when the DB does not answer (dependency `database_answers`).
+
+Slice 3 (schema) written 2026-12-05. Slices 1-2 were later committed (HEAD 50a18ac) but WITHOUT
+models/base.py + models/__init__.py; slice 3 is uncommitted (subagent commits denied).
+- migrations/versions/0001..0016 (rev ids "0001".."0016", files 0001_levels_subjects.py ...), written
+  with op.create_table. Ops pick up Base's naming convention (target_metadata), so constraints are
+  unnamed except CHECKs, which get a short name ("slug" -> levels_slug_check). Explicit index names
+  (questions_pick_idx, exams_one_in_progress, ...) are kept as in the plan.
+- 0001 seeds levels (college/high_school) and 8 subjects; abstract is figure-only, not generatable.
+- Models: catalog.py (Level, Subject, Topic, Source, Section), bank.py (Figure, Passage, Question;
+  imports `text as sql_text` because Passage has a `text` column), users.py (User, UsageDay,
+  QUESTION_COUNTS), exams.py (Exam, ExamSection, ExamItem, Answer), results.py (ExamSubjectScore,
+  ExamTopicResult, SeenQuestion), generation.py (GenerationRun, GenerationItem, Fallback, RunBankItem,
+  HUMAN_LABELS), audit.py (AuditLog). Columns only, no relationship() yet. Passage.origin/run_id come
+  from 0014.
+- `alembic check` ignores CHECK constraints and partial-index WHERE clauses; tests/test_migrations.py
+  covers them by create_all() into a scratch schema and comparing pg_get_constraintdef/indexdef.
+  It also walks every revision down and up. Any new migration must keep ids sequential (0017...).
+- tests/factories.py: seeded_subject, make_topic, make_question, make_user, make_exam, add_section,
+  add_item, next_id (made-up data only). Schema constraint tests: tests/test_schema_*.py.
