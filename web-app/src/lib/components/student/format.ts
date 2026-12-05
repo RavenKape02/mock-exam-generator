@@ -1,5 +1,5 @@
 // Small formatting helpers shared by the student screens (S1, S2, S4, S5, S7).
-import { LEVEL_SUBJECTS, SUBJECTS, latestDone } from '#lib/data/mock.js';
+import { SUBJECTS, latestDone } from '#lib/data/mock.js';
 import { topicsFor } from '#lib/data/topics.js';
 import type { ExamLevel, ExamRecord, SubjectSlug } from '#lib/types.js';
 
@@ -34,7 +34,7 @@ export const SHORT_SUBJECT = Object.fromEntries(
 
 /** Questions in the whole exam. */
 export function examQuestionCount(e: ExamRecord): number {
-	return e.perSubject * (e.type === 'full' ? LEVEL_SUBJECTS[e.level].length : 1);
+	return e.questionCount;
 }
 
 /** "Full exam" or the subject name. */

@@ -103,7 +103,9 @@
 				<div class="mt-1 flex w-full max-w-72 flex-col gap-1.5">
 					<div class="flex justify-between text-xs text-foreground/75 tabular">
 						<span>{saved.answered} of {savedTotal} answered</span>
-						{#if saved.timed}<span>{saved.timeLeftMin} min left</span>{/if}
+						{#if saved.timed && saved.msLeft != null}<span
+								>{Math.ceil(saved.msLeft / 60_000)} min left</span
+							>{/if}
 					</div>
 					<div class="h-1.5 overflow-hidden rounded-full bg-card/70">
 						<span

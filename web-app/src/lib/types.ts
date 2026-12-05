@@ -2,6 +2,8 @@
 export type ExamLevel = 'college' | 'high_school';
 export type ExamType = 'full' | 'subject';
 export type SubjectSlug = 'math' | 'science' | 'reading' | 'language' | 'english' | 'abstract';
+/** Questions per subject a student can pick. */
+export type QuestionCount = 10 | 20 | 30 | 40 | 50 | 60;
 
 export interface Subject {
 	slug: SubjectSlug;
@@ -18,8 +20,30 @@ export interface Topic {
 }
 
 export interface Option {
+	/** 'A' to 'E'; a question has 2 to 5 options. */
 	label: string;
 	text: string;
+}
+
+/** A question's figure, served straight from the public figures domain (Cloudflare R2). */
+export interface FigureRef {
+	url: string;
+	/** Stored pixel size, so the image reserves its space before it loads. */
+	width: number;
+	height: number;
+	alt: string | null;
+}
+
+/** A question as the exam paper sends it: never with its key or explanation. */
+export interface PaperQuestion {
+	id: string;
+	topic: string;
+	passageId: string | null;
+	stem: string;
+	figure: FigureRef | null;
+	options: Option[];
+	/** Id of the question this one builds on; the two are always served together. */
+	dependsOn: string | null;
 }
 
 export interface Question {
@@ -35,6 +59,7 @@ export interface Question {
 
 export interface Passage {
 	id: string;
+	title: string | null;
 	text: string;
 }
 
@@ -65,16 +90,32 @@ export interface ExamRecord {
 	type: ExamType;
 	/** Set when type is 'subject'. */
 	subject?: SubjectSlug;
-	perSubject: number;
-	/** ISO date */
-	date: string;
-	status: 'done' | 'in-progress';
+	perSubject: QuestionCount;
+	/** Questions actually served; can be fewer than planned when a topic runs short. */
+	questionCount: number;
 	timed: boolean;
+	status: 'done' | 'in-progress';
+	/** ISO timestamps */
+	createdAt: string;
+	submittedAt: string | null;
+	/** ISO day in Manila time (YYYY-MM-DD) */
+	date: string;
+	/** Empty while the exam is in progress */
 	subjects: SubjectScore[];
 	topics: TopicScore[];
-	/** For in-progress exams */
+	/** In-progress exams only */
 	answered?: number;
-	timeLeftMin?: number;
+	/** In-progress exams only; null when untimed */
+	msLeft?: number | null;
+}
+
+/** The daily question limit: questions used today, the limit, what is left and when it resets. */
+export interface Usage {
+	usedToday: number;
+	dailyLimit: number;
+	left: number;
+	/** ISO timestamp of the next Manila midnight */
+	resetsAt: string;
 }
 
 export type QuestionSource = 'bank' | 'pool';

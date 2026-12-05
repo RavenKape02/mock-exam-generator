@@ -1,9 +1,9 @@
 // Client-side state for the clickable prototype. Nothing here talks to a server.
 
-import type { ExamLevel, ExamType, SubjectSlug } from '#lib/types.js';
+import type { ExamLevel, ExamType, QuestionCount, SubjectSlug } from '#lib/types.js';
 
 export type Theme = 'light' | 'dark';
-export type QuestionCount = 10 | 20 | 30 | 40 | 50 | 60;
+export type { QuestionCount };
 
 /** What the student picked on New exam, handed to Take exam on Start (client-side only). */
 export interface ExamSetup {

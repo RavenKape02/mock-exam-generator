@@ -56,8 +56,8 @@
 	// A saved timed exam keeps its time left. With none saved (an untimed exam), it gets the
 	// time for the questions still to do, never zero.
 	const startSeconds =
-		resuming && record.timeLeftMin !== undefined
-			? record.timeLeftMin * 60
+		resuming && record.msLeft != null
+			? Math.round(record.msLeft / 1000)
 			: Math.round((examSeconds * (items.length - resumeAt)) / items.length);
 	const totalSeconds = Math.max(examSeconds, startSeconds + resumeAt * 60);
 	const subjectOptions = sections.map((s) => ({ value: s.slug, label: s.short }));
