@@ -57,7 +57,7 @@ def to_admin_question(row: AdminRow, figures_base_url: str) -> AdminQuestion:
     The figure is shown even before it is uploaded (students never get such a
     question), so a missing upload shows up as a broken image in the admin.
     """
-    question, level, subject, topic, figure, item, replaced_by = row.tuple()
+    question, level, subject, topic, figure, item, replaced_by = row
     pool: dict[str, Any] = {}
     if item is not None:
         pool = {
