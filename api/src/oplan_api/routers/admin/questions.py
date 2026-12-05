@@ -6,25 +6,34 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
+from oplan_api.auth.deps import AdminUser
 from oplan_api.db import DbSession
 from oplan_api.deps import AppSettings
 from oplan_api.errors import AppError
 from oplan_api.schemas.admin.questions import (
+    AdminQuestion,
     AdminQuestionDetail,
     AdminQuestionPage,
     Outcome,
+    QuestionEdit,
     QuestionKind,
     QuestionSource,
     QuestionStatus,
 )
 from oplan_api.schemas.exams import ExamLevel, SubjectSlug
 from oplan_api.services.admin.question_detail import load_question_detail
+from oplan_api.services.admin.question_edit import (
+    UnknownTopicError,
+    edit_question,
+    locked_question,
+)
 from oplan_api.services.admin.question_list import (
     CursorError,
     QuestionFilter,
     decode_cursor,
     list_questions,
 )
+from oplan_api.services.admin.question_view import load_admin_questions
 
 router = APIRouter()
 
@@ -83,3 +92,40 @@ def read_question(question_id: str, db: DbSession, settings: AppSettings) -> Adm
     if detail is None:
         raise question_not_found()
     return detail
+
+
+def admin_question(db: DbSession, question_id: str, figures_base_url: str) -> AdminQuestion:
+    found = load_admin_questions(db, [question_id], figures_base_url)
+    if not found:
+        raise question_not_found()
+    return found[0]
+
+
+@router.patch("/questions/{question_id}")
+def update_question(
+    question_id: str,
+    edit: QuestionEdit,
+    admin: AdminUser,
+    db: DbSession,
+    settings: AppSettings,
+) -> AdminQuestion:
+    """Replace a question's topic, stem, options, key and explanation, and log the change.
+
+    Sending the question unchanged is a no-op: no ``editedAt`` and no log entry.
+    """
+    question = locked_question(db, question_id)
+    if question is None:
+        raise question_not_found()
+    try:
+        edit_question(db, question, edit, admin.clerk_id)
+    except UnknownTopicError:
+        raise AppError(
+            422,
+            "validation",
+            "That topic is not part of this question's subject.",
+            details={
+                "errors": [{"loc": ["body", "topic"], "msg": "unknown topic", "type": "topic"}]
+            },
+        ) from None
+    db.commit()
+    return admin_question(db, question_id, settings.figures_base_url)

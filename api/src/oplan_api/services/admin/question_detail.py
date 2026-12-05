@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from oplan_api.models import ExamItem, GenerationItem, Passage, Question
 from oplan_api.schemas.admin.questions import AdminQuestionDetail, LlmCheck
 from oplan_api.schemas.paper import PassageOut
+from oplan_api.services.admin.audit import audit_entries
 from oplan_api.services.admin.question_view import admin_question_select, to_admin_question
 
 
@@ -51,4 +52,5 @@ def load_question_detail(
         passage=PassageOut.model_validate(passage) if passage is not None else None,
         used_in_exams=used_in_exams(session, question_id),
         check=llm_check(item),
+        audit_log=audit_entries(session, "question", question_id),
     )

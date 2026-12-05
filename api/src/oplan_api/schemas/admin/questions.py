@@ -3,14 +3,21 @@
 from __future__ import annotations
 
 import datetime as dt
-from typing import Any, Literal
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import SerializerFunctionWrapHandler, model_serializer
+from pydantic import (
+    Field,
+    SerializerFunctionWrapHandler,
+    StringConstraints,
+    model_serializer,
+    model_validator,
+)
 
+from oplan_api.schemas.admin.audit import AuditEntry
 from oplan_api.schemas.base import ApiModel
 from oplan_api.schemas.common import FigureRef
 from oplan_api.schemas.exams import ExamLevel, SubjectSlug
-from oplan_api.schemas.paper import OptionOut, PassageOut
+from oplan_api.schemas.paper import OptionLabel, OptionOut, PassageOut
 
 QuestionSource = Literal["bank", "pool"]
 QuestionStatus = Literal["active", "inactive", "flagged", "removed"]
@@ -113,3 +120,38 @@ class AdminQuestionDetail(AdminQuestion):
     passage: PassageOut | None
     used_in_exams: int
     check: LlmCheck | None
+    audit_log: list[AuditEntry]
+
+
+# Whitespace is trimmed; an empty stem or option text is refused.
+Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20_000)]
+
+
+class OptionIn(ApiModel):
+    label: OptionLabel
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5_000)]
+
+
+class QuestionEdit(ApiModel):
+    """A full edit of a question's content. ``key`` must be one of the option labels.
+
+    Labels are distinct letters A-E, as the loader requires. An empty or blank
+    explanation is saved as none ("No explanation yet").
+    """
+
+    topic: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    stem: Text
+    options: list[OptionIn] = Field(min_length=2, max_length=5)
+    key: OptionLabel
+    explanation: str | None = Field(max_length=20_000)
+
+    @model_validator(mode="after")
+    def _check_labels(self) -> Self:
+        labels = [option.label for option in self.options]
+        if len(set(labels)) != len(labels):
+            raise ValueError("option labels must be different letters")
+        if self.key not in labels:
+            raise ValueError("the key must be one of the option labels")
+        if self.explanation is not None and not self.explanation.strip():
+            self.explanation = None
+        return self
