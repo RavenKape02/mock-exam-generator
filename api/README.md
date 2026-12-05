@@ -83,6 +83,11 @@ too; a real environment variable wins over both, and an empty value counts as
 unset. `.env.example` lists every name with no secret values. Never commit a
 `.env` file or paste a key into a tracked file: this repo is public.
 
+`POST /api/exams` confirms a Turnstile token with Cloudflare before it does any
+database work. It accepts only tokens made for the `start-exam` action on a host
+in `TURNSTILE_ALLOWED_HOSTNAMES`; when a check fails, the API logs the reason
+(never the token) at `info` level.
+
 ## Tests and lint
 
 Database tests need the compose Postgres running. They use `oplan_test` (or
@@ -108,7 +113,13 @@ src/oplan_api/
   loader/        the offline bank loader (oplan-load)
   errors.py      AppError and the JSON error envelope
   schemas/       Pydantic models, camelCase on the wire (ApiModel)
-  routers/       one module per area (health so far)
+  routers/       one module per area: health, public, me, exams (list, plan,
+                 start) and taking (paper, progress, abandon)
+  services/      business logic with no HTTP types; exam building is
+                 pool -> planner (split) -> units -> selection -> ordering,
+                 tied together in builder.py and saved by exam_create.py;
+                 records.py builds ExamRecords, and paper.py never sends
+                 keys or explanations
 migrations/      Alembic environment and hand-written revisions
 docker/initdb/   SQL run on the compose Postgres's first start
 tests/           pytest
