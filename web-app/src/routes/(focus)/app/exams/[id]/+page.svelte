@@ -195,6 +195,10 @@
 
 <svelte:head>
 	<title>{title} · Oplan Aral</title>
+	<meta
+		name="description"
+		content="Take a timed UPCAT mock exam and shade your answers like on the paper test."
+	/>
 </svelte:head>
 
 {#snippet submitButton(className: string)}
