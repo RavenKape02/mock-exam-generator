@@ -10,7 +10,7 @@ from oplan_api.auth.deps import CurrentUser, is_admin
 from oplan_api.db import DbSession
 from oplan_api.deps import AppSettings
 from oplan_api.models import Exam, User
-from oplan_api.schemas.me import Me, UserSettings
+from oplan_api.schemas.me import Me, SettingsPatch, UserSettings
 from oplan_api.services.usage import usage_for
 
 router = APIRouter(tags=["me"])
@@ -44,3 +44,12 @@ def read_me(user: CurrentUser, db: DbSession, settings: AppSettings) -> Me:
         usage=usage_for(db, user.clerk_id, settings),
         exam_count=done_exam_count(db, user.clerk_id),
     )
+
+
+@router.patch("/me/settings")
+def update_settings(changes: SettingsPatch, user: CurrentUser, db: DbSession) -> UserSettings:
+    """Change the default question count and/or whether the timer starts on."""
+    for name in changes.model_fields_set:
+        setattr(user, name, getattr(changes, name))
+    db.commit()
+    return settings_of(user)
