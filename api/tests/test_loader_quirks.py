@@ -170,6 +170,21 @@ def test_admin_edits_are_kept(db_connection: Connection, bank: Path) -> None:
     assert (kept.stem, kept.key, kept.edited_at is not None) == ("Edited by an admin", "B", True)
 
 
+def test_an_admin_fixed_key_stays_fixed(db_connection: Connection, bank: Path) -> None:
+    load(db_connection, bank)
+    db_connection.execute(
+        text(
+            "UPDATE questions SET key = 'C', key_source = 'fixed', edited_at = now()"
+            " WHERE id = 'c-math-1'"
+        )
+    )
+
+    load(db_connection, bank)
+
+    kept = question(db_connection, "c-math-1")
+    assert (kept.key, kept.key_source) == ("C", "fixed")
+
+
 def test_force_edited_overwrites_admin_edits(db_connection: Connection, bank: Path) -> None:
     load(db_connection, bank)
     mark_edited(db_connection, "c-math-1", "Edited by an admin")

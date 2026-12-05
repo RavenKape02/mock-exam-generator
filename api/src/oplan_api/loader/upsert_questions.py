@@ -16,8 +16,9 @@ from oplan_api.loader.upsert_catalog import CatalogIds
 from oplan_api.loader.upsert_figures import FigurePlan, figure_alt_override
 
 # What an admin can edit (PATCH /api/admin/questions/{id}). The loader keeps
-# these as edited unless --force-edited is given.
-EDITABLE = ("topic_id", "stem", "options", "key", "explanation")
+# these as edited unless --force-edited is given. key_source goes with key:
+# an admin who changes the key marks it 'fixed', and a reload must not undo that.
+EDITABLE = ("topic_id", "stem", "options", "key", "key_source", "explanation")
 # Statuses an admin or the pipeline set; the loader never overrides them.
 KEPT_STATUSES = ("removed", "flagged")
 
