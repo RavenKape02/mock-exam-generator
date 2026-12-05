@@ -7,10 +7,11 @@ tested) without a database. See section 6 of docs/BACKEND_PLAN.md.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from random import Random
 
+from oplan_api.services.ordering import order_units
 from oplan_api.services.planner import TopicHistory, TopicTarget, split_counts
 from oplan_api.services.pool import SubjectPool
 from oplan_api.services.selection import SubjectPicker
@@ -46,6 +47,22 @@ class SubjectBuild:
         return max(self.requested - self.count, 0)
 
 
+@dataclass(frozen=True, slots=True)
+class PlannedItem:
+    """One question of the exam at its final place.
+
+    ``position`` is 0-based across the exam and ``number = position + 1`` is
+    what the student sees, in the exam, the review and the admin lookup.
+    """
+
+    position: int
+    number: int
+    section_position: int
+    subject_id: int
+    question: PoolQuestion
+    is_repeat: bool
+
+
 def section_minutes(count: int, minutes_per_question: float) -> int:
     """``ceil(count * MINUTES_PER_QUESTION)``: 60 questions get 60 minutes by default."""
     return math.ceil(count * minutes_per_question)
@@ -64,6 +81,38 @@ def build_subject(
         pool=pool,
         requested=n,
         targets=targets,
-        units=list(picker.picked),
+        units=order_units(picker.picked, rng),
         charged=dict(picker.charged),
     )
+
+
+def build_exam(
+    pools: Sequence[SubjectPool], n: int, history: Mapping[int, TopicHistory], seed: int
+) -> list[SubjectBuild]:
+    """Build every subject in ``pools`` (already in section order) from one seeded RNG."""
+    rng = Random(seed)
+    return [build_subject(pool, n, history, rng) for pool in pools]
+
+
+def lay_out(builds: Sequence[SubjectBuild]) -> list[PlannedItem]:
+    """Number every picked question across the exam. Subjects that got none get no section."""
+    items: list[PlannedItem] = []
+    section_position = 0
+    for build in builds:
+        if build.count == 0:
+            continue
+        repeats = build.repeats
+        for question in build.questions:
+            position = len(items)
+            items.append(
+                PlannedItem(
+                    position=position,
+                    number=position + 1,
+                    section_position=section_position,
+                    subject_id=build.pool.subject.id,
+                    question=question,
+                    is_repeat=question.id in repeats,
+                )
+            )
+        section_position += 1
+    return items
