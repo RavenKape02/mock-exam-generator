@@ -135,7 +135,7 @@ The API reads environment variables. In dev it also reads `../.env` (the repo-ro
 | `DATABASE_URL` | API, Alembic, loader | Heroku gives a `postgres://` URL. `db.py` rewrites the scheme to `postgresql+psycopg://` and adds `sslmode=require` in production |
 | `DB_POOL_SIZE`, `DB_MAX_OVERFLOW` | API | default 5 and 5. Essential-0 allows 20 connections |
 | `TEST_DATABASE_URL` | tests | the `oplan_test` database in the compose Postgres |
-| `STATIC_DIR` | API | path to the SvelteKit build. Unset in dev (Vite serves pages) |
+| `STATIC_DIR` | API | path to the SvelteKit build, absolute or relative to `api/`. Default `../web-app/build`; when the folder does not exist no pages are served (in dev Vite serves them) |
 | `CORS_ORIGINS` | API | dev only, default `http://localhost:5173` |
 | `CLERK_PUBLISHABLE_KEY` | API | the issuer is derived from it; also returned by `/api/public-config` |
 | `CLERK_SECRET_KEY` | API | only for Clerk Backend API calls (deleting a user). Today it sits in `web-app/.env.local`; move it to `api/.env` |
@@ -542,13 +542,13 @@ Inputs: user `u`, level `L`, type (`full` or `subject`), subject `s` when the ty
 
 For each subject `S` in scope:
 
-1. **Topics.** `T` = the active topics of `S` that have at least one active question. `k = |T|`.
+1. **Topics.** `T` = the active topics of `S` that have at least one servable question (active, and its figure, if any, has `uploaded_at` set). `k = |T|`.
 2. **Miss rates.** From `exam_topic_results` of `u`'s **submitted** exams of any type (one-subject exams count too), sum `correct_t` and `total_t` per topic. `w_t = (total_t - correct_t) / total_t`, or 0 when `total_t = 0`. Blanks are graded wrong, so they count as wrong here too.
 3. **Targets.** If `u` has no past answers in `S` (this is "first exam" per subject, so it covers a first one-subject exam followed by a full one), or `Σ w = 0`: `x_t = N / k`. Otherwise `x_t = N/(2k) + (N/2) · w_t / Σ_j w_j` (Ch 3).
 4. **Rounding: largest remainder.** `n_t = floor(x_t)`. Hand the remaining `N - Σ n_t` one each to the topics with the largest fractional parts. Ties go to the higher `w_t`, then the lower `sort_order`. Now `Σ n_t = N` exactly.
 5. **Candidates.** Active questions of `S` (bank and generated, so one pool) that are **not** in `seen_questions` for `u` and **not** in another in-progress exam of `u`.
 6. **Units.** A `depends_on` chain (a parent plus every question that depends on it, directly or through others) is one unit. It is eligible only if **every** member is a candidate, so a dependent question never appears without its parent and never alone. Every other question is a unit of one. A unit's **home topic** is its root question's topic, and the whole unit is charged to that topic. (There are only 16 dependent questions in 2,498, and charging the unit to one topic keeps the totals exact.) Passage questions are **not** forced into one unit. Ch 3 lets a bank passage carry one or a few questions, and they are grouped again for display in step 10.
-7. **Pick.** Seed an RNG with `exams.seed`. For each topic in descending `n_t`, shuffle its eligible units and take them in order while `taken_t + size(unit) <= n_t`. A unit too big for the space left is skipped, and smaller ones are tried.
+7. **Pick.** Seed an RNG with `exams.seed`. For each topic in descending `n_t`, shuffle its eligible units and take them in order while `taken_t + size(unit) <= n_t`. A unit too big for the space left is skipped, and smaller ones are tried. **Whole passages first (owner decision, 2026-12-05):** a topic prefers units whose passage is already in the exam, and when a unit opens a passage, the passage's other units are pulled in wherever their own topic still has room. Topic counts stay exact, and a Reading section becomes a few passages with several questions each.
 8. **Shortfall.** If topic `t` runs out, `short_t = n_t - taken_t`. Spread the total shortfall over the topics that still have eligible units, by largest remainder in proportion to `x_t`, and repeat step 7 for them. Loop until the subject reaches `N` or no topic has eligible units left (Ch 3: "the rest come from the other topics").
 9. **Least-recently-seen fallback (Decision).** The paper does not cover a subject that runs out of unseen questions. Abstract Reasoning is 100% bank figure questions and will run out first for heavy users. When step 8 cannot reach `N`, fill the gap from active questions of `S` that `u` **has** seen. Take them in order of `last_seen_at` ascending, with random tie-breaks, aim for the topics that are still short first, apply the same unit rules, and set `exam_items.is_repeat = true` on them. If the subject has fewer than `N` active questions in total, the exam is shorter. `POST /exams` reports `shortBy` per subject, and the daily limit is charged for the real count.
 10. **Order (Decision).**
@@ -562,6 +562,7 @@ For each subject `S` in scope:
 
 **Writing the exam (one transaction).**
 
+0. Turnstile is confirmed first (section 11). `verified_start` is declared before `CurrentUser`, so a failed check does no database work at all, not even the `users` upsert. (A request whose body fails validation still gets the upsert before its 422.)
 1. Check that `u` has no in-progress exam. The partial unique index enforces this; if one exists, answer 409 `in_progress` with its id.
 2. Pre-check the daily limit: `used + N × subjects > DAILY_LIMIT` returns 409 before any building.
 3. Build the exam (steps 1 to 12).
@@ -569,9 +570,9 @@ For each subject `S` in scope:
 5. Charge the daily limit with the real question count (section 9). If the conditional upsert returns no row, roll back and answer 409.
 6. Commit and return `201 {id}`.
 
-**Plan preview.** `GET /api/exams/plan` runs steps 1 to 4 and caps each topic by its eligible units, so the S2 preview matches what `POST` builds unless the pool changes in between.
+**Plan preview.** `GET /api/exams/plan` runs the same builder as `POST` (steps 1 to 9, with a throwaway seed) and reports what each topic got, so the S2 preview matches what `POST` builds unless the pool changes in between. `perSubject` defaults to the user's default count.
 
-**Questions are marked seen on submit**, as Ch 3 says ("after the student submits"). Questions in an in-progress exam are left out of new exams (step 5). Questions from an abandoned exam become eligible again; that is an open question below.
+**Questions are marked seen on submit**, as Ch 3 says ("after the student submits"). Questions in an in-progress exam are left out of new exams (step 5). Questions from an abandoned exam become eligible again (owner decision: only a submit marks questions seen, but the daily limit is still charged when the exam starts).
 
 ---
 
@@ -598,7 +599,7 @@ All paths are under `/api`. JSON uses camelCase (Pydantic `alias_generator=to_ca
 - 401 `unauthenticated`: the client sends the user to `login`.
 - 403 `forbidden` or `turnstile_failed`.
 - 404 `not_found`.
-- 409 `daily_limit`, `in_progress`, `exam_done`, `exam_not_done`.
+- 409 `daily_limit`, `in_progress`, `exam_done`, `exam_abandoned`, `exam_not_done`, `no_questions` (no servable question for any subject of a new exam).
 - 422 `validation` (FastAPI's details are mapped into `details`), or `level_closed`.
 
 **Auth levels:** `public`, `user` (a valid Clerk session JWT; the `users` row is created on first sight), `admin` (user plus a Clerk id in `ADMIN_CLERK_IDS`).
@@ -617,6 +618,7 @@ interface PaperQuestion { id: string; topic: string; passageId: string | null; s
 interface Question extends PaperQuestion { key: string; explanation: string | null }
 interface SubjectScore { slug: SubjectSlug; correct: number; total: number }
 interface TopicScore { subject: SubjectSlug; topic: string; correct: number; total: number }
+interface WeakTopic extends TopicScore { name: string; percent: number }   // weakest first
 interface ExamRecord {
   id: string; level: ExamLevel; type: 'full' | 'subject'; subject?: SubjectSlug;
   perSubject: QuestionCount; questionCount: number; timed: boolean;
@@ -638,17 +640,19 @@ interface Usage { usedToday: number; dailyLimit: number; left: number; resetsAt:
 | `GET /api/me` | user | none | `{role:'student'\|'admin', isTestAccount, settings:{defaultCount, timerOnByDefault}, usage: Usage, examCount}` | 401 |
 | `PATCH /api/me/settings` | user | `Partial<{defaultCount, timerOnByDefault}>` | `settings` | 401, 422 |
 | `DELETE /api/me` | user | `{confirm:'DELETE'}` | 204. Deletes the user's rows (cascade) and the Clerk user, in one transaction: if the Clerk call fails, roll back and answer 502 | 401, 422, 502 `clerk_failed` |
-| `GET /api/dashboard?level=` | user | query | `{inProgress: ExamRecord\|null, latestDone: ExamRecord\|null, recent: ExamRecord[4], fullTrend:[{id,date,percent}], weakTopics: TopicCount[], usage: Usage}` | 401 |
-| `GET /api/exams?status=&type=&level=&limit=&cursor=` | user | query | `{items: ExamRecord[], nextCursor}`, newest first | 401, 422 |
+| `GET /api/dashboard?level=` | user | query | `{inProgress: ExamRecord\|null, latestDone: ExamRecord\|null, recent: ExamRecord[4], fullTrend:[{id,date,percent}], weakTopics: WeakTopic[4], usage: Usage}`. `inProgress` is the user's in-progress exam whatever its level (there is at most one); `recent` is newest first; `fullTrend` is the latest 20 full exams, oldest first; `weakTopics` come from `latestDone` | 401, 422 |
+| `GET /api/exams?status=&type=&level=&limit=&cursor=` | user | query (`status` is `in-progress` or `done`, `limit` 1 to 100, default 20; the cursor is opaque) | `{items: ExamRecord[], nextCursor}`, newest first (keyset on `created_at, id`); abandoned exams are never listed | 401, 422 |
 | `GET /api/exams/plan?level=&type=&subject=&perSubject=` | user | query | `{subjects:[{slug, topics:[{slug,name,count,missed}], total, minutes}], total, minutes, usage: Usage}` (`missed` is 0 to 1, or null with no history) | 401, 422 |
 | `POST /api/exams` | user | `{level, type, subject?, perSubject, timed, turnstileToken}` | 201 `{id, shortBy: Record<SubjectSlug, number>}` | 401; 403 `turnstile_failed`; 409 `daily_limit` `{usedToday,left}`; 409 `in_progress` `{id}`; 422 `level_closed` |
-| `GET /api/exams/{id}` | user (owner) | none | `ExamRecord & {previous: {id,date,percent} \| null}`. `previous` is the last done exam with the same level, type and subject | 401, 404 |
-| `GET /api/exams/{id}/paper` | user (owner) | none | `{record, sections:[{slug, minutes, items:[{index, n, subject, question: PaperQuestion}]}], passages: Record<string, Passage>, progress:{answers, flags, current, startedSubjects, timerOn, msLeft}}`. **Never includes `key` or `explanation`.** | 401, 404, 409 `exam_done` |
-| `PUT /api/exams/{id}/progress` | user (owner) | the `progress` object (answers only for this exam's question ids, labels A-E) | 204 | 401, 404, 409 `exam_done`, 422 |
-| `POST /api/exams/{id}/submit` | user (owner) | `{answers: Record<qid,label>, msLeft: number\|null, reason:'submit'\|'time-up'}` | graded `ExamRecord` (idempotent) | 401, 404, 409 `exam_abandoned`, 422 |
-| `DELETE /api/exams/{id}` | user (owner) | none | 204. Marks an in-progress exam `abandoned`. The quota is not refunded (Ch 3: every exam uses up its count) | 401, 404, 409 `exam_done` |
-| `GET /api/exams/{id}/review` | user (owner) | none | `{record, sections:[{slug, items:[{index, n, subject, question: Question, chosen: string\|null, correct: boolean}]}], passages}` | 401, 404, 409 `exam_not_done` |
-| `GET /api/progress?level=` | user | query | `{subjects:[{slug, trend:[{examId,date,percent}]}], topics:[{subject,topic,correct,total}], weakest: TopicCount[4]}`, over every done exam of the level | 401 |
+| `GET /api/exams/{id}` | user (owner) | none | `ExamRecord & {previous: {id,date,percent} \| null}`. `previous` is the last done exam with the same level, type and subject, submitted before this one (the latest one while this exam is in progress). An abandoned exam is 404 | 401, 404 |
+| `GET /api/exams/{id}/paper` | user (owner) | none | `{record, sections:[{slug, minutes, items:[{index, n, subject, question: PaperQuestion}]}], passages: Record<string, Passage>, progress:{answers, flags, current, startedSubjects, timerOn, msLeft}}`. **Never includes `key` or `explanation`.** | 401, 404, 409 `exam_done` or `exam_abandoned` |
+| `PUT /api/exams/{id}/progress` | user (owner) | the `progress` object `{answers, flags, current, startedSubjects, timerOn, msLeft}`: answers and flags only for this exam's question ids, each answer one of that question's labels (null = blank, dropped), `current` inside the exam, started subjects among its sections, `msLeft` at most the exam's minutes | 204. Locks the exam row; `msLeft` goes to `exams.ms_left` | 401, 404, 409 `exam_done` or `exam_abandoned`, 422 |
+| `POST /api/exams/{id}/submit` | user (owner) | `{answers: Record<qid,label>, msLeft: number\|null, reason:'submit'\|'time-up'}` | graded `ExamRecord` (idempotent: a repeat returns the same record and changes nothing). Answers for questions outside the exam are ignored; a label that is not one of the question's options is graded as a blank | 401, 404, 409 `exam_abandoned`, 422 |
+| `DELETE /api/exams/{id}` | user (owner) | none | 204. Marks an in-progress exam `abandoned`; repeating it on an abandoned exam is also 204. The quota is not refunded (Ch 3: every exam uses up its count) and no question is marked seen | 401, 404, 409 `exam_done` |
+| `GET /api/exams/{id}/review` | user (owner) | none | `{record, sections:[{slug, items:[{index, n, subject, question: Question, chosen: string\|null, correct: boolean}]}], passages}`. `key` is the key the exam was graded with (`answers.key`); `explanation` is null when none is written ("No explanation yet") | 401, 404, 409 `exam_not_done` or `exam_abandoned` |
+| `GET /api/progress?level=` | user | query | `{subjects:[{slug, trend:[{examId,date,percent}]}], topics:[{subject,topic,correct,total}], weakest: WeakTopic[4]}`, over every done exam of the level. Percents are whole numbers, halves rounded up (as `Math.round`); weakest ties go to the topic with more answers | 401, 422 |
+
+Every `/api/exams/{id}` route answers 404 for an exam that is missing, belongs to someone else, or has an id that is not a UUID, so ids cannot be probed. `ExamRecord.date` is the Manila day of `submittedAt` once done, else of `createdAt`; `subject` is left out for full exams, and `answered`/`msLeft` for done ones (`msLeft` is null while the timer is off).
 
 Passages are sent once per response in `passages` and referenced by `passageId`, because one RC passage can be 5,700 characters. The client rebuilds `ExamItem.passage` from the map.
 
@@ -658,18 +662,20 @@ Passages are sent once per response in `passages` and referenced by `passageId`,
 |---|---|---|---|
 | `GET /api/admin/overview` | none | `{bankCounts: Record<ExamLevel, Partial<Record<SubjectSlug,number>>>, poolCounts: (same shape), studentStats:{signUps, testAccounts, examsThisWeek, activeToday}, runsPlanned, runsDone, latestRun: RunSummary\|null}` | 401, 403 |
 | `GET /api/admin/questions?source=bank\|pool&level=&subject=&topic=&kind=&outcome=&status=&figure=&passage=&q=&cursor=&limit=` | query (`limit` at most 100, keyset on `id`) | `{items: AdminQuestion[], total, nextCursor}` | 401, 403, 422 |
-| `GET /api/admin/questions/{id}` | none | `AdminQuestion & {passage: Passage\|null, usedInExams: number, auditLog: AuditEntry[]}` (flagged and removed rows included) | 401, 403, 404 |
-| `PATCH /api/admin/questions/{id}` | `{topic, stem, options: Option[2..5], key, explanation: string\|null}` | `AdminQuestion`. Sets `edited_at` and writes the audit log | 401, 403, 404, 422 (key not among the labels) |
-| `DELETE /api/admin/questions/{id}` | `{reason?: string}` | 204. Soft delete: `status = 'removed'`, `removed_at` set, audit log | 401, 403, 404 |
-| `POST /api/admin/questions/{id}/restore` | none | `AdminQuestion` | 401, 403, 404, 409 if not removed |
+| `GET /api/admin/questions/{id}` | none | `AdminQuestion & {passage: Passage\|null, usedInExams: number, check: LlmCheck\|null, auditLog: AuditEntry[]}` (flagged and removed rows included; `check` is the batch check of a pool row; the latest 50 log entries, newest first) | 401, 403, 404 |
+| `PATCH /api/admin/questions/{id}` | `{topic, stem, options: Option[2..5], key, explanation: string\|null}` | `AdminQuestion`. Sets `edited_at` and writes the audit log; a changed key sets `key_source = 'fixed'`; an unchanged body is a no-op; a blank explanation is saved as none | 401, 403, 404, 422 (key not among the labels, labels not distinct A-E, topic not an active topic of the question's subject) |
+| `DELETE /api/admin/questions/{id}` | `{reason?: string}` | 204. Soft delete: `status = 'removed'`, `removed_at` set, audit log (with the reason). Repeating it is also 204 and changes nothing | 401, 403, 404 |
+| `POST /api/admin/questions/{id}/restore` | none | `AdminQuestion`, back in the status it had before the removal (from the audit log), so a flagged question stays flagged | 401, 403, 404, 409 `not_removed` |
 | `GET /api/admin/runs` | none | `{runs: Run[], runsPlanned, runsDone}` | 401, 403 |
-| `GET /api/admin/runs/{id}` | none | `Run & {disagreements: AdminQuestion[]}` (one call, not N) | 401, 403, 404 |
-| `PATCH /api/admin/generation-items/{id}` | `{humanLabel, humanAnswer?, humanNote?}` | the item | 401, 403, 404, 422 (agreed items cannot be labelled) |
-| `GET /api/admin/users?test=` | query | `{items:[{clerkId, createdAt, lastActiveAt, isTestAccount, examCount}]}` (Clerk ids only) | 401, 403 |
-| `PATCH /api/admin/users/{clerkId}` | `{isTestAccount}` | the user | 401, 403, 404 |
-| `GET /api/admin/exams/{id}` | none | `{record, userId, items:[{n, questionId, subject, topic, isRepeat}]}` (answers which question was number 37 in a participant's exam) | 401, 403, 404 |
+| `GET /api/admin/runs/{id}` | none | `Run & {disagreementQuestions: AdminQuestion[]}` (one call, not N; named apart from the `disagreements` count) | 401, 403, 404 |
+| `PATCH /api/admin/generation-items/{id}` | `{humanLabel, humanAnswer?, humanNote?}` | the item `{id, runId, questionId, kind, llm1Key, llm2Answer, agreed, humanLabel, humanAnswer, humanNote, labelledAt}`; relabelling replaces the label; audit log | 401, 403, 404, 422 `item_agreed` (agreed items cannot be labelled) or `validation` (`humanAnswer` not one of the question's options) |
+| `GET /api/admin/users?test=` | query | `{items:[{clerkId, createdAt, lastActiveAt, isTestAccount, examCount}]}` (Clerk ids only, newest first; `examCount` = done exams) | 401, 403 |
+| `PATCH /api/admin/users/{clerkId}` | `{isTestAccount}` | the user (same shape as a list item); audit log `user.flag` when the flag changes | 401, 403, 404, 422 |
+| `GET /api/admin/exams/{id}` | none | `{record: ExamRecord\|null, status: 'in-progress'\|'done'\|'abandoned', userId, items:[{n, questionId, subject, topic, isRepeat}]}` (answers which question was number 37 in a participant's exam; `record` is null for an abandoned exam, which has none) | 401, 403, 404 |
 
-`AdminQuestion` is the prototype type with `exam` renamed to `level`, plus `figure: FigureRef | null`, `status`, `keySource`, `flags`, `editedAt`, and, for pool rows, `kind`, `llm2Answer`, `outcome: 'agreed' | 'replaced'`, `runId`, `humanLabel`, `replacedBy`. `Run` is the prototype type with `level` in place of `exam`, plus `llm1Model`, `llm2Model` and `bankFills`.
+`AdminQuestion` is the prototype type with `exam` renamed to `level` (`topic` is the topic slug), plus `figure: FigureRef | null` (shown even before the upload, unlike for students), `dependsOn`, `status`, `keySource`, `flags`, `editedAt`, and, for pool rows only, `kind`, `llm2Answer`, `outcome: 'agreed' | 'replaced'`, `runId`, `itemId` (the generation item to label), `humanLabel`, `humanAnswer`, `humanNote`, `replacedBy`. `RunSummary` is `{id, level, status, date, startedAt, finishedAt, countsForExperiment, llm1Model, llm2Model, generated, disagreements, fallbacks, bankFills}` (`date` is the Manila day the run started). `Run` is `RunSummary` plus `rows: [{subject, topic, name, generated, agreed, replaced}]` and `disagreementIds`.
+
+**Overview counts.** `bankCounts` counts active bank questions and `poolCounts` the ready pool (active generated questions plus active bank fallbacks); both list every subject of every level, with 0 when empty. `studentStats` leaves out the `ADMIN_CLERK_IDS` accounts: `signUps` counts non-test accounts, `examsThisWeek` the exams started in the last 7 days and `activeToday` the accounts seen since Manila midnight. `runsDone` counts done runs that count for the experiment. Every admin change (`question.edit`, `question.remove`, `question.restore`, `item.label`, `user.flag`) writes its audit entry in the same transaction.
 
 **Figure upload from the admin editor (`POST /api/admin/questions/{id}/figure`) is deferred.** The dyno cannot run wrangler, and there are no R2 S3 keys. Until the owner creates an R2 API token, figures change only through the loader. See the open questions.
 
@@ -827,7 +833,7 @@ run:
 4. `/app`, `/app/*`, `/admin`, `/admin/*` serve `200.html` (the SPA fallback) with **status 200**, so reloads and deep links to real exam ids work.
 5. Anything else serves `200.html` with status 404, and the client router shows the app's error page.
 
-Paths are resolved and must stay inside `STATIC_DIR`, to block traversal. Unknown `/api/*` paths return the JSON 404. Responses carry `X-Robots-Tag: noindex, nofollow` (the app stays out of search engines until the study ends), `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`. `GZipMiddleware` (minimum 1 KB) compresses JSON and HTML.
+Paths are resolved and must stay inside `STATIC_DIR`, to block traversal. Unknown `/api/*` paths return the JSON 404. The site is the router's default app, so it only sees requests no API route matched: a wrong method on an API route stays 405, and a non-GET request to a page is the JSON 404. Without `200.html` (or `index.html` for `/`) the miss is the JSON 404 too. Responses carry `X-Robots-Tag: noindex, nofollow` (the app stays out of search engines until the study ends), `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`. `GZipMiddleware` (minimum 1 KB) compresses JSON and HTML.
 
 **One-time setup (owner runs these; the agent never pushes):**
 
