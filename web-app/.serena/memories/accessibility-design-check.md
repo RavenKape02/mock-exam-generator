@@ -1,0 +1,27 @@
+# Accessibility rules and the design check (2026-11-14)
+
+Panel feedback: the study (Ch 3, Experiment 3) checks every screen with Google Lighthouse (mobile), axe-core
+(WCAG 2.0/2.1/2.2 A+AA) and HTML_CodeSniffer via Pa11y (WCAG 2 AA), at 375px light, 1280px light, 1280px dark,
+reduced motion on, after the page settles. Pass = Lighthouse a11y/perf/best-practices >= 90, 0 axe violations,
+0 HTMLCS errors. SEO is not counted (prototype is noindex on purpose: static/robots.txt + _headers).
+The 404 page gets axe/HTMLCS only (Lighthouse cannot score a 404 status).
+Audit scripts live outside the repo (session scratchpad); serve with `bun run build` + `bun run preview --port 4173`.
+
+Rules that came out of the fixes (keep them):
+- Type floor: `--text-xs` is 13px in app.css `@theme` (not Tailwind's 12px). Auth pages: labels, body and
+  buttons 16px (`text-base`), small print 14px; the auth layout `<main>` bumps `[data-slot=field-label]` to text-base.
+- Buttons whose visible text differs from their name: no aria-label; put `<span class="sr-only">` text around
+  the visible text so the name contains it (AccountMenu avatar, Take-exam "23 / 28" pill, admin runs bars).
+- shadcn RadioGroup.Item / Switch are buttons: a wrapping or `for=` label is not counted by axe/HTMLCS. Give
+  them `aria-label` (radios) or `aria-labelledby` the Field.Label id (switches). Ids must not contain spaces.
+- TrendChart: `role="group"` when points are links (an `img` cannot hold links), axis text aria-hidden.
+- Shaded ovals (AnswerSheet, OptionBubble): the oval itself gets the fill colour with `delay-100` so the number
+  sits on a real background after the 100ms fill animation (HTMLCS cannot see the absolutely positioned fill).
+- Verify email uses one native `<Input autocomplete="one-time-code" inputmode="numeric">`, not bits-ui InputOTP
+  (Lighthouse flags its paste handling).
+- A page's main content must not start invisible: an opacity-0 `reveal` on the panel holding the largest text
+  makes Lighthouse count all JS before LCP (New exam was 85; without an entrance on its form Panel it scores 96).
+  Keep `i=` (entrance) on secondary panels only.
+- Every page needs a meta description; (student) and (admin) layouts and the Take-exam page set one.
+
+See also `mem:project-overview`, `mem:screens/public-landing-and-auth`.
