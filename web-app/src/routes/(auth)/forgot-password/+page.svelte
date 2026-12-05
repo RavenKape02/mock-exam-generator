@@ -53,9 +53,7 @@
 						class="h-11 rounded-xl px-3.5 md:text-base"
 					/>
 				</Field.Field>
-				<Button type="submit" class="h-11 w-full rounded-full text-[0.9375rem]">
-					Send reset code
-				</Button>
+				<Button type="submit" class="h-11 w-full rounded-full text-base">Send reset code</Button>
 			</Field.Group>
 		</form>
 
@@ -79,12 +77,12 @@
 		</AuthHeading>
 
 		<div class="flex flex-col gap-2">
-			<Button href={resolve('login')} class="h-11 w-full rounded-full text-[0.9375rem]">
+			<Button href={resolve('login')} class="h-11 w-full rounded-full text-base">
 				Back to log in
 			</Button>
 			<Button
 				variant="ghost"
-				class="h-11 w-full rounded-full text-[0.9375rem]"
+				class="h-11 w-full rounded-full text-base"
 				onclick={() => (sent = false)}
 			>
 				Use a different email
@@ -92,7 +90,7 @@
 		</div>
 
 		<div
-			class="flex min-h-11 flex-wrap items-center justify-center gap-x-1 text-sm text-muted-foreground"
+			class="flex min-h-11 flex-wrap items-center justify-center gap-x-1 text-base text-muted-foreground"
 		>
 			{#if resent}
 				<span class="inline-flex items-center gap-1.5 text-success" role="status">
