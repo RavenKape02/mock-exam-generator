@@ -44,3 +44,9 @@ class Me(ApiModel):
     settings: UserSettings
     usage: Usage
     exam_count: int
+
+
+class DeleteAccount(ApiModel):
+    """Deleting an account needs the word ``DELETE``, typed by the user."""
+
+    confirm: Literal["DELETE"]

@@ -2,17 +2,23 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
-from sqlalchemy import func, select
+import logging
+
+from fastapi import APIRouter, Response
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from oplan_api.auth.deps import CurrentUser, is_admin
 from oplan_api.db import DbSession
 from oplan_api.deps import AppSettings
+from oplan_api.errors import AppError
+from oplan_api.http_client import HttpClient
 from oplan_api.models import Exam, User
-from oplan_api.schemas.me import Me, SettingsPatch, UserSettings
+from oplan_api.schemas.me import DeleteAccount, Me, SettingsPatch, UserSettings
+from oplan_api.services.clerk_admin import ClerkAdminError, delete_clerk_user
 from oplan_api.services.usage import usage_for
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["me"])
 
 
@@ -53,3 +59,38 @@ def update_settings(changes: SettingsPatch, user: CurrentUser, db: DbSession) ->
         setattr(user, name, getattr(changes, name))
     db.commit()
     return settings_of(user)
+
+
+@router.delete("/me", status_code=204, responses={502: {"description": "Clerk failed"}})
+def delete_me(
+    _confirm: DeleteAccount,
+    user: CurrentUser,
+    db: DbSession,
+    settings: AppSettings,
+    http: HttpClient,
+) -> Response:
+    """Delete the account: every row of this user here, then the user at Clerk.
+
+    The rows go first (cascading to exams, answers, results, seen questions
+    and usage) but are only committed once Clerk confirms. If Clerk fails,
+    nothing is deleted and the answer is 502 ``clerk_failed``.
+    """
+    user_id = user.clerk_id
+    db.execute(delete(User).where(User.clerk_id == user_id))
+    db.flush()
+    try:
+        delete_clerk_user(
+            http,
+            settings.clerk_secret_key.get_secret_value() if settings.clerk_secret_key else None,
+            user_id,
+        )
+    except ClerkAdminError as exc:
+        db.rollback()
+        logger.warning("account deletion rolled back: %s", exc)
+        raise AppError(
+            502,
+            "clerk_failed",
+            "We could not delete your account right now. Nothing was deleted; please try again.",
+        ) from None
+    db.commit()
+    return Response(status_code=204)

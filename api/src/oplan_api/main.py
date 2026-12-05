@@ -17,6 +17,7 @@ from oplan_api.auth.clerk import build_verifier
 from oplan_api.config import Settings, get_settings
 from oplan_api.db import dispose_db, init_db
 from oplan_api.errors import register_error_handlers
+from oplan_api.http_client import close_http_client, init_http_client
 from oplan_api.routers import health, me, public
 from oplan_api.routers.health import app_version
 
@@ -25,8 +26,9 @@ API_PREFIX = "/api"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Close the database pool when the server stops."""
+    """Close the database pool and the outbound HTTP client when the server stops."""
     yield
+    close_http_client(app)
     dispose_db(app)
 
 
@@ -47,6 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.clerk_verifier = build_verifier(settings)
     init_db(app, settings)
+    init_http_client(app)
 
     register_error_handlers(app)
 
