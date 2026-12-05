@@ -10,6 +10,7 @@ from oplan_api.db import DbSession
 from oplan_api.deps import AppSettings
 from oplan_api.errors import AppError
 from oplan_api.schemas.admin.questions import (
+    AdminQuestionDetail,
     AdminQuestionPage,
     Outcome,
     QuestionKind,
@@ -17,6 +18,7 @@ from oplan_api.schemas.admin.questions import (
     QuestionStatus,
 )
 from oplan_api.schemas.exams import ExamLevel, SubjectSlug
+from oplan_api.services.admin.question_detail import load_question_detail
 from oplan_api.services.admin.question_list import (
     CursorError,
     QuestionFilter,
@@ -68,3 +70,16 @@ def read_questions(
     except CursorError:
         raise AppError(422, "validation", "That page link is not valid.") from None
     return list_questions(db, filters, limit, settings.figures_base_url, after)
+
+
+def question_not_found() -> AppError:
+    return AppError(404, "not_found", "We could not find that question.")
+
+
+@router.get("/questions/{question_id}")
+def read_question(question_id: str, db: DbSession, settings: AppSettings) -> AdminQuestionDetail:
+    """One question with its passage, exam use and batch check (flagged and removed included)."""
+    detail = load_question_detail(db, question_id, settings.figures_base_url)
+    if detail is None:
+        raise question_not_found()
+    return detail

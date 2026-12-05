@@ -10,7 +10,7 @@ from pydantic import SerializerFunctionWrapHandler, model_serializer
 from oplan_api.schemas.base import ApiModel
 from oplan_api.schemas.common import FigureRef
 from oplan_api.schemas.exams import ExamLevel, SubjectSlug
-from oplan_api.schemas.paper import OptionOut
+from oplan_api.schemas.paper import OptionOut, PassageOut
 
 QuestionSource = Literal["bank", "pool"]
 QuestionStatus = Literal["active", "inactive", "flagged", "removed"]
@@ -87,3 +87,29 @@ class AdminQuestionPage(ApiModel):
     items: list[AdminQuestion]
     total: int
     next_cursor: str | None
+
+
+class LlmCheck(ApiModel):
+    """What the batch check saw for a generated question.
+
+    LLM 2 saw the options shuffled: ``llm2OptionOrder`` lists the original
+    labels in the order shown, ``llm2Choice`` is the shuffled label it picked
+    and ``llm2Answer`` that pick mapped back to the original option.
+    """
+
+    llm1_key: str
+    llm2_option_order: list[str]
+    llm2_choice: str | None
+    llm2_answer: str | None
+    agreed: bool
+    attempt: int
+    variant_of: str | None
+    labelled_at: dt.datetime | None
+
+
+class AdminQuestionDetail(AdminQuestion):
+    """One question with its passage, how many exams used it and, for pool rows, the check."""
+
+    passage: PassageOut | None
+    used_in_exams: int
+    check: LlmCheck | None
