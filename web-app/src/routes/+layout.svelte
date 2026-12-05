@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import favicon from '#lib/assets/favicon.svg';
 	import { afterNavigate, onNavigate } from '$app/navigation';
+	import { asset } from '$app/paths';
 	import { smoothWindow } from '#lib/motion/smooth-scroll.js';
 	import type Lenis from 'lenis';
 	import type { LayoutProps } from './$types';
@@ -40,7 +41,10 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
+	<!-- The SVG for modern browsers, the ICO for old ones, the PNG for phone home screens. -->
+	<link rel="icon" href={asset('favicon.ico')} sizes="32x32" />
+	<link rel="icon" href={favicon} type="image/svg+xml" />
+	<link rel="apple-touch-icon" href={asset('apple-touch-icon.png')} />
 </svelte:head>
 
 {@render children()}
