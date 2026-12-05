@@ -1,0 +1,63 @@
+"""The FastAPI app factory.
+
+Run it in development with
+``uv run uvicorn oplan_api.main:create_app --factory --reload``.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from oplan_api.config import Settings, get_settings
+from oplan_api.db import dispose_db, init_db
+from oplan_api.errors import register_error_handlers
+from oplan_api.routers import health
+from oplan_api.routers.health import app_version
+
+API_PREFIX = "/api"
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Close the database pool when the server stops."""
+    yield
+    dispose_db(app)
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Build the app. Tests pass their own ``settings``; production reads the environment."""
+    settings = settings or get_settings()
+    logging.basicConfig(level=settings.log_level.upper())
+
+    app = FastAPI(
+        title="Oplan Aral API",
+        version=app_version(),
+        # The interactive docs are handy locally but stay off in production.
+        docs_url=None if settings.is_production else f"{API_PREFIX}/docs",
+        redoc_url=None,
+        openapi_url=None if settings.is_production else f"{API_PREFIX}/openapi.json",
+        lifespan=lifespan,
+    )
+    app.state.settings = settings
+    init_db(app, settings)
+
+    register_error_handlers(app)
+
+    # Production is one origin (pages and API on oplanaral.tech), so CORS stays
+    # off there. In dev, Vite proxies /api, and CORS is only a fallback.
+    if not settings.is_production and settings.cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=settings.cors_origins,
+            allow_credentials=False,
+            allow_methods=["*"],
+            allow_headers=["Authorization", "Content-Type"],
+        )
+
+    app.include_router(health.router, prefix=API_PREFIX)
+    return app
