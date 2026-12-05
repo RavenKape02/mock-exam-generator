@@ -61,13 +61,15 @@
 			<Field.Separator />
 			<Field.Field orientation="horizontal">
 				<Field.Content>
-					<Field.Label for="timer-default">Timer on by default</Field.Label>
+					<Field.Label for="timer-default" id="timer-default-label">Timer on by default</Field.Label
+					>
 					<Field.Description>
 						New exams start timed. You can turn the timer off when you set up an exam or during it.
 					</Field.Description>
 				</Field.Content>
 				<Switch
 					id="timer-default"
+					aria-labelledby="timer-default-label"
 					bind:checked={() => prototype.timerOnByDefault, (v) => (prototype.timerOnByDefault = v)}
 				/>
 			</Field.Field>
