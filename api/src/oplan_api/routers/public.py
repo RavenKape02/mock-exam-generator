@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Response
 
+from oplan_api.db import DbSession
 from oplan_api.deps import AppSettings
+from oplan_api.schemas.catalog import Catalog
 from oplan_api.schemas.public import PublicConfig
+from oplan_api.services.catalog import load_catalog
 
 router = APIRouter(tags=["public"])
 
@@ -22,3 +25,10 @@ def public_config(settings: AppSettings, response: Response) -> PublicConfig:
         turnstile_site_key=settings.turnstile_site_key,
         figures_base_url=settings.figures_base_url,
     )
+
+
+@router.get("/catalog")
+def catalog(db: DbSession, settings: AppSettings, response: Response) -> Catalog:
+    """Levels, subjects and topics, plus the question counts, daily limit and timer rate."""
+    response.headers["Cache-Control"] = PUBLIC_CACHE
+    return load_catalog(db, settings)
