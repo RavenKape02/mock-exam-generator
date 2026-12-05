@@ -10,11 +10,7 @@
 </script>
 
 <!-- Prototype: no real Google sign-in yet, so this goes straight to the dashboard. -->
-<Button
-	href={resolve('app')}
-	variant="outline"
-	class="h-11 w-full rounded-full bg-card text-[0.9375rem]"
->
+<Button href={resolve('app')} variant="outline" class="h-11 w-full rounded-full bg-card text-base">
 	<!-- Google's "G" mark keeps its own colours, as Google's brand rules require. -->
 	<svg data-icon="inline-start" viewBox="0 0 48 48" aria-hidden="true">
 		<path
