@@ -1,4 +1,4 @@
-"""Grading and results: submitting an exam and reading its result.
+"""Grading and results: submitting an exam, reading its result and reviewing it.
 
 Every route answers 404 for an exam that is missing or belongs to someone
 else (``exam_or_404``), so exam ids cannot be probed.
@@ -15,9 +15,11 @@ from oplan_api.errors import AppError
 from oplan_api.routers.taking import exam_abandoned, exam_or_404
 from oplan_api.schemas.exam_record import ExamRecord
 from oplan_api.schemas.results import ExamDetail
+from oplan_api.schemas.review import Review
 from oplan_api.schemas.submit import SubmitExam
 from oplan_api.services.exam_state import ExamAbandonedError
 from oplan_api.services.records import exam_record
+from oplan_api.services.review import load_review
 from oplan_api.services.scoring import previous_score
 from oplan_api.services.submit import submit_exam
 
@@ -54,3 +56,18 @@ def read_exam(exam_id: str, user: CurrentUser, db: DbSession, settings: AppSetti
         raise AppError(404, "not_found", "We could not find that exam.")
     record = exam_record(db, exam, settings.tz)
     return ExamDetail(**dict(record), previous=previous_score(db, exam, settings.tz))
+
+
+@router.get("/exams/{exam_id}/review")
+def read_review(exam_id: str, user: CurrentUser, db: DbSession, settings: AppSettings) -> Review:
+    """Every question of a done exam with its key, explanation and the answer given.
+
+    An exam still in progress is 409 ``exam_not_done``: keys never reach a
+    student before the exam is submitted.
+    """
+    exam = exam_or_404(db, user.clerk_id, exam_id)
+    if exam.status == "abandoned":
+        raise exam_abandoned()
+    if exam.status != "done":
+        raise AppError(409, "exam_not_done", "Submit this exam to see the answers.")
+    return load_review(db, exam, settings)
