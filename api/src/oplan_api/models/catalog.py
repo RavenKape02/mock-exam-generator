@@ -71,3 +71,30 @@ class Topic(Base):
     name: Mapped[str] = mapped_column(Text)
     sort_order: Mapped[int] = mapped_column(SmallInteger)
     is_active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+
+
+class Source(Base):
+    """One reviewer book in the bank, e.g. ``upcat`` or ``pisay1``."""
+
+    __tablename__ = "sources"
+
+    id: Mapped[int] = mapped_column(Integer, Identity(always=True), primary_key=True)
+    slug: Mapped[str] = mapped_column(Text, unique=True)
+    level_id: Mapped[int] = mapped_column(SmallInteger, ForeignKey("levels.id"))
+    title: Mapped[str | None] = mapped_column(Text)
+    publisher: Mapped[str | None] = mapped_column(Text)
+    kind: Mapped[str | None] = mapped_column(Text)  # 'commercial', 'free', ...
+    file: Mapped[str | None] = mapped_column(Text)
+
+
+class Section(Base):
+    """A part of a source for one subject, with its printed directions (if any)."""
+
+    __tablename__ = "sections"
+    __table_args__ = (UniqueConstraint("source_id", "subject_id", "code"),)
+
+    id: Mapped[int] = mapped_column(Integer, Identity(always=True), primary_key=True)
+    source_id: Mapped[int] = mapped_column(Integer, ForeignKey("sources.id"))
+    subject_id: Mapped[int] = mapped_column(SmallInteger, ForeignKey("subjects.id"))
+    code: Mapped[str] = mapped_column(Text)
+    directions: Mapped[str | None] = mapped_column(Text)
