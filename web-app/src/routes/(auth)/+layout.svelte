@@ -42,7 +42,7 @@
 				<p class="text-lg leading-snug font-semibold tracking-[-0.02em] text-balance lg:text-xl">
 					Practise like it's exam day.
 				</p>
-				<p class="text-sm leading-relaxed text-pretty text-muted-foreground">
+				<p class="text-base leading-relaxed text-pretty text-muted-foreground">
 					Free UPCAT mock exams from a hand-checked question bank. Each one is new to you, and the
 					next one leans on the topics you missed.
 				</p>
@@ -61,12 +61,14 @@
 		>
 			<Logo wordmark size={32} />
 		</a>
-		<main class="flex flex-1 flex-col justify-center py-4 md:py-10">
+		<main
+			class="flex flex-1 flex-col justify-center py-4 md:py-10 [&_[data-slot=field-label]]:text-base"
+		>
 			<div class="mx-auto flex w-full max-w-sm flex-col">
 				{@render children()}
 			</div>
 		</main>
-		<p class="text-center text-xs leading-relaxed text-muted-foreground md:text-left">
+		<p class="text-center text-sm leading-relaxed text-muted-foreground md:text-left">
 			Oplan Aral is a free study tool. It is not affiliated with UP, PSHS or DOST.
 		</p>
 	</div>
