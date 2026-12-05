@@ -20,7 +20,9 @@ from oplan_api.auth.clerk import (
     ClerkVerifier,
     InvalidTokenError,
 )
+from oplan_api.config import Settings
 from oplan_api.db import DbSession
+from oplan_api.deps import AppSettings
 from oplan_api.errors import AppError
 from oplan_api.models import User
 
@@ -94,3 +96,22 @@ def current_user(session: Annotated[ClerkSession, Depends(clerk_session)], db: D
 
 
 CurrentUser = Annotated[User, Depends(current_user)]
+
+
+def is_admin(user_id: str, settings: Settings) -> bool:
+    """Whether a Clerk user id is listed in ``ADMIN_CLERK_IDS``."""
+    return user_id in settings.admin_clerk_ids
+
+
+def require_admin(user: CurrentUser, settings: AppSettings) -> User:
+    """The signed-in user, if they are an admin; 403 ``forbidden`` otherwise.
+
+    This server-side check is what protects admin data. ``GET /api/me`` also
+    returns the role, but only so the web app can hide admin links.
+    """
+    if not is_admin(user.clerk_id, settings):
+        raise AppError(403, "forbidden")
+    return user
+
+
+AdminUser = Annotated[User, Depends(require_admin)]
