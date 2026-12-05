@@ -14,6 +14,10 @@ that no API route matched. A GET or HEAD outside ``/api`` resolves, in order:
 
 Every other request (an unknown ``/api`` path, a POST to a page) gets the
 usual JSON 404. Paths are resolved and must stay inside the static dir.
+
+Files under ``_app/immutable/`` have content hashes in their names, so they are
+cached for a year; everything else (the pages above all) is ``no-cache``, so a
+new deploy shows up on the next load.
 """
 
 from __future__ import annotations
@@ -36,6 +40,9 @@ INDEX_PAGE = "index.html"
 FALLBACK_PAGE = "200.html"
 SPA_SECTIONS = frozenset({"app", "admin"})
 PAGE_METHODS = frozenset({"GET", "HEAD"})
+IMMUTABLE_DIR = ("_app", "immutable")
+CACHE_IMMUTABLE = "public, max-age=31536000, immutable"
+CACHE_REVALIDATE = "no-cache"
 
 # Fixed types for what a SvelteKit build holds. mimetypes alone is not enough:
 # on Windows it reads the registry, which can map .js to text/plain, and with
@@ -122,6 +129,13 @@ class StaticSite:
         section = relative.split("/", 1)[0]
         return StaticHit(fallback, 200 if section in SPA_SECTIONS else 404)
 
+    def cache_control(self, hit: StaticHit) -> str:
+        """A year for hashed build files, revalidate-every-time for the rest."""
+        parts = hit.path.relative_to(self.root).parts
+        if hit.status == 200 and parts[: len(IMMUTABLE_DIR)] == IMMUTABLE_DIR:
+            return CACHE_IMMUTABLE
+        return CACHE_REVALIDATE
+
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if (
             scope["type"] != "http"
@@ -135,7 +149,10 @@ class StaticSite:
             await self.fallback(scope, receive, send)
             return
         response = FileResponse(
-            hit.path, status_code=hit.status, media_type=media_type_for(hit.path)
+            hit.path,
+            status_code=hit.status,
+            media_type=media_type_for(hit.path),
+            headers={"Cache-Control": self.cache_control(hit)},
         )
         await response(scope, receive, send)
 

@@ -12,6 +12,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from oplan_api.auth.clerk import build_verifier
 from oplan_api.config import Settings, get_settings
@@ -23,6 +24,8 @@ from oplan_api.routers.health import app_version
 from oplan_api.static import mount_static
 
 API_PREFIX = "/api"
+# Responses smaller than this are sent as they are; gzip would not pay off.
+GZIP_MINIMUM_BYTES = 1024
 
 
 @asynccontextmanager
@@ -64,6 +67,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_methods=["*"],
             allow_headers=["Authorization", "Content-Type"],
         )
+
+    app.add_middleware(GZipMiddleware, minimum_size=GZIP_MINIMUM_BYTES)
 
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(public.router, prefix=API_PREFIX)
