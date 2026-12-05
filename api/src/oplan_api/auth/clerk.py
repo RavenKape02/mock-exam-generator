@@ -10,7 +10,7 @@ from __future__ import annotations
 import base64
 import binascii
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -116,10 +116,12 @@ class ClerkVerifier:
         issuer: str,
         *,
         leeway_seconds: int = 5,
+        authorized_parties: Iterable[str] = (),
         key_resolver: KeyResolver | None = None,
     ) -> None:
         self.issuer = issuer
         self.leeway_seconds = leeway_seconds
+        self.authorized_parties = frozenset(p.rstrip("/") for p in authorized_parties)
         self._resolve_key = key_resolver or jwks_key_resolver(issuer)
 
     def verify(self, token: str) -> ClerkSession:
@@ -128,6 +130,9 @@ class ClerkVerifier:
         The signature must be RS256 by one of the instance's keys, ``iss`` must
         be this instance, ``exp``/``nbf``/``iat`` must hold (with a few seconds
         of leeway for clock drift), and ``sub`` must be a Clerk user id.
+        When the token names an authorized party (``azp``, the origin it was
+        minted for), that origin must be in ``CLERK_AUTHORIZED_PARTIES``, so a
+        token taken from another site that uses the same Clerk instance fails.
         Raises ``AuthUnavailableError`` when the keys cannot be fetched.
         """
         try:
@@ -148,13 +153,18 @@ class ClerkVerifier:
         user_id = claims.get("sub")
         if not isinstance(user_id, str) or not USER_ID.fullmatch(user_id):
             raise InvalidTokenError("subject is not a Clerk user id")
-        session_id = claims.get("sid")
         party = claims.get("azp")
+        if party is not None and not self._party_allowed(party):
+            raise InvalidTokenError("authorized party is not allowed")
+        session_id = claims.get("sid")
         return ClerkSession(
             user_id=user_id,
             session_id=session_id if isinstance(session_id, str) else None,
-            authorized_party=party if isinstance(party, str) else None,
+            authorized_party=party,
         )
+
+    def _party_allowed(self, party: object) -> bool:
+        return isinstance(party, str) and party.rstrip("/") in self.authorized_parties
 
 
 def build_verifier(settings: Settings) -> ClerkVerifier | None:
@@ -162,4 +172,8 @@ def build_verifier(settings: Settings) -> ClerkVerifier | None:
     issuer = resolve_issuer(settings)
     if issuer is None:
         return None
-    return ClerkVerifier(issuer, leeway_seconds=settings.clerk_jwt_leeway_seconds)
+    return ClerkVerifier(
+        issuer,
+        leeway_seconds=settings.clerk_jwt_leeway_seconds,
+        authorized_parties=settings.clerk_authorized_parties,
+    )
