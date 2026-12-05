@@ -1,0 +1,34 @@
+"""Users (a Clerk id and settings, nothing personal) and their daily usage."""
+
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import Boolean, CheckConstraint, DateTime, SmallInteger, Text, func, text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from oplan_api.models.base import Base
+
+# Questions per subject a student can pick (also the allowed default).
+QUESTION_COUNTS = (10, 20, 30, 40, 50, 60)
+QUESTION_COUNTS_SQL = ", ".join(str(n) for n in QUESTION_COUNTS)
+
+
+class User(Base):
+    """A student or admin, known only by their Clerk user id (RA 10173)."""
+
+    __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint("clerk_id ~ '^user_[A-Za-z0-9]+$'", name="clerk_id"),
+        CheckConstraint(f"default_count IN ({QUESTION_COUNTS_SQL})", name="default_count"),
+    )
+
+    clerk_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_active_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    default_count: Mapped[int] = mapped_column(SmallInteger, server_default=text("60"))
+    timer_on_by_default: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    # RQ3 accounts made by the researcher.
+    is_test_account: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))

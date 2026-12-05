@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from oplan_api.models import Level, Question, Subject, Topic
+from oplan_api.models import Level, Question, Subject, Topic, User
 
 _ids = count(1)
 
@@ -54,3 +54,10 @@ def make_question(session: Session, topic: Topic, **fields: Any) -> Question:
     session.add(question)
     session.flush()
     return question
+
+
+def make_user(session: Session, **fields: Any) -> User:
+    user = User(clerk_id=fields.pop("clerk_id", f"user_test{next(_ids)}"), **fields)
+    session.add(user)
+    session.flush()
+    return user
