@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AuthGate from '#lib/components/auth/AuthGate.svelte';
 	import AppShell from '#lib/components/shell/AppShell.svelte';
 	import type { LayoutProps } from './$types';
 
@@ -13,5 +14,7 @@
 </svelte:head>
 
 <AppShell variant="student">
-	{@render children()}
+	<AuthGate>
+		{@render children()}
+	</AuthGate>
 </AppShell>

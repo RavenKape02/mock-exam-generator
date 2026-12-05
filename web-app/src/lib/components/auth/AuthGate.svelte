@@ -1,0 +1,111 @@
+<script lang="ts">
+	// Shows its page only to a signed-in user, and with `admin` only to an admin. A signed-out
+	// visitor goes to the log-in page. The server checks every API call on its own; this gate
+	// only keeps people off screens they cannot use.
+	import type { Snippet } from 'svelte';
+	import { onMount } from 'svelte';
+	import { resolve } from '$app/paths';
+	import ShieldX from '@lucide/svelte/icons/shield-x';
+	import CloudOff from '@lucide/svelte/icons/cloud-off';
+	import * as Empty from '#lib/components/ui/empty/index.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { ApiError } from '#lib/api/client.js';
+	import { loadCatalog } from '#lib/api/catalog.svelte.js';
+	import { getMe } from '#lib/api/me.js';
+	import { getClerk } from '#lib/auth/clerk.js';
+	import { sendToLogin } from '#lib/auth/login.js';
+	import { cn } from '#lib/utils.js';
+
+	interface Props {
+		/** Only admins may see the page. */
+		admin?: boolean;
+		/** Classes for the loading, forbidden and error states (the page itself is unwrapped). */
+		class?: string;
+		children: Snippet;
+	}
+
+	let { admin = false, class: className, children }: Props = $props();
+
+	let status = $state<'checking' | 'ready' | 'forbidden' | 'error'>('checking');
+	let message = $state('');
+
+	async function check() {
+		status = 'checking';
+		try {
+			const clerk = await getClerk();
+			if (!clerk.user) {
+				sendToLogin();
+				return;
+			}
+			// Topic names come from the catalog; pages fall back to built-in names until it loads.
+			loadCatalog().catch(() => {});
+			if (admin && (await getMe()).role !== 'admin') {
+				status = 'forbidden';
+				return;
+			}
+			status = 'ready';
+		} catch (error) {
+			// A 401 is already on its way to the log-in page.
+			if (error instanceof ApiError && error.status === 401) return;
+			message = error instanceof Error ? error.message : 'Something went wrong.';
+			status = 'error';
+		}
+	}
+
+	onMount(() => {
+		check();
+	});
+</script>
+
+{#if status === 'ready'}
+	{@render children()}
+{:else if status === 'forbidden'}
+	<div class={className}>
+		<Empty.Root class="card-surface mt-3 py-16">
+			<Empty.Header>
+				<Empty.Media variant="icon"><ShieldX /></Empty.Media>
+				<Empty.Title>This page is for the research team</Empty.Title>
+				<Empty.Description>
+					Your account does not have admin access. If it should, ask the study team to add it.
+				</Empty.Description>
+			</Empty.Header>
+			<Empty.Content>
+				<Button href={resolve('app')} class="h-11 rounded-full px-5">Go to your dashboard</Button>
+			</Empty.Content>
+		</Empty.Root>
+	</div>
+{:else if status === 'error'}
+	<div class={className}>
+		<Empty.Root class="card-surface mt-3 py-16">
+			<Empty.Header>
+				<Empty.Media variant="icon"><CloudOff /></Empty.Media>
+				<Empty.Title>We could not open this page</Empty.Title>
+				<Empty.Description>{message} Check your connection, then try again.</Empty.Description>
+			</Empty.Header>
+			<Empty.Content>
+				<Button onclick={check} class="h-11 rounded-full px-5">Try again</Button>
+			</Empty.Content>
+		</Empty.Root>
+	</div>
+{:else}
+	<!-- Skeleton in the shape of a page: a heading, its line of description, then content blocks. -->
+	<div class={cn('flex flex-col', className)} aria-busy="true">
+		<div class="mx-1 mt-2 mb-5 flex flex-col gap-2.5 md:mb-6" aria-hidden="true">
+			<div class="h-8 w-56 max-w-[70%] rounded-lg bg-muted motion-safe:animate-pulse"></div>
+			<div class="h-4 w-80 max-w-[90%] rounded bg-muted motion-safe:animate-pulse"></div>
+		</div>
+		<div class="grid grid-cols-1 gap-3.5 lg:grid-cols-12" aria-hidden="true">
+			<div class="card-surface flex flex-col gap-3 p-[18px] lg:col-span-8">
+				<div class="h-5 w-40 rounded bg-muted motion-safe:animate-pulse"></div>
+				<div class="h-4 w-full rounded bg-muted motion-safe:animate-pulse"></div>
+				<div class="h-4 w-11/12 rounded bg-muted motion-safe:animate-pulse"></div>
+				<div class="h-4 w-2/3 rounded bg-muted motion-safe:animate-pulse"></div>
+			</div>
+			<div class="card-surface flex flex-col gap-3 p-[18px] lg:col-span-4">
+				<div class="h-5 w-28 rounded bg-muted motion-safe:animate-pulse"></div>
+				<div class="h-24 rounded-xl bg-muted motion-safe:animate-pulse"></div>
+			</div>
+		</div>
+		<span class="sr-only" role="status">Loading your page</span>
+	</div>
+{/if}
