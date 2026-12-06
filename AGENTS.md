@@ -1,51 +1,65 @@
 # Oplan Aral: agent guide
 
-Free UPCAT and PSHS NCE mock exams for Filipino students. This repo holds the
-app; the study (paper, question bank) lives in the sibling `../Paper` repo.
+Free college and high school entrance mock exams for Filipino students. This
+repo holds the app; the study (paper, question bank) lives in the sibling
+`../Paper` repo.
 
-Current stage: **clickable prototype**. Screens and navigation only; no real
-log-in, grading or database. Plan: [docs/PROTOTYPE_PLAN.md](docs/PROTOTYPE_PLAN.md).
-Product truth: [PRODUCT.md](PRODUCT.md).
+Students pick a **level**: `college` ("College entrance") or `high_school`
+("High school entrance"). Use those names everywhere a student or admin reads
+them; do not name the real tests (UPCAT, PSHS NCE) in the app. The disclaimer
+"not affiliated with UP, PSHS or DOST" stays.
+
+Current stage: **working app**. A FastAPI backend in `api/` serves the JSON API
+under `/api` and the built web app from one origin, with Clerk log-in, Postgres,
+Turnstile before an exam starts, and figures on Cloudflare R2. Plan:
+[docs/BACKEND_PLAN.md](docs/BACKEND_PLAN.md) (the API code wins where they
+differ). Deploying: [docs/DEPLOY.md](docs/DEPLOY.md). Product truth:
+[PRODUCT.md](PRODUCT.md). Visual system: [DESIGN.md](DESIGN.md).
 
 ## Folder map
 
 ```
 .
-├── AGENTS.md, PRODUCT.md      # this guide; product truth (Impeccable)
-├── docs/                      # PROTOTYPE_PLAN.md and other planning docs
+├── AGENTS.md, PRODUCT.md, DESIGN.md  # this guide; product truth; visual system (Impeccable)
+├── docs/                      # BACKEND_PLAN.md, DEPLOY.md, PROTOTYPE_PLAN.md (history)
 ├── design/
 │   ├── reference/             # PremiumDashboard.jsx: the binding visual reference
 │   └── assets/generate.py     # makes every raster with the OpenAI Images API
-├── tools/                     # one-off scripts (make_sample_data.py)
 ├── .claude/                   # skills (impeccable, svelte-*, shadcn-svelte), agents
 ├── .impeccable/surfaces/      # direction contracts per surface
+├── api/                       # FastAPI + SQLAlchemy + Alembic (uv); see api/README.md
+│   └── src/oplan_api/         # routers/, schemas/, services/, models/, loader/ (bank + figures)
 └── web-app/                   # SvelteKit 3 app (bun)
-    ├── static/figures/        # question figures (later served from Cloudflare R2)
     └── src/
         ├── app.css            # ALL design tokens: colours (light + dark), radius, motion
-        ├── app.html           # sets light/dark before first paint
+        ├── app.html           # sets light/dark before first paint; robots noindex
         ├── lib/
+        │   ├── api/           # client.ts (fetch + Clerk token), one typed module per area,
+        │   │                  # resource.svelte.ts (loading/error/retry), catalog.svelte.ts
+        │   ├── auth/          # clerk.ts (headless load for app pages, UI load for log-in)
         │   ├── assets/art/    # generated art (+ .png.json prompt sidecars)
         │   ├── components/
         │   │   ├── ui/        # shadcn-svelte (generated; edit only to fix bugs)
         │   │   ├── shell/     # AppShell, AccountMenu, nav.ts
         │   │   ├── brand/     # Logo, Bloom
-        │   │   ├── common/    # CountUp, Segmented, PageHeader, small shared bits
+        │   │   ├── common/    # Modal, NativeSelect, Segmented, PageHeader, LoadError…
         │   │   ├── data-viz/  # ScoreRing, BarList, TrendChart (hand-made SVG)
         │   │   ├── exam/      # Take exam / review parts (answer sheet, question card…)
-        │   │   ├── auth/      # split auth layout parts
+        │   │   ├── auth/      # AuthGate (guards), ClerkAuth, AuthHeading
+        │   │   ├── marketing/ # landing page sections and their copy (landing/content.ts)
+        │   │   ├── student/   # dashboard, history, results parts
         │   │   └── admin/     # admin-only parts
-        │   ├── data/          # mock.ts (exams, runs), topics.ts, questions.ts + sample-questions.json
+        │   ├── data/          # levels.ts, subjects.ts, topics.ts (catalog fallback), exams.ts
         │   ├── motion/        # smooth-scroll.ts (Lenis)
-        │   ├── state/         # prototype.svelte.ts (theme, settings, exam setup)
+        │   ├── state/         # theme, studied level, account (/me)
         │   ├── types.ts
         │   └── utils.ts       # cn() + shadcn prop types
         └── routes/
-            ├── (marketing)/   # P1 landing  "/"
-            ├── (auth)/        # P2–P5 split-screen auth pages
-            ├── (student)/app/ # S1, S2, S4–S8 inside the student AppShell
-            ├── (focus)/app/exams/[id]/  # S3 Take exam, no shell
-            └── (admin)/admin/ # A1–A7 inside the admin AppShell
+            ├── (marketing)/   # landing "/"
+            ├── (auth)/        # log in and sign up (Clerk's screens, split layout)
+            ├── (student)/app/ # dashboard, new exam, history, results, review, progress, settings
+            ├── (focus)/app/exams/[id]/  # Take exam, no shell
+            └── (admin)/admin/ # overview, bank, pool, question detail/edit, runs
 ```
 
 Put a component in `lib/components/<area>/` once two screens use it; until
@@ -53,24 +67,41 @@ then it can live next to its route as `Thing.svelte`.
 
 ## Serena (required for code work)
 
-The Serena project is **`web-app/`**, not the repo root:
+The Serena project for the web app is **`web-app/`**, not the repo root:
 `activate_project` with `...\mock-exam-generator\web-app`. Paths in Serena tools
-are relative to `web-app/` (e.g. `src/lib/data/mock.ts`). Its config
+are relative to `web-app/` (e.g. `src/lib/api/client.ts`). Its config
 (`web-app/.serena/project.yml`) runs the `svelte` language server, which also
-covers TypeScript. If the first symbol call fails, wait a few seconds: the
-server may still be starting.
+covers TypeScript. For the API, activate `...\mock-exam-generator\api` (Python).
+If the first symbol call fails, wait a few seconds: the server may still be
+starting.
 
-## Commands (run in `web-app/`)
+## Commands
+
+Web app (run in `web-app/`):
 
 | Task | Command |
 | --- | --- |
-| Dev server | `bun run dev` |
+| Dev server (proxies `/api` to port 8000) | `bun run dev` |
 | Type check | `bun run check` |
 | Lint + format check | `bun run lint` (fix formatting: `bun run format`) |
-| Production build (static) | `bun run build` |
+| Production build (static, served by the API) | `bun run build` |
 | Svelte docs | `bunx @sveltejs/mcp list-sections`, `bunx @sveltejs/mcp get-documentation "<section>"` |
 | Svelte autofixer | `bunx @sveltejs/mcp svelte-autofixer <file.svelte>` |
 | Add a shadcn component | `bunx shadcn-svelte@latest add <name> -y -o` |
+
+API (run in `api/`; setup, `.env` and the bank loader are in `api/README.md`):
+
+| Task | Command |
+| --- | --- |
+| Local Postgres (port 5434) | `docker compose up -d --wait` |
+| Migrate | `uv run alembic upgrade head` |
+| Run | `uv run uvicorn oplan_api.main:create_app --factory --port 8000` |
+| Tests (with the database) | `OPLAN_REQUIRE_DB=1 uv run pytest` |
+| Lint | `uv run ruff check .` |
+
+Secrets live in gitignored files (`api/.env`, `web-app/.env.local`, the
+repo-root `.env`). Never print them or copy them into tracked files; the GitHub
+repo is public.
 
 ## SvelteKit 3 rules (changed from v2)
 
@@ -82,8 +113,10 @@ server may still be starting.
   literal the types accept. Lint fails otherwise.
 - `$app/state` (not stores), `$app/env` (renamed). `goto(...)` options changed.
 - Config lives in `vite.config.ts`; there is no `svelte.config.js`.
-- Everything is prerendered (`routes/+layout.ts`); dynamic routes list their
-  ids in `+page.ts` `entries`.
+- Marketing and auth pages are prerendered (`routes/+layout.ts`). The
+  `(student)`, `(focus)` and `(admin)` layouts set `ssr = false` and fetch in
+  the browser; dynamic `[id]` routes are not prerendered. The adapter writes
+  `200.html`, which the API serves for `/app/*` and `/admin/*` deep links.
 
 ## Rules for every screen
 
@@ -115,8 +148,9 @@ server may still be starting.
    DropdownMenu. bits-ui emits `data-state=…` / `data-orientation=…`, so style
    with `data-[state=open]:`, never bare `data-open:` or `data-checked:`. Icons: one import per icon from
    `@lucide/svelte/icons/<name>`. Images: `<enhanced:img>` for files in
-   `src/lib/assets`, plain `<img loading="lazy" width height>` for
-   `static/figures`. Budget ≤ 100 KB JS gzipped per page.
+   `src/lib/assets`; question figures come from the API as a `FigureRef` (R2
+   URL plus stored size): plain `<img loading="lazy" width height>`.
+   Budget ≤ 100 KB JS gzipped per page.
 5. **Responsive:** design at 360px first. Check 320, 360, 402 (iPhone 17),
    844×390 (phone sideways), 820 and 1180 (iPad), 1366×768, 1920. No
    sideways scroll at 320. Tap targets ≥ 44px (answer options ≥ 48px),
@@ -124,8 +158,15 @@ server may still be starting.
    cards on phones. Dialogs slide up from the bottom on phones.
 6. **Copy:** plain English, sentence case, buttons name their action. Never
    invent testimonials, user counts, pass rates or affiliations. No UP,
-   PSHS or DOST logos.
-7. **Reachability:** every screen links to at least one other screen, and
-   every button that would do real work just moves to the next screen.
-8. Before you finish: `bun run check`, `bun run lint`, `bun run build` all
-   pass.
+   PSHS or DOST logos. Name levels, not the real tests.
+7. **Data:** every screen gets its data from `lib/api` (no mock data). Each
+   fetch has a loading state (a skeleton that mirrors the final layout, never
+   a bare "Loading..."), an empty state, an error state with a retry, and a
+   not-found state where an id is involved. Read the wire format from the API's
+   `routers/` and `schemas/`.
+8. **Accessibility:** WCAG 2.2 AA. Target Lighthouse ≥ 90 (accessibility,
+   performance, best practices), axe-core 0 violations and Pa11y 0 errors at
+   375px and 1280px, light and dark.
+9. Before you finish: `bun run check`, `bun run lint`, `bun run build` all
+   pass (and `OPLAN_REQUIRE_DB=1 uv run pytest` plus `uv run ruff check .` in
+   `api/` when the API changed).

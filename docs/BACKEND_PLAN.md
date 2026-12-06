@@ -1123,7 +1123,7 @@ The batch pipeline itself (the LLM calls) is a separate effort. Ingest only defi
 8. **Admin access** comes from `ADMIN_CLERK_IDS`. OK, or use a Clerk role claim?
 9. **Clerk production instance** (live key plus DNS records on `oplanaral.tech`) before RQ3 or public use?
 10. **Admin figure upload** needs an R2 API token (S3 keys) on Heroku. Create one, or keep figure changes in the loader?
-11. **Domain move.** The apex moves from the Cloudflare Workers site to Heroku. Retire `wrangler.toml` and the `deploy` script afterwards? Apex or `www` as the canonical host?
+11. **Domain move.** The apex moves from the Cloudflare Workers site to Heroku. (`web-app/wrangler.toml`, the `deploy` script and `static/_headers` were removed in slice 14; the API sends the noindex and cache headers.) Apex or `www` as the canonical host?
 12. **Container stack** (`heroku.yml`) instead of a Procfile and buildpacks. OK?
 13. **Clerk bundle size** against the 100 KB per page budget. Use the CDN `clerk.browser.js` (about 86 KB gzipped), and does Clerk count toward the budget?
 14. **Account deletion** removes that account's research data. RQ3 test accounts should not be deleted until the analysis is done. Should the API block self-deletion for flagged test accounts?

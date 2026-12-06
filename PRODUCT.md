@@ -8,11 +8,12 @@ web
 
 ## Users
 
-- **Students reviewing for Philippine entrance exams:** Grade 12 students
-  taking the UPCAT (about 17 years old) and Grade 6 pupils taking the PSHS
-  NCE (about 11–12). Design and copy are tuned for teens: calm and serious
-  enough for a Grade 12 student, with words simple enough for a Grade 6
-  pupil. Nothing childish.
+- **Students reviewing for Philippine entrance exams**, at two levels:
+  **College entrance** (Grade 12 students, about 17 years old) and **High
+  school entrance** (Grade 6 pupils, about 11–12, aiming for science high
+  schools). Design and copy are tuned for teens: calm and serious enough for
+  a Grade 12 student, with words simple enough for a Grade 6 pupil. Nothing
+  childish.
 - They mostly use **low-end Android phones on slow mobile data**; some use
   iPhones, iPads, laptops and desktops.
 - **The researcher (admin):** checks the question bank, the ready pool of
@@ -20,11 +21,12 @@ web
 
 ## Product Purpose
 
-Oplan Aral gives students free mock exams for the UPCAT and the PSHS NCE.
-Questions come from a hand-checked question bank and from AI-generated
-questions that a second model has checked. After each exam the student sees
-their score per subject and per topic, and the next exam gives more
-questions on their weak topics.
+Oplan Aral gives students free college and high school entrance mock exams.
+The app names the levels, never the real tests (UPCAT, PSHS NCE), and is not
+affiliated with UP, PSHS or DOST. Questions come from a hand-checked
+question bank and from AI-generated questions that a second model has
+checked. After each exam the student sees their score per subject and per
+topic, and the next exam gives more questions on their weak topics.
 
 Success: students take repeated mock exams, see where they are weak, and
 practise those topics more.
@@ -37,29 +39,38 @@ and shifts questions toward each student's weak topics.
 
 ## Operating Context
 
-- UPCAT: 4 subjects (Math, Science, Reading Comprehension, Language
-  Proficiency). PSHS NCE: 4 subjects (Science, Math, English, Abstract
-  Reasoning).
+- College entrance: 4 subjects (Math, Science, Reading Comprehension,
+  Language Proficiency). High school entrance: 4 subjects (Science, Math,
+  English, Abstract Reasoning). The API's catalog is the source of the
+  levels, subjects and topics.
 - A full mock exam is 60 questions per subject. Students can also take one
   subject only, and set 10–60 questions per subject.
-- Daily limit: 1,200 questions per student.
+- Daily limit: 1,200 questions per student, charged when an exam starts
+  (Manila day). One exam in progress at a time: resume it or abandon it.
+- Timer: 1 minute per question; the exam submits itself when time is up.
+  Options are never shuffled. A question without an explanation says
+  "No explanation yet".
 - Reading questions sit under their passage. Figure questions (all Abstract
   Reasoning, some Math and Science) show an image.
 - Students know the paper exam and its shaded answer sheet.
 
 ## Capabilities and Constraints
 
-- Current stage: **clickable prototype only**, no real log-in, grading or
-  database.
+- Current stage: **working app**. Real log-in (Clerk), exams built and
+  graded by the API, results and progress stored in Postgres.
 - Stack (from the study's Ch 3): SvelteKit + TypeScript + Tailwind CSS +
-  shadcn-svelte; later FastAPI, Heroku Postgres, Clerk log-in, Cloudflare
-  Turnstile and R2. Bun is the package manager.
+  shadcn-svelte (bun) for the web app; FastAPI + Postgres in `api/`, which
+  also serves the built pages, on Heroku. Clerk log-in, Cloudflare Turnstile
+  before an exam starts, figures on Cloudflare R2. Admins are the Clerk ids
+  in `ADMIN_CLERK_IDS`.
+- Kept out of search engines (robots noindex) while the study runs.
 - Pages must be light: ≤ 100 KB JS (gzipped) per page, Tailwind-only
   animation, no extra libraries without approval.
 - Lenis smooth scroll is approved by the owner (2026-10-31): the one extra
   library, wheel/trackpad only, off for reduced motion.
 - Light and dark mode. English only.
-- Plan and screen list: `docs/PROTOTYPE_PLAN.md`.
+- Plan: `docs/BACKEND_PLAN.md`; deployment: `docs/DEPLOY.md`. The screen
+  list started in `docs/PROTOTYPE_PLAN.md`.
 
 ## Brand Commitments
 
@@ -76,8 +87,11 @@ and shifts questions toward each student's weak topics.
 
 ## Evidence on Hand
 
-- Real UPCAT questions: `../Paper/Question Bank/UPCAT/bank/*.json`
-  (575 checked questions, topic-tagged, WebP figures).
+- College entrance bank: `../Paper/Question Bank/UPCAT/bank/*.json` (575
+  checked questions, topic-tagged, WebP figures).
+- High school entrance bank: `../Paper/Question Bank/_staging/` (1,923
+  checked questions from published reviewers, topic-tagged).
+- Both are loaded into Postgres by the API's bank loader.
 - No testimonials, user counts, pass rates or partner logos exist. Do not
   invent any.
 
