@@ -20,6 +20,7 @@ from oplan_api.config import Settings, get_settings
 from oplan_api.db import dispose_db, init_db
 from oplan_api.errors import register_error_handlers
 from oplan_api.http_client import close_http_client, init_http_client
+from oplan_api.https_redirect import HttpsRedirectMiddleware
 from oplan_api.routers import admin, exams, health, insights, me, public, results, taking
 from oplan_api.routers.health import app_version
 from oplan_api.security_headers import SecurityHeadersMiddleware
@@ -74,8 +75,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Outside everything that could read the body, so an oversized body gets
     # 413 before FastAPI buffers and parses it (and before auth runs).
     app.add_middleware(BodySizeLimitMiddleware)
+    if settings.is_production:
+        app.add_middleware(HttpsRedirectMiddleware, canonical_host=settings.canonical_host)
     # Added last, so it wraps the others and every response gets the headers.
-    app.add_middleware(SecurityHeadersMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware, production=settings.is_production)
 
     app.include_router(health.router, prefix=API_PREFIX)
     app.include_router(public.router, prefix=API_PREFIX)

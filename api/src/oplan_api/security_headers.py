@@ -5,6 +5,9 @@
 - ``X-Content-Type-Options: nosniff`` makes browsers trust the Content-Type.
 - ``Referrer-Policy: strict-origin-when-cross-origin`` sends only the origin
   to other sites.
+- In production only, ``Strict-Transport-Security`` makes browsers use HTTPS
+  for a year after their first visit. ``includeSubDomains`` is left out until
+  every subdomain (Clerk's, figures, mail) is confirmed HTTPS-only.
 
 A response that already sets one of them keeps its own value.
 """
@@ -19,13 +22,20 @@ SECURITY_HEADERS: dict[str, str] = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
 }
+PRODUCTION_HEADERS: dict[str, str] = {
+    "Strict-Transport-Security": "max-age=31536000",
+}
 
 
 class SecurityHeadersMiddleware:
-    """Pure ASGI middleware that adds ``SECURITY_HEADERS`` to every HTTP response."""
+    """Pure ASGI middleware that adds ``SECURITY_HEADERS`` to every HTTP response.
 
-    def __init__(self, app: ASGIApp) -> None:
+    With ``production``, ``PRODUCTION_HEADERS`` are added as well.
+    """
+
+    def __init__(self, app: ASGIApp, *, production: bool = False) -> None:
         self.app = app
+        self.headers = SECURITY_HEADERS | (PRODUCTION_HEADERS if production else {})
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -35,7 +45,7 @@ class SecurityHeadersMiddleware:
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
-                for name, value in SECURITY_HEADERS.items():
+                for name, value in self.headers.items():
                     headers.setdefault(name, value)
             await send(message)
 

@@ -66,6 +66,8 @@ class Settings(BaseSettings):
     # Web
     static_dir: Path | None = DEFAULT_STATIC_DIR
     cors_origins: CommaList = Field(default_factory=lambda: ["http://localhost:5173"])
+    # In production, requests for www.<canonical_host> are redirected to it.
+    canonical_host: str | None = None
 
     # Clerk
     clerk_publishable_key: str | None = None

@@ -47,6 +47,7 @@ shell history. `DATABASE_URL` and `PORT` are set by Heroku; do not set them.
 | `TURNSTILE_SECRET_KEY` | the Turnstile widget's secret key |
 | `TURNSTILE_ALLOWED_HOSTNAMES` | `oplanaral.tech,www.oplanaral.tech` |
 | `FIGURES_BASE_URL` | `https://figures.oplanaral.tech` |
+| `CANONICAL_HOST` | `oplanaral.tech` (requests for `www.oplanaral.tech` get a 308 to it) |
 
 Optional, with their defaults: `LOG_LEVEL` (`info`), `WEB_CONCURRENCY` (`2`; the Basic
 dyno has 512 MB), `DB_POOL_SIZE` (`5`), `DB_MAX_OVERFLOW` (`5`; Essential-0 allows 20
@@ -138,8 +139,10 @@ the second database costs no uploads. Anything still to upload needs wrangler lo
 4. `heroku certs:auto:enable -a oplanaral`, then wait until `heroku certs:auto -a oplanaral`
    shows both domains as issued.
 5. Optional: switch both records to proxied, with SSL/TLS mode **Full (strict)**.
-6. Pick the apex as the canonical host and redirect `www` to it with a Cloudflare
-   redirect rule (keep the path and query).
+6. The apex is the canonical host. The app itself redirects `www` to it (`CANONICAL_HOST`,
+   section 2) and plain `http://` to `https://` (Heroku's router sets `X-Forwarded-Proto`),
+   and sends `Strict-Transport-Security` in production, so this works with DNS-only
+   records. A Cloudflare redirect rule would only run on proxied records (step 5).
 7. Leave `figures.oplanaral.tech` on R2 (section 8).
 
 ## 6. Clerk production instance
