@@ -36,6 +36,23 @@
 		paper.retry();
 	}
 
+	/** Whether a refused claim on opening was already retried in this visit. */
+	let claimRetried = false;
+
+	/**
+	 * A claim on opening can be refused by this same student's previous page: after a reload, its
+	 * last save on the way out may land between loading the paper and the claim. Opening means
+	 * taking over, so load the latest save and claim again once before saying it is open elsewhere.
+	 */
+	function onstale(claim: boolean) {
+		if (claim && !claimRetried) {
+			claimRetried = true;
+			continueHere();
+		} else {
+			stale = true;
+		}
+	}
+
 	// Already submitted (another tab, or the back button after submitting): show its results.
 	$effect(() => {
 		if (code === 'exam_done') goto(resolve(`app/exams/${examId}/results`), { replace: true });
@@ -74,7 +91,7 @@
 	</main>
 {:else if fresh && !paper.loading}
 	{#key fresh.record.id}
-		<TakeExam paper={fresh} onstale={() => (stale = true)} />
+		<TakeExam paper={fresh} {onstale} />
 	{/key}
 {:else if paper.error && code === 'exam_abandoned'}
 	<main class={shell}>

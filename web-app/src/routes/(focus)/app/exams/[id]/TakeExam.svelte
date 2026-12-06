@@ -29,8 +29,11 @@
 	interface Props {
 		/** The loaded paper. Read once: the page renders a fresh component for another exam. */
 		paper: Paper;
-		/** Another tab or device saved this exam after this page loaded it: this page stops. */
-		onstale?: () => void;
+		/**
+		 * Another tab or device saved this exam after this page loaded it: this page stops.
+		 * `claim` is true when it was the claim on opening that was refused (see onMount).
+		 */
+		onstale?: (claim: boolean) => void;
 	}
 
 	let { paper, onstale }: Props = $props();
@@ -139,11 +142,14 @@
 	let seq = 0;
 	const writer = () => ({ tab, seq: ++seq, baseRev: progressRev });
 
+	/** Set while the claim on opening (see onMount) is in flight. */
+	let claiming = false;
+
 	/** This page was overtaken by another tab or device: stop, and let the page say so. */
 	function goStale() {
 		closed = true;
 		clearTimeout(saveTimer);
-		onstale?.();
+		onstale?.(claiming);
 	}
 
 	/** Time left on the clock right now, including a clock that is running. */
@@ -276,7 +282,9 @@
 	// A page opening an exam that was saved before claims it at once, so a tab or device left
 	// open elsewhere stops at its next save instead of overwriting what is done here.
 	onMount(() => {
-		if (progressRev > 0) saveNow();
+		if (progressRev <= 0) return;
+		claiming = true;
+		saveNow().finally(() => (claiming = false));
 	});
 
 	let leaving = $state(false);
