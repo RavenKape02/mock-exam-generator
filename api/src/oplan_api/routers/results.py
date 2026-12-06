@@ -12,12 +12,13 @@ from oplan_api.auth.deps import CurrentUser
 from oplan_api.db import DbSession
 from oplan_api.deps import AppSettings
 from oplan_api.errors import AppError
-from oplan_api.routers.taking import exam_abandoned, exam_or_404
+from oplan_api.routers.taking import exam_abandoned, exam_or_404, progress_stale
 from oplan_api.schemas.exam_record import ExamRecord
 from oplan_api.schemas.results import ExamDetail
 from oplan_api.schemas.review import Review
 from oplan_api.schemas.submit import SubmitExam
 from oplan_api.services.exam_state import ExamAbandonedError
+from oplan_api.services.progress import ProgressStaleError, check_writer
 from oplan_api.services.records import exam_record
 from oplan_api.services.review import load_review
 from oplan_api.services.scoring import previous_score
@@ -34,9 +35,16 @@ def submit(
 
     The exam row is locked, so a submit cannot interleave with a progress save,
     an abandon or another submit. A repeat (say, a retry after a dropped
-    connection) changes nothing, even if its answers differ.
+    connection) changes nothing, even if its answers differ. A submit from a tab
+    whose paper is older than another tab's save is 409 ``progress_stale``, so a
+    forgotten tab cannot grade stale answers.
     """
     exam = exam_or_404(db, user.clerk_id, exam_id, lock=True)
+    if exam.status == "in_progress":
+        try:
+            check_writer(exam, submission.tab, None, submission.base_rev)
+        except ProgressStaleError:
+            raise progress_stale() from None
     try:
         submit_exam(db, exam, submission)
     except ExamAbandonedError:

@@ -15,7 +15,7 @@ from oplan_api.db import DbSession
 from oplan_api.deps import AppSettings
 from oplan_api.errors import AppError
 from oplan_api.models import Exam
-from oplan_api.schemas.paper import Paper, Progress
+from oplan_api.schemas.paper import Paper, ProgressSave
 from oplan_api.services.exam_access import ExamNotFoundError, owned_exam
 from oplan_api.services.exam_state import (
     ExamAbandonedError,
@@ -24,7 +24,7 @@ from oplan_api.services.exam_state import (
     require_in_progress,
 )
 from oplan_api.services.paper import load_paper
-from oplan_api.services.progress import ProgressError, save_progress
+from oplan_api.services.progress import ProgressError, ProgressStaleError, save_progress
 
 router = APIRouter(tags=["exams"])
 
@@ -35,6 +35,14 @@ def exam_done() -> AppError:
 
 def exam_abandoned() -> AppError:
     return AppError(409, "exam_abandoned", "This exam was discarded.")
+
+
+def progress_stale() -> AppError:
+    return AppError(
+        409,
+        "progress_stale",
+        "This exam was continued in another tab or on another device.",
+    )
 
 
 def exam_or_404(db: Session, user_id: str, exam_id: str, *, lock: bool = False) -> Exam:
@@ -65,8 +73,14 @@ def read_paper(exam_id: str, user: CurrentUser, db: DbSession, settings: AppSett
 
 
 @router.put("/exams/{exam_id}/progress", status_code=204)
-def put_progress(exam_id: str, progress: Progress, user: CurrentUser, db: DbSession) -> Response:
-    """Save answers, flags, the current question and the timer. Nothing is graded."""
+def put_progress(
+    exam_id: str, progress: ProgressSave, user: CurrentUser, db: DbSession
+) -> Response:
+    """Save answers, flags, the current question and the timer. Nothing is graded.
+
+    An older save from the same tab that arrives late is skipped (still 204);
+    a save from a tab that fell behind another tab's save is 409 ``progress_stale``.
+    """
     exam = exam_or_404(db, user.clerk_id, exam_id, lock=True)
     in_progress_or_409(exam)
     try:
@@ -74,6 +88,9 @@ def put_progress(exam_id: str, progress: Progress, user: CurrentUser, db: DbSess
     except ProgressError as exc:
         db.rollback()
         raise AppError(422, "validation", str(exc)) from None
+    except ProgressStaleError:
+        db.rollback()
+        raise progress_stale() from None
     db.commit()
     return Response(status_code=204)
 

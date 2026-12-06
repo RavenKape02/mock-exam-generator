@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, StrictInt
+from pydantic import Field, StrictInt, StringConstraints
 
 from oplan_api.schemas.base import ApiModel
 from oplan_api.schemas.paper import MAX_ITEMS, OptionLabel, QuestionKey
@@ -23,3 +23,7 @@ class SubmitExam(ApiModel):
     )
     ms_left: StrictInt | None = Field(default=None, ge=0)
     reason: Literal["submit", "time-up"]
+    # Who submits, as in ``ProgressSave``: a submit from a tab whose paper is
+    # older than another tab's save is 409 ``progress_stale``.
+    tab: Annotated[str, StringConstraints(min_length=1, max_length=64)] | None = None
+    base_rev: StrictInt | None = Field(default=None, ge=0)

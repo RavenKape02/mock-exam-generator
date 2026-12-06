@@ -58,6 +58,7 @@ def test_progress_is_saved_and_read_back_by_the_paper(
         "current": 1,
         "startedSubjects": ["math"],
         "timerOn": True,
+        "writer": {"rev": 1, "tab": None, "seq": 0},
     }
     assert built.exam.ms_left == 250_000
     assert built.exam.progress_saved_at is not None
@@ -72,6 +73,7 @@ def test_progress_is_saved_and_read_back_by_the_paper(
         "msLeft": 250_000,
     }
     assert paper.json()["record"]["answered"] == 2
+    assert paper.json()["progressRev"] == 1
 
 
 def test_a_later_save_replaces_the_earlier_one(
@@ -160,6 +162,68 @@ def test_an_answer_the_question_no_longer_offers_is_dropped_not_refused(
     assert response.status_code == 204
     db_session.refresh(built.exam)
     assert built.exam.progress["answers"] == {second: "E"}
+
+
+def test_an_older_save_from_the_same_tab_that_lands_late_is_skipped(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    first, second, *_ = built.ids
+    newer = body_for(built, answers={first: "B", second: "E"}, msLeft=200_000)
+    older = body_for(built, answers={first: "B"}, msLeft=240_000)
+
+    put(auth_client, tokens, built.exam.id, {**newer, "tab": "tab-a", "seq": 6, "baseRev": 0})
+    late = put(
+        auth_client, tokens, built.exam.id, {**older, "tab": "tab-a", "seq": 5, "baseRev": 0}
+    )
+
+    assert late.status_code == 204
+    db_session.refresh(built.exam)
+    assert built.exam.progress["answers"] == {first: "B", second: "E"}
+    assert built.exam.ms_left == 200_000
+    assert built.exam.progress["writer"] == {"rev": 1, "tab": "tab-a", "seq": 6}
+
+
+def test_a_tab_that_fell_behind_another_tab_is_refused(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    first, second, *_ = built.ids
+    # Both tabs loaded the paper at rev 0; the phone saved since.
+    phone = body_for(built, answers={first: "B", second: "E"})
+    put(auth_client, tokens, built.exam.id, {**phone, "tab": "phone", "seq": 1, "baseRev": 0})
+
+    laptop = body_for(built, answers={})
+    stale = put(
+        auth_client, tokens, built.exam.id, {**laptop, "tab": "laptop", "seq": 9, "baseRev": 0}
+    )
+
+    assert stale.status_code == 409
+    assert stale.json()["code"] == "progress_stale"
+    db_session.refresh(built.exam)
+    assert built.exam.progress["answers"] == {first: "B", second: "E"}
+
+
+def test_a_tab_that_loaded_the_latest_save_takes_over(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    first, *_ = built.ids
+    put(auth_client, tokens, built.exam.id, {**body_for(built), "tab": "phone", "seq": 1})
+    put(auth_client, tokens, built.exam.id, {**body_for(built), "tab": "phone", "seq": 2})
+
+    body = {**body_for(built, answers={first: "C"}), "tab": "laptop", "seq": 1, "baseRev": 2}
+    response = put(auth_client, tokens, built.exam.id, body)
+
+    assert response.status_code == 204
+    db_session.refresh(built.exam)
+    assert built.exam.progress["answers"] == {first: "C"}
+    assert built.exam.progress["writer"] == {"rev": 3, "tab": "laptop", "seq": 1}
+    # The phone is now behind and is refused.
+    again = put(
+        auth_client,
+        tokens,
+        built.exam.id,
+        {**body_for(built), "tab": "phone", "seq": 3, "baseRev": 0},
+    )
+    assert again.status_code == 409
 
 
 def test_a_body_without_the_timer_state_is_422(

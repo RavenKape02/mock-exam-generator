@@ -194,6 +194,27 @@ def test_a_repeat_submit_returns_the_same_record_and_changes_nothing(
     assert set(times) == {1}
 
 
+def test_a_submit_from_a_tab_that_fell_behind_is_refused(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    progress = {"answers": {}, "timerOn": True, "tab": "phone", "seq": 1, "baseRev": 0}
+    saved = auth_client.put(
+        f"/api/exams/{built.exam.id}/progress", json=progress, headers=tokens.headers(USER)
+    )
+    assert saved.status_code == 204
+
+    body = {"answers": {}, "msLeft": 0, "reason": "time-up", "tab": "laptop", "baseRev": 0}
+    response = submit(auth_client, tokens, built.exam.id, body)
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "progress_stale"
+    db_session.refresh(built.exam)
+    assert built.exam.status == "in_progress"
+    # The tab that saved last can submit.
+    body = {"answers": {}, "msLeft": 0, "reason": "submit", "tab": "phone", "baseRev": 0}
+    assert submit(auth_client, tokens, built.exam.id, body).status_code == 200
+
+
 def test_an_abandoned_exam_cannot_be_submitted(
     auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
 ) -> None:

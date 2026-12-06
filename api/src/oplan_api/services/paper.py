@@ -24,6 +24,7 @@ from oplan_api.schemas.paper import (
     Progress,
 )
 from oplan_api.services.figures import figure_ref
+from oplan_api.services.progress import writer_state
 from oplan_api.services.records import exam_record, timer_on
 
 # Saved in ``exams.progress``; the timer state comes from there too, ``msLeft`` from its column.
@@ -117,4 +118,5 @@ def load_paper(session: Session, exam: Exam, settings: Settings) -> Paper:
         ],
         passages={p.id: PassageOut(id=p.id, title=p.title, text=p.text) for p in passages},
         progress=progress,
+        progress_rev=writer_state(exam).rev,
     )

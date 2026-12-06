@@ -78,10 +78,32 @@ class Progress(ApiModel):
     ms_left: StrictInt | None = Field(default=None, ge=0)
 
 
+class ProgressSave(Progress):
+    """A progress save, with who sent it so stale saves can be told apart.
+
+    ``tab`` is a random id the page makes when it opens the exam, ``seq`` counts
+    up with every save that page sends, and ``baseRev`` is the ``progressRev``
+    the page loaded. A save from the tab that saved last is applied only if its
+    ``seq`` is newer (an older save that arrives late is skipped). A save from
+    any other tab is applied only if nothing was saved since it loaded the
+    paper; otherwise it is 409 ``progress_stale``. All three are optional, so
+    an older page still saves as before.
+    """
+
+    tab: Annotated[str, StringConstraints(min_length=1, max_length=64)] | None = None
+    seq: StrictInt | None = Field(default=None, ge=0)
+    base_rev: StrictInt | None = Field(default=None, ge=0)
+
+
 class Paper(ApiModel):
-    """Everything the take-exam page needs. Passages are sent once and referenced by id."""
+    """Everything the take-exam page needs. Passages are sent once and referenced by id.
+
+    ``progressRev`` counts the progress saves so far; the page sends it back as
+    ``baseRev`` (see ``ProgressSave``).
+    """
 
     record: ExamRecord
     sections: list[PaperSection]
     passages: dict[str, PassageOut]
     progress: Progress
+    progress_rev: int

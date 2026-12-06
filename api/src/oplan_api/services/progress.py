@@ -9,6 +9,11 @@ bank reload changed the options during the exam) is dropped as a blank rather
 than refused. The client resends every answer on each save, so refusing it
 would fail every later save of the exam; grading treats such a label as blank
 too.
+
+Each save also records which page sent it (``writer``: the save count
+``rev``, the page's ``tab`` id and its ``seq``), so that a late, older save
+from the same page is skipped and a page that fell behind another tab or
+device is refused instead of overwriting newer answers (``check_writer``).
 """
 
 from __future__ import annotations
@@ -20,12 +25,56 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from oplan_api.models import Exam, ExamItem, ExamSection, Question, Subject
-from oplan_api.schemas.paper import Progress
+from oplan_api.schemas.paper import ProgressSave
 from oplan_api.services.timeutil import utc_now
 
 
 class ProgressError(ValueError):
     """The progress does not fit the exam. The message is safe to show."""
+
+
+class ProgressStaleError(Exception):
+    """Another tab or device saved this exam after the sender loaded its paper."""
+
+
+@dataclass(frozen=True, slots=True)
+class WriterState:
+    """The ``writer`` entry of ``exams.progress``: who saved last."""
+
+    rev: int = 0
+    tab: str | None = None
+    seq: int = 0
+
+
+def writer_state(exam: Exam) -> WriterState:
+    """The exam's last writer; zeros for an exam never saved (or saved by an older page)."""
+    raw = exam.progress.get("writer")
+    if not isinstance(raw, dict):
+        return WriterState()
+    rev, tab, seq = raw.get("rev"), raw.get("tab"), raw.get("seq")
+    return WriterState(
+        rev=rev if isinstance(rev, int) else 0,
+        tab=tab if isinstance(tab, str) else None,
+        seq=seq if isinstance(seq, int) else 0,
+    )
+
+
+def check_writer(exam: Exam, tab: str | None, seq: int | None, base_rev: int | None) -> bool:
+    """Whether a save from ``tab`` should be applied. The caller holds the row lock.
+
+    False for an older save from the tab that saved last (it arrived after a
+    newer one). Raises ``ProgressStaleError`` when another tab saved after this
+    one loaded its paper (``base_rev`` is behind). A request without ``tab``
+    is applied, as before.
+    """
+    if tab is None:
+        return True
+    state = writer_state(exam)
+    if tab == state.tab:
+        return seq is None or seq > state.seq
+    if base_rev is not None and base_rev != state.rev:
+        raise ProgressStaleError
+    return True
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,7 +106,7 @@ def exam_shape(session: Session, exam: Exam) -> ExamShape:
     )
 
 
-def check_progress(progress: Progress, shape: ExamShape) -> None:
+def check_progress(progress: ProgressSave, shape: ExamShape) -> None:
     """Raise ``ProgressError`` unless ``progress`` fits the exam."""
     if any(qid not in shape.labels for qid in progress.answers):
         raise ProgressError("An answer is for a question that is not in this exam.")
@@ -71,7 +120,7 @@ def check_progress(progress: Progress, shape: ExamShape) -> None:
         raise ProgressError("There is more time left than the exam allows.")
 
 
-def stored_progress(progress: Progress, shape: ExamShape) -> dict[str, object]:
+def stored_progress(progress: ProgressSave, shape: ExamShape) -> dict[str, object]:
     """The JSON kept in ``exams.progress``: blanks and stale labels dropped, flags deduped."""
     return {
         "answers": {
@@ -87,11 +136,24 @@ def stored_progress(progress: Progress, shape: ExamShape) -> dict[str, object]:
 
 
 def save_progress(
-    session: Session, exam: Exam, progress: Progress, now: datetime | None = None
-) -> None:
-    """Check ``progress`` against ``exam`` and store it. The caller commits."""
+    session: Session, exam: Exam, progress: ProgressSave, now: datetime | None = None
+) -> bool:
+    """Check ``progress`` against ``exam`` and store it. The caller commits.
+
+    False when the save was skipped as an older save from the same tab;
+    ``ProgressStaleError`` when another tab saved since this one loaded.
+    """
+    if not check_writer(exam, progress.tab, progress.seq, progress.base_rev):
+        return False
     shape = exam_shape(session, exam)
     check_progress(progress, shape)
-    exam.progress = stored_progress(progress, shape)
+    stored = stored_progress(progress, shape)
+    stored["writer"] = {
+        "rev": writer_state(exam).rev + 1,
+        "tab": progress.tab,
+        "seq": progress.seq or 0,
+    }
+    exam.progress = stored
     exam.ms_left = progress.ms_left
     exam.progress_saved_at = now or utc_now()
+    return True
