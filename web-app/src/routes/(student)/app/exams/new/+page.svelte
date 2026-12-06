@@ -79,6 +79,9 @@
 	// At most one exam can be in progress: offer to continue or discard it.
 	const running = resource((signal) => listExams({ status: 'in-progress', limit: 1 }, signal));
 	const pending = $derived(running.current?.items[0] ?? null);
+	// The form waits for that answer (or its failure), so the in-progress card and the form paint
+	// together; a card arriving later pushed the whole form down under the student's finger.
+	const runningChecked = $derived(running.current !== undefined || running.error !== undefined);
 
 	const subjectCount = $derived(type === 'full' ? examSubjects.length : 1);
 	// Until the plan arrives, the plain sums stand in (they only differ when a topic runs short).
@@ -184,7 +187,22 @@
 	description="Choose the exam and how long it is. You can save and leave in the middle and continue later."
 />
 
-{#if pending}
+{#if !runningChecked}
+	<!-- Skeleton in the shape of the form and its summary, as the auth gate draws them -->
+	<div class="grid grid-cols-1 gap-3.5 lg:grid-cols-12" aria-busy="true">
+		<div class="card-surface flex flex-col gap-3 p-[18px] lg:col-span-8" aria-hidden="true">
+			<div class="h-5 w-40 rounded bg-muted motion-safe:animate-pulse"></div>
+			<div class="h-16 rounded-2xl bg-muted motion-safe:animate-pulse"></div>
+			<div class="h-16 rounded-2xl bg-muted motion-safe:animate-pulse"></div>
+			<div class="h-4 w-2/3 rounded bg-muted motion-safe:animate-pulse"></div>
+		</div>
+		<div class="card-surface flex flex-col gap-3 p-[18px] lg:col-span-4" aria-hidden="true">
+			<div class="h-5 w-28 rounded bg-muted motion-safe:animate-pulse"></div>
+			<div class="h-24 rounded-xl bg-muted motion-safe:animate-pulse"></div>
+		</div>
+		<span class="sr-only" role="status">Loading the exam options</span>
+	</div>
+{:else if pending}
 	<!-- At most one exam in progress: continue it, or discard it to start another -->
 	<section
 		class="card-surface mb-3.5 flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-[18px]"
@@ -214,227 +232,229 @@
 	</section>
 {/if}
 
-<div class="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-12">
-	<!-- Choices -->
-	<!-- The form is the page's main content, so it shows at first paint with no entrance;
+{#if runningChecked}
+	<div class="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-12">
+		<!-- Choices -->
+		<!-- The form is the page's main content, so it shows at first paint with no entrance;
 	     only the summary beside it reveals. (A hidden-then-revealed form pushed LCP to 4.3s on a slow phone.) -->
-	<Panel class="md:col-span-2 lg:col-span-8">
-		<Field.Group class="gap-7">
-			<!-- Exam -->
-			<Field.Set>
-				<Field.Legend>Exam</Field.Legend>
-				<RadioGroup.Root
-					bind:value={() => level, (v) => pickLevel(v as ExamLevel)}
-					class="grid gap-2.5 @md:grid-cols-2"
-				>
-					{#each levels as l (l.slug)}
-						<Field.Label for="level-{l.slug}" class="has-[>[data-slot=field]]:rounded-2xl">
-							<Field.Field orientation="horizontal" class="min-h-16 p-3.5!">
-								<Field.Content>
-									<Field.Title>
-										{LEVELS[l.slug].name}
-										{#if !l.isOpen}<Badge variant="secondary">Coming soon</Badge>{/if}
-									</Field.Title>
-									<Field.Description class="text-xs">
-										{l.subjects.map((s) => s.name).join(', ')}
-									</Field.Description>
-								</Field.Content>
-								<RadioGroup.Item
-									value={l.slug}
-									id="level-{l.slug}"
-									aria-label={LEVELS[l.slug].name}
-								/>
-							</Field.Field>
-						</Field.Label>
-					{/each}
-				</RadioGroup.Root>
-				{#if !ready}
-					<Alert.Root>
-						<Info />
-						<Alert.Title>{LEVELS[level].name} questions are coming soon</Alert.Title>
-						<Alert.Description>
-							We are still building this question bank. You can look around, but exams at this level
-							cannot start yet.
-						</Alert.Description>
-					</Alert.Root>
-				{/if}
-			</Field.Set>
-
-			<!-- Type -->
-			<Field.Set>
-				<Field.Legend>Type</Field.Legend>
-				<Field.Description>
-					A full exam has every subject. One subject is shorter, and still counts toward your weak
-					topics.
-				</Field.Description>
-				<Segmented
-					label="Exam type"
-					bind:value={type}
-					stretch
-					class="max-w-sm"
-					options={[
-						{ value: 'full', label: 'Full exam' },
-						{ value: 'subject', label: 'One subject' }
-					]}
-				/>
-				{#if type === 'subject'}
-					<RadioGroup.Root bind:value={subject} class="grid grid-cols-1 gap-2 @md:grid-cols-2">
-						{#each examSubjects as s (s.slug)}
-							<Field.Label for="subject-{s.slug}" class="has-[>[data-slot=field]]:rounded-2xl">
-								<Field.Field orientation="horizontal" class="min-h-12 px-3.5! py-3!">
+		<Panel class="md:col-span-2 lg:col-span-8">
+			<Field.Group class="gap-7">
+				<!-- Exam -->
+				<Field.Set>
+					<Field.Legend>Exam</Field.Legend>
+					<RadioGroup.Root
+						bind:value={() => level, (v) => pickLevel(v as ExamLevel)}
+						class="grid gap-2.5 @md:grid-cols-2"
+					>
+						{#each levels as l (l.slug)}
+							<Field.Label for="level-{l.slug}" class="has-[>[data-slot=field]]:rounded-2xl">
+								<Field.Field orientation="horizontal" class="min-h-16 p-3.5!">
 									<Field.Content>
 										<Field.Title>
-											<span class="size-2 rounded-full" style:background={SUBJECTS[s.slug].color}
-											></span>
-											{s.name}
+											{LEVELS[l.slug].name}
+											{#if !l.isOpen}<Badge variant="secondary">Coming soon</Badge>{/if}
 										</Field.Title>
+										<Field.Description class="text-xs">
+											{l.subjects.map((s) => s.name).join(', ')}
+										</Field.Description>
 									</Field.Content>
-									<RadioGroup.Item value={s.slug} id="subject-{s.slug}" aria-label={s.name} />
+									<RadioGroup.Item
+										value={l.slug}
+										id="level-{l.slug}"
+										aria-label={LEVELS[l.slug].name}
+									/>
 								</Field.Field>
 							</Field.Label>
 						{/each}
 					</RadioGroup.Root>
-				{/if}
-			</Field.Set>
+					{#if !ready}
+						<Alert.Root>
+							<Info />
+							<Alert.Title>{LEVELS[level].name} questions are coming soon</Alert.Title>
+							<Alert.Description>
+								We are still building this question bank. You can look around, but exams at this
+								level cannot start yet.
+							</Alert.Description>
+						</Alert.Root>
+					{/if}
+				</Field.Set>
 
-			<!-- Count -->
-			<Field.Set>
-				<Field.Legend>{type === 'full' ? 'Questions per subject' : 'Questions'}</Field.Legend>
-				<Field.Description>
-					Your default is {account.me?.settings.defaultCount ?? 60}. You can change it in
-					<a href={resolve('app/settings')}>Settings</a>.
-				</Field.Description>
-				<Segmented
-					label={type === 'full' ? 'Questions per subject' : 'Questions'}
-					bind:value={count}
-					onchange={() => (touched.count = true)}
-					stretch
-					class="max-w-md"
-					options={counts.map((n) => ({ value: n, label: String(n) }))}
-				/>
-				{#if extra.length}
-					<div class="rounded-2xl bg-muted p-3.5 text-sm">
-						<p class="text-muted-foreground">
-							Half of each subject's questions are spread evenly across its topics. The other half
-							go to topics you missed more in your last exam.
-							{type === 'full' ? 'These get the most:' : 'This time:'}
-						</p>
-						<ul class="mt-2.5 flex flex-col gap-1.5">
-							{#each extra as t (t.name)}
-								<li class="flex items-center gap-2">
-									<span
-										class="size-2 flex-none rounded-full"
-										style:background={SUBJECTS[t.subject].color}
-									></span>
-									<span class="min-w-0 flex-1 truncate">{t.name}</span>
-									<span class="text-muted-foreground tabular">
-										<span class="font-medium text-foreground">{t.count}</span> of {count}
-									</span>
-								</li>
+				<!-- Type -->
+				<Field.Set>
+					<Field.Legend>Type</Field.Legend>
+					<Field.Description>
+						A full exam has every subject. One subject is shorter, and still counts toward your weak
+						topics.
+					</Field.Description>
+					<Segmented
+						label="Exam type"
+						bind:value={type}
+						stretch
+						class="max-w-sm"
+						options={[
+							{ value: 'full', label: 'Full exam' },
+							{ value: 'subject', label: 'One subject' }
+						]}
+					/>
+					{#if type === 'subject'}
+						<RadioGroup.Root bind:value={subject} class="grid grid-cols-1 gap-2 @md:grid-cols-2">
+							{#each examSubjects as s (s.slug)}
+								<Field.Label for="subject-{s.slug}" class="has-[>[data-slot=field]]:rounded-2xl">
+									<Field.Field orientation="horizontal" class="min-h-12 px-3.5! py-3!">
+										<Field.Content>
+											<Field.Title>
+												<span class="size-2 rounded-full" style:background={SUBJECTS[s.slug].color}
+												></span>
+												{s.name}
+											</Field.Title>
+										</Field.Content>
+										<RadioGroup.Item value={s.slug} id="subject-{s.slug}" aria-label={s.name} />
+									</Field.Field>
+								</Field.Label>
 							{/each}
-						</ul>
+						</RadioGroup.Root>
+					{/if}
+				</Field.Set>
+
+				<!-- Count -->
+				<Field.Set>
+					<Field.Legend>{type === 'full' ? 'Questions per subject' : 'Questions'}</Field.Legend>
+					<Field.Description>
+						Your default is {account.me?.settings.defaultCount ?? 60}. You can change it in
+						<a href={resolve('app/settings')}>Settings</a>.
+					</Field.Description>
+					<Segmented
+						label={type === 'full' ? 'Questions per subject' : 'Questions'}
+						bind:value={count}
+						onchange={() => (touched.count = true)}
+						stretch
+						class="max-w-md"
+						options={counts.map((n) => ({ value: n, label: String(n) }))}
+					/>
+					{#if extra.length}
+						<div class="rounded-2xl bg-muted p-3.5 text-sm">
+							<p class="text-muted-foreground">
+								Half of each subject's questions are spread evenly across its topics. The other half
+								go to topics you missed more in your last exam.
+								{type === 'full' ? 'These get the most:' : 'This time:'}
+							</p>
+							<ul class="mt-2.5 flex flex-col gap-1.5">
+								{#each extra as t (t.name)}
+									<li class="flex items-center gap-2">
+										<span
+											class="size-2 flex-none rounded-full"
+											style:background={SUBJECTS[t.subject].color}
+										></span>
+										<span class="min-w-0 flex-1 truncate">{t.name}</span>
+										<span class="text-muted-foreground tabular">
+											<span class="font-medium text-foreground">{t.count}</span> of {count}
+										</span>
+									</li>
+								{/each}
+							</ul>
+						</div>
+					{/if}
+				</Field.Set>
+
+				<!-- Timer -->
+				<Field.Field orientation="horizontal" class="rounded-2xl bg-muted p-3.5">
+					<Field.Content>
+						<Field.Label for="timer" id="timer-label">Timer</Field.Label>
+						<Field.Description class="text-xs">
+							{#if timed}
+								{minutesEach} minutes for each subject. You can turn it off during the exam.
+							{:else}
+								No time limit. Practice at your own pace.
+							{/if}
+						</Field.Description>
+					</Field.Content>
+					<Switch
+						id="timer"
+						aria-labelledby="timer-label"
+						bind:checked={timed}
+						onCheckedChange={() => (touched.timed = true)}
+					/>
+				</Field.Field>
+			</Field.Group>
+		</Panel>
+
+		<!-- Summary and start -->
+		<Panel
+			title="Your exam"
+			i={2}
+			class="md:col-span-2 lg:sticky lg:top-0 lg:col-span-4 lg:self-start"
+		>
+			<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+				<dt class="text-muted-foreground">Exam</dt>
+				<dd class="text-right font-medium">
+					{LEVELS[level].short}, {type === 'full' ? 'full' : subjectName(subject)}
+				</dd>
+				<dt class="text-muted-foreground">Questions</dt>
+				<dd class="text-right font-medium tabular">
+					{#if type === 'full' && total === count * subjectCount}{subjectCount} × {count} = {num(
+							total
+						)}{:else}{num(total)}{/if}
+				</dd>
+				<dt class="text-muted-foreground">Time</dt>
+				<dd class="text-right font-medium tabular">{timed ? `${minutes} minutes` : 'No limit'}</dd>
+			</dl>
+
+			<div class="mt-5 flex flex-col gap-2.5 border-t pt-4">
+				{#if usage}
+					<p class="text-sm" aria-live="polite">
+						This uses <span class={cn('font-semibold tabular', over && 'text-danger')}
+							>{num(total)}</span
+						>
+						of your <span class="font-semibold tabular">{num(left)}</span> questions left today.
+					</p>
+					<DailyMeter {left} limit={usage.dailyLimit} using={total} />
+				{:else if plan.error}
+					<p class="text-sm text-muted-foreground">
+						We could not check today's question limit.
+						<button
+							type="button"
+							class="font-medium text-foreground underline underline-offset-4"
+							onclick={plan.retry}>Try again</button
+						>
+					</p>
+				{:else}
+					<div class="flex flex-col gap-2.5" aria-hidden="true">
+						<div class="h-5 w-64 max-w-full rounded bg-muted motion-safe:animate-pulse"></div>
+						<div class="h-2 rounded-full bg-muted motion-safe:animate-pulse"></div>
 					</div>
 				{/if}
-			</Field.Set>
+			</div>
 
-			<!-- Timer -->
-			<Field.Field orientation="horizontal" class="rounded-2xl bg-muted p-3.5">
-				<Field.Content>
-					<Field.Label for="timer" id="timer-label">Timer</Field.Label>
-					<Field.Description class="text-xs">
-						{#if timed}
-							{minutesEach} minutes for each subject. You can turn it off during the exam.
-						{:else}
-							No time limit. Practice at your own pace.
-						{/if}
-					</Field.Description>
-				</Field.Content>
-				<Switch
-					id="timer"
-					aria-labelledby="timer-label"
-					bind:checked={timed}
-					onCheckedChange={() => (touched.timed = true)}
-				/>
-			</Field.Field>
-		</Field.Group>
-	</Panel>
+			<!-- Cloudflare Turnstile: the server checks its token before it builds the exam -->
+			<div class="mt-5">
+				<TurnstileCheck bind:this={check} action="start-exam" ontoken={(t) => (token = t)} />
+			</div>
 
-	<!-- Summary and start -->
-	<Panel
-		title="Your exam"
-		i={2}
-		class="md:col-span-2 lg:sticky lg:top-0 lg:col-span-4 lg:self-start"
-	>
-		<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-			<dt class="text-muted-foreground">Exam</dt>
-			<dd class="text-right font-medium">
-				{LEVELS[level].short}, {type === 'full' ? 'full' : subjectName(subject)}
-			</dd>
-			<dt class="text-muted-foreground">Questions</dt>
-			<dd class="text-right font-medium tabular">
-				{#if type === 'full' && total === count * subjectCount}{subjectCount} × {count} = {num(
-						total
-					)}{:else}{num(total)}{/if}
-			</dd>
-			<dt class="text-muted-foreground">Time</dt>
-			<dd class="text-right font-medium tabular">{timed ? `${minutes} minutes` : 'No limit'}</dd>
-		</dl>
-
-		<div class="mt-5 flex flex-col gap-2.5 border-t pt-4">
-			{#if usage}
-				<p class="text-sm" aria-live="polite">
-					This uses <span class={cn('font-semibold tabular', over && 'text-danger')}
-						>{num(total)}</span
+			<div class="mt-5 flex flex-col gap-2">
+				{#if !blocker}
+					<Button onclick={start} disabled={starting} class={cn(pill, 'w-full')}>
+						{starting ? 'Starting your exam…' : 'Start exam'}
+						<ArrowRight data-icon="inline-end" />
+					</Button>
+					<p class="text-xs leading-relaxed text-danger empty:hidden" role="status">{startError}</p>
+				{:else}
+					<Button disabled aria-describedby="start-blocker" class={cn(pill, 'w-full')}>
+						Start exam
+						<ArrowRight data-icon="inline-end" />
+					</Button>
+					<p
+						id="start-blocker"
+						class={cn('text-xs leading-relaxed', ready ? 'text-danger' : 'text-muted-foreground')}
+						aria-live="polite"
 					>
-					of your <span class="font-semibold tabular">{num(left)}</span> questions left today.
-				</p>
-				<DailyMeter {left} limit={usage.dailyLimit} using={total} />
-			{:else if plan.error}
-				<p class="text-sm text-muted-foreground">
-					We could not check today's question limit.
-					<button
-						type="button"
-						class="font-medium text-foreground underline underline-offset-4"
-						onclick={plan.retry}>Try again</button
-					>
-				</p>
-			{:else}
-				<div class="flex flex-col gap-2.5" aria-hidden="true">
-					<div class="h-5 w-64 max-w-full rounded bg-muted motion-safe:animate-pulse"></div>
-					<div class="h-2 rounded-full bg-muted motion-safe:animate-pulse"></div>
-				</div>
-			{/if}
-		</div>
-
-		<!-- Cloudflare Turnstile: the server checks its token before it builds the exam -->
-		<div class="mt-5">
-			<TurnstileCheck bind:this={check} action="start-exam" ontoken={(t) => (token = t)} />
-		</div>
-
-		<div class="mt-5 flex flex-col gap-2">
-			{#if !blocker}
-				<Button onclick={start} disabled={starting} class={cn(pill, 'w-full')}>
-					{starting ? 'Starting your exam…' : 'Start exam'}
-					<ArrowRight data-icon="inline-end" />
-				</Button>
-				<p class="text-xs leading-relaxed text-danger empty:hidden" role="status">{startError}</p>
-			{:else}
-				<Button disabled aria-describedby="start-blocker" class={cn(pill, 'w-full')}>
-					Start exam
-					<ArrowRight data-icon="inline-end" />
-				</Button>
-				<p
-					id="start-blocker"
-					class={cn('text-xs leading-relaxed', ready ? 'text-danger' : 'text-muted-foreground')}
-					aria-live="polite"
-				>
-					{blocker}
-				</p>
-			{/if}
-			<Button href={resolve('app')} variant="ghost" class={cn(pill, 'w-full')}>Cancel</Button>
-		</div>
-	</Panel>
-</div>
+						{blocker}
+					</p>
+				{/if}
+				<Button href={resolve('app')} variant="ghost" class={cn(pill, 'w-full')}>Cancel</Button>
+			</div>
+		</Panel>
+	</div>
+{/if}
 
 <Modal
 	bind:open={confirmDiscard}
