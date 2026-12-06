@@ -18,6 +18,11 @@ usual JSON 404. Paths are resolved and must stay inside the static dir.
 Files under ``_app/immutable/`` have content hashes in their names, so they are
 cached for a year; everything else (the pages above all) is ``no-cache``, so a
 new deploy shows up on the next load.
+
+Pages other than the landing page also send ``Link: <clerk host>; rel=preconnect``
+when a Clerk key is set. Every app and log-in page loads Clerk from its Frontend
+API host, which the page only learns after ``/api/public-config``; the header lets
+the browser open that connection while the app's own scripts are still loading.
 """
 
 from __future__ import annotations
@@ -31,6 +36,7 @@ from fastapi import FastAPI
 from starlette.responses import FileResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from oplan_api.auth.clerk import issuer_from_publishable_key
 from oplan_api.config import Settings
 
 logger = logging.getLogger(__name__)
@@ -94,9 +100,10 @@ def is_api_path(url_path: str) -> bool:
 class StaticSite:
     """An ASGI app that serves the build in ``root`` and hands misses to ``fallback``."""
 
-    def __init__(self, root: Path, fallback: ASGIApp) -> None:
+    def __init__(self, root: Path, fallback: ASGIApp, preconnect: str | None = None) -> None:
         self.root = root.resolve()
         self.fallback = fallback
+        self.preconnect = preconnect
 
     def _inside(self, relative: str) -> Path | None:
         """The resolved file for ``relative`` if it is a file inside the root, else None."""
@@ -136,6 +143,14 @@ class StaticSite:
             return CACHE_IMMUTABLE
         return CACHE_REVALIDATE
 
+    def headers(self, hit: StaticHit) -> dict[str, str]:
+        """Caching for every file, and the Clerk preconnect for pages that load Clerk."""
+        headers = {"Cache-Control": self.cache_control(hit)}
+        is_page = hit.path.suffix.lower() == ".html" and hit.path.name != INDEX_PAGE
+        if self.preconnect and is_page:
+            headers["Link"] = f"<{self.preconnect}>; rel=preconnect; crossorigin"
+        return headers
+
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if (
             scope["type"] != "http"
@@ -152,7 +167,7 @@ class StaticSite:
             hit.path,
             status_code=hit.status,
             media_type=media_type_for(hit.path),
-            headers={"Cache-Control": self.cache_control(hit)},
+            headers=self.headers(hit),
         )
         await response(scope, receive, send)
 
@@ -169,9 +184,21 @@ def static_root(settings: Settings) -> Path | None:
     return settings.static_dir
 
 
+def clerk_origin(settings: Settings) -> str | None:
+    """Clerk's Frontend API origin, from the publishable key; None without a usable key."""
+    if not settings.clerk_publishable_key:
+        return None
+    try:
+        return issuer_from_publishable_key(settings.clerk_publishable_key)
+    except ValueError:
+        return None
+
+
 def mount_static(app: FastAPI, settings: Settings) -> None:
     """Serve the web app for every request no API route matches, if a build exists."""
     root = static_root(settings)
     if root is None:
         return
-    app.router.default = StaticSite(root, fallback=app.router.default)
+    app.router.default = StaticSite(
+        root, fallback=app.router.default, preconnect=clerk_origin(settings)
+    )

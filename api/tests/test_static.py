@@ -6,6 +6,7 @@ is never read.
 
 from __future__ import annotations
 
+import base64
 import logging
 from pathlib import Path
 
@@ -18,6 +19,7 @@ from oplan_api.static import (
     CACHE_IMMUTABLE,
     CACHE_REVALIDATE,
     StaticSite,
+    clerk_origin,
     is_api_path,
     media_type_for,
 )
@@ -254,6 +256,47 @@ def test_everything_else_is_revalidated(site_client: TestClient, path: str) -> N
     response = site_client.get(path)
 
     assert response.headers["cache-control"] == CACHE_REVALIDATE
+
+
+# --- Clerk preconnect --------------------------------------------------------------
+
+# "clerk.example.test$" in base64, the shape of a real publishable key; not a real key.
+CLERK_KEY = "pk_test_" + base64.b64encode(b"clerk.example.test$").decode()
+
+
+@pytest.fixture
+def clerk_client(build: Path) -> TestClient:
+    return TestClient(create_app(make_settings(static_dir=build, clerk_publishable_key=CLERK_KEY)))
+
+
+@pytest.mark.parametrize("path", ["/about", "/app", "/app/exams/abc", "/admin/bank", "/nope"])
+def test_pages_preconnect_to_the_clerk_host(clerk_client: TestClient, path: str) -> None:
+    response = clerk_client.get(path)
+
+    assert response.headers["link"] == "<https://clerk.example.test>; rel=preconnect; crossorigin"
+
+
+@pytest.mark.parametrize("path", ["/", f"/{IMMUTABLE_JS}", "/favicon.ico", "/robots.txt"])
+def test_the_landing_page_and_files_do_not_preconnect(clerk_client: TestClient, path: str) -> None:
+    assert "link" not in clerk_client.get(path).headers
+
+
+@pytest.mark.parametrize("key", [None, ""])
+def test_no_preconnect_without_a_clerk_key(build: Path, key: str | None) -> None:
+    client = TestClient(create_app(make_settings(static_dir=build, clerk_publishable_key=key)))
+
+    assert "link" not in client.get("/app").headers
+
+
+@pytest.mark.parametrize("key", [None, "", "pk_test_!!!not-base64!!!", "sk_test_abc"])
+def test_clerk_origin_is_none_without_a_usable_key(key: str | None) -> None:
+    assert clerk_origin(make_settings(clerk_publishable_key=key)) is None
+
+
+def test_clerk_origin_reads_the_host_from_the_key() -> None:
+    assert clerk_origin(make_settings(clerk_publishable_key=CLERK_KEY)) == (
+        "https://clerk.example.test"
+    )
 
 
 # --- gzip ----------------------------------------------------------------------
