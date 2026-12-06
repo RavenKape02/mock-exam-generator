@@ -84,8 +84,26 @@
 				{@render children()}
 			</div>
 		</main>
-		<p class="text-center text-sm leading-relaxed text-muted-foreground md:text-left">
-			Oplan Aral is a free study tool. It is not affiliated with UP, PSHS or DOST.
-		</p>
+		<div
+			class="flex flex-col items-center gap-1 text-sm leading-relaxed text-muted-foreground md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-x-4"
+		>
+			<p class="text-center text-pretty md:text-left">
+				Oplan Aral is a free study tool. It is not affiliated with UP, PSHS or DOST.
+			</p>
+			<nav aria-label="Legal" class="-mx-3 flex">
+				<a
+					href={resolve('privacy')}
+					class="inline-flex min-h-11 items-center rounded-md px-3 underline-offset-4 transition-colors duration-150 hover:text-foreground hover:underline"
+				>
+					Privacy
+				</a>
+				<a
+					href={resolve('terms')}
+					class="inline-flex min-h-11 items-center rounded-md px-3 underline-offset-4 transition-colors duration-150 hover:text-foreground hover:underline"
+				>
+					Terms
+				</a>
+			</nav>
+		</div>
 	</div>
 </div>
