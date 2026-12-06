@@ -1,5 +1,7 @@
-// Public keys the app reads at runtime from GET /api/public-config, so one build works in every
-// environment and no key is baked into the bundle. None of them are secrets.
+// Public keys the app reads at runtime, so one build works in every environment and no key is
+// baked into the bundle. None of them are secrets. The API writes them into each page it serves
+// (api/src/oplan_api/static.py), so Clerk can start without a round trip; GET /api/public-config
+// has the same JSON for pages that lack it (the dev server's).
 
 import { dev } from '$app/env';
 import { api } from './client.js';
@@ -14,7 +16,21 @@ export interface PublicConfig {
 
 let loading: Promise<PublicConfig> | undefined;
 
+/** The config the server wrote into the page, or null if the page has none. */
+function configInPage(): PublicConfig | null {
+	const text = document.getElementById('oplan-public-config')?.textContent;
+	if (!text) return null;
+	try {
+		const config = JSON.parse(text) as Partial<PublicConfig> | null;
+		return config && 'clerkPublishableKey' in config ? (config as PublicConfig) : null;
+	} catch {
+		return null;
+	}
+}
+
 async function fetchConfig(): Promise<PublicConfig> {
+	const inPage = configInPage();
+	if (inPage) return inPage;
 	if (!dev) return api<PublicConfig>('public-config', { auth: false });
 
 	// Dev: the API may not be running, or may not have the keys yet. Fill the gaps from
@@ -30,7 +46,7 @@ async function fetchConfig(): Promise<PublicConfig> {
 	};
 }
 
-/** Fetched once per page visit; later callers share the answer. A failure is retried next call. */
+/** Read once per page visit; later callers share the answer. A failed fetch is retried next call. */
 export function getPublicConfig(): Promise<PublicConfig> {
 	loading ??= fetchConfig().catch((error: unknown) => {
 		loading = undefined;
