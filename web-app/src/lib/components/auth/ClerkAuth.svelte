@@ -2,6 +2,7 @@
 	import type { Attachment } from 'svelte/attachments';
 	import { ApiError } from '#lib/api/client.js';
 	import { getClerkUI } from '#lib/auth/clerk.js';
+	import { preloadAllPages } from '#lib/navigation/preload.js';
 
 	let { mode }: { mode: 'sign-in' | 'sign-up' } = $props();
 
@@ -39,7 +40,9 @@
 			const done = () => {
 				observer?.disconnect();
 				clearTimeout(fallback);
-				if (!cancelled) status = 'ready';
+				if (cancelled) return;
+				status = 'ready';
+				preloadAllPages();
 			};
 			if (drawn()) return done();
 			observer = new MutationObserver(() => {

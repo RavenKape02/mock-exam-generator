@@ -14,6 +14,7 @@
 	import { account, loadMe } from '#lib/state/account.svelte.js';
 	import { getClerk } from '#lib/auth/clerk.js';
 	import { sendToLogin } from '#lib/auth/login.js';
+	import { preloadAllPages } from '#lib/navigation/preload.js';
 	import { cn } from '#lib/utils.js';
 
 	interface Props {
@@ -52,6 +53,7 @@
 			}
 			await catalogReady;
 			status = 'ready';
+			preloadAllPages();
 		} catch (error) {
 			// No session: already on its way to the log-in page. (A token the server refused is
 			// `session_rejected` and shows as an error, since logging in again would loop.)

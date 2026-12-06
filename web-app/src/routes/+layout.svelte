@@ -5,6 +5,7 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import { afterNavigate, onNavigate } from '$app/navigation';
 	import { asset } from '$app/paths';
+	import { page } from '$app/state';
 	import { smoothWindow } from '#lib/motion/smooth-scroll.js';
 	import { preloadAllPages } from '#lib/navigation/preload.js';
 	import type Lenis from 'lenis';
@@ -17,7 +18,8 @@
 	let lenis: Lenis | undefined;
 	onMount(() => {
 		lenis = smoothWindow();
-		preloadAllPages();
+		// Pages behind log-in, and the log-in pages, start this once they have their content.
+		if (page.route.id === '/(marketing)') preloadAllPages();
 		return () => lenis?.destroy();
 	});
 	afterNavigate(() => {
