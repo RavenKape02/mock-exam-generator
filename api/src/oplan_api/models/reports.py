@@ -60,7 +60,8 @@ class QuestionReport(Base):
         CheckConstraint(
             "(status = 'open') = (resolved_at IS NULL AND resolved_by IS NULL)", name="resolved"
         ),
-        Index("question_reports_queue_idx", "status", text("created_at DESC")),
+        # The admin queue: one status, newest first, paged by id (ids rise with created_at).
+        Index("question_reports_queue_idx", "status", text("id DESC")),
         Index("question_reports_question_idx", "question_id", "status"),
         Index(
             "question_reports_one_open",

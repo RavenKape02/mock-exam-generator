@@ -72,10 +72,11 @@ def upgrade() -> None:
             name="resolved",
         ),
     )
+    # The admin queue filters on status and pages newest first by id (ids rise with created_at).
     op.create_index(
         "question_reports_queue_idx",
         "question_reports",
-        ["status", sa.text("created_at DESC")],
+        ["status", sa.text("id DESC")],
     )
     op.create_index("question_reports_question_idx", "question_reports", ["question_id", "status"])
     op.create_index(
