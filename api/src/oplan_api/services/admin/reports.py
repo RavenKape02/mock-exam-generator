@@ -162,15 +162,13 @@ def close_report(
     """Resolve or dismiss an open report and log it on the question's history.
 
     The question itself is left alone: an admin fixes it on the edit page. The
-    student's note is deleted once the report is closed (the privacy policy
-    keeps it only until then); the reason, status and dates stay for the
-    queue's history. The log names the report but not the student or what
-    they wrote.
+    report keeps the student's note, reason and dates as the queue's history,
+    until the account is deleted. The log names the report but not the
+    student or what they wrote.
     """
     if report.status != "open":
         raise ReportClosedError(report.id)
     report.status = outcome
-    report.note = None
     report.resolved_at = func.now()
     report.resolved_by = admin_id
     report.resolution_note = note

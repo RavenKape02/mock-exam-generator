@@ -238,10 +238,10 @@ def test_closing_a_report_records_who_when_and_why_and_logs_it(
     assert body["resolutionNote"] == "Fixed the typo."
     assert body["resolvedAt"] is not None
     assert body["openCount"] == 0
-    assert body["note"] is None  # the student's note goes once the report is closed
+    assert body["note"] == "Typo in the stem"  # the student's note stays with the closed report
     db_session.refresh(report)
     assert report.status == status
-    assert (report.reason, report.note) == ("unclear", None)
+    assert (report.reason, report.note) == ("unclear", "Typo in the stem")
     [entry] = audit_rows(db_session, paper.ids[0])
     assert entry.actor_id == ADMIN_ID
     assert entry.action == f"report.{verb}"

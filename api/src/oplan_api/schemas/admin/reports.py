@@ -30,7 +30,7 @@ class AdminReport(ApiModel):
     topic_name: str
     stem: str
     reason: ReportReason
-    # The student's note, deleted when the report is resolved or dismissed.
+    # The student's note, kept after the report is resolved or dismissed.
     note: str | None
     status: ReportStatus
     open_count: int
