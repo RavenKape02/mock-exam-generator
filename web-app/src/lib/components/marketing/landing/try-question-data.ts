@@ -1,5 +1,5 @@
-// The one bank item the landing page lets visitors try, copied from
-// lib/data/sample-questions.json (upcat-math-0048) so the page does not bundle the whole bank.
+// The one bank item the landing page lets visitors try, copied from the college bank
+// (upcat-math-0048) so the landing page stays static and needs no API call.
 // Keep it in sync by hand if that item is ever edited.
 
 export type TryLetter = 'A' | 'B' | 'C' | 'D';

@@ -25,7 +25,7 @@
 		type QuestionStatus
 	} from '#lib/api/admin.js';
 	import { resource } from '#lib/api/resource.svelte.js';
-	import { SUBJECTS } from '#lib/data/mock.js';
+	import { SUBJECTS } from '#lib/data/subjects.js';
 	import { topicName } from '#lib/data/topics.js';
 	import { LEVELS } from '#lib/data/levels.js';
 	import { cn } from '#lib/utils.js';

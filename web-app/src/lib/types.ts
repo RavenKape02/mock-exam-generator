@@ -59,14 +59,6 @@ export interface Passage {
 	text: string;
 }
 
-export interface SubjectQuestions {
-	slug: SubjectSlug;
-	name: string;
-	topics: Topic[];
-	passages: Passage[];
-	questions: Question[];
-}
-
 export interface SubjectScore {
 	slug: SubjectSlug;
 	correct: number;

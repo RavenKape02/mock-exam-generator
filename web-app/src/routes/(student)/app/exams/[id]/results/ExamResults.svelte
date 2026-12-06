@@ -15,7 +15,8 @@
 	import { longDate, percent, shortDate } from '#lib/components/student/format.js';
 	import { cardLink, pill } from '#lib/components/student/styles.js';
 	import type { ExamDetail } from '#lib/api/results.js';
-	import { SUBJECTS, examScore, examTitle, weakTopics } from '#lib/data/mock.js';
+	import { examScore, examTitle, weakTopics } from '#lib/data/exams.js';
+	import { SUBJECTS } from '#lib/data/subjects.js';
 	import { topicName } from '#lib/data/topics.js';
 	import { cn } from '#lib/utils.js';
 

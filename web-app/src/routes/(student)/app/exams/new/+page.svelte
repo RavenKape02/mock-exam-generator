@@ -25,7 +25,8 @@
 	import { ApiError } from '#lib/api/client.js';
 	import { abandonExam, createExam, getPlan, listExams } from '#lib/api/exams.js';
 	import { resource } from '#lib/api/resource.svelte.js';
-	import { SUBJECTS, examTitle } from '#lib/data/mock.js';
+	import { examTitle } from '#lib/data/exams.js';
+	import { SUBJECTS } from '#lib/data/subjects.js';
 	import { LEVELS } from '#lib/data/levels.js';
 	import { account, loadMe, refreshMe } from '#lib/state/account.svelte.js';
 	import { studyLevel } from '#lib/state/level.svelte.js';

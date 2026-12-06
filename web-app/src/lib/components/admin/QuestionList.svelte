@@ -25,7 +25,7 @@
 	} from '#lib/api/admin.js';
 	import { resource } from '#lib/api/resource.svelte.js';
 	import { LEVELS, LEVEL_ORDER } from '#lib/data/levels.js';
-	import { LEVEL_SUBJECTS, SUBJECTS } from '#lib/data/mock.js';
+	import { LEVEL_SUBJECTS, SUBJECTS } from '#lib/data/subjects.js';
 	import { topicName, topicsFor } from '#lib/data/topics.js';
 	import type { ExamLevel, QuestionKind, QuestionSource, SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';

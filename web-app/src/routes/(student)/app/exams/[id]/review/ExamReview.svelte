@@ -27,7 +27,7 @@
 		type ExamItem
 	} from '#lib/components/exam/exam.js';
 	import type { Review } from '#lib/api/results.js';
-	import { examScore, examTitle } from '#lib/data/mock.js';
+	import { examScore, examTitle } from '#lib/data/exams.js';
 	import type { Question, SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
 

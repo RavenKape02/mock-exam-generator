@@ -11,7 +11,7 @@
 	import { pill } from '#lib/components/student/styles.js';
 	import { getExam } from '#lib/api/results.js';
 	import { resource } from '#lib/api/resource.svelte.js';
-	import { examTitle } from '#lib/data/mock.js';
+	import { examTitle } from '#lib/data/exams.js';
 	import ExamResults from './ExamResults.svelte';
 
 	const examId = $derived(page.params.id ?? '');

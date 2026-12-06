@@ -1,16 +1,8 @@
 // Shared data helpers for Take exam (S3) and Answer review (S6).
 
 import { catalogLevel } from '#lib/api/catalog.svelte.js';
-import { MINUTES_PER_60, SUBJECTS } from '#lib/data/mock.js';
-import { questionsBySubject } from '#lib/data/questions.js';
-import type {
-	ExamLevel,
-	ExamRecord,
-	PaperQuestion,
-	Passage,
-	Question,
-	SubjectSlug
-} from '#lib/types.js';
+import { SUBJECTS } from '#lib/data/subjects.js';
+import type { ExamLevel, PaperQuestion, Passage, SubjectSlug } from '#lib/types.js';
 
 /** One numbered question. Take exam has paper questions; review has them with their keys. */
 export interface ExamItem<Q extends PaperQuestion = PaperQuestion> {
@@ -68,46 +60,6 @@ export function toSections<Q extends PaperQuestion>(
 
 export type BubbleStatus = 'blank' | 'answered' | 'correct' | 'wrong';
 
-/**
- * Sections in exam order. Questions that share a passage stay together.
- * A one-subject exam (`type: 'subject'`) keeps only that subject.
- */
-export function buildExam(record?: Pick<ExamRecord, 'type' | 'subject'>): ExamSection<Question>[] {
-	const only = record?.type === 'subject' ? record.subject : undefined;
-	let index = 0;
-	return questionsBySubject
-		.filter((s) => !only || s.slug === only)
-		.map((s) => {
-			const order: Question[] = [];
-			for (const q of s.questions) {
-				if (order.includes(q)) continue;
-				order.push(q);
-				if (q.passageId) {
-					order.push(
-						...s.questions.filter(
-							(o) => o !== q && o.passageId === q.passageId && !order.includes(o)
-						)
-					);
-				}
-			}
-			const items = order.map((question, i) => ({
-				index: index++,
-				n: i + 1,
-				subject: s.slug,
-				question,
-				passage: s.passages.find((p) => p.id === question.passageId) ?? null
-			}));
-			return {
-				slug: s.slug,
-				name: SUBJECTS[s.slug].name,
-				short: SUBJECTS[s.slug].short,
-				color: SUBJECTS[s.slug].color,
-				minutes: Math.max(1, Math.round((items.length * MINUTES_PER_60) / 60)),
-				items
-			};
-		});
-}
-
 /** "4:05" or "1:02:09" */
 export function formatClock(seconds: number): string {
 	const s = Math.max(0, Math.floor(seconds));
@@ -115,28 +67,6 @@ export function formatClock(seconds: number): string {
 	const m = Math.floor((s % 3600) / 60);
 	const sec = String(s % 60).padStart(2, '0');
 	return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
-}
-
-const LETTERS = ['A', 'B', 'C', 'D', 'E'];
-
-/** A wrong letter that is still one of the options. */
-export function wrongLetter(q: Question, seed: number): string {
-	const others = q.options.map((o) => o.label).filter((l) => l !== q.key);
-	return others[seed % others.length] ?? LETTERS[0];
-}
-
-/**
- * Answers the prototype pretends a student gave, so review always has some wrong and
- * unanswered questions. Same input, same answers.
- */
-export function pretendAnswers(items: ExamItem<Question>[]): Record<string, string | undefined> {
-	const answers: Record<string, string | undefined> = {};
-	for (const item of items) {
-		const i = item.index;
-		if (i % 9 === 4) continue; // left blank
-		answers[item.question.id] = i % 4 === 1 ? wrongLetter(item.question, i) : item.question.key;
-	}
-	return answers;
 }
 
 // ---------------------------------------------------------------------------

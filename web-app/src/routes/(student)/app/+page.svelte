@@ -27,7 +27,8 @@
 	import LoadError from '#lib/components/common/LoadError.svelte';
 	import { getDashboard } from '#lib/api/insights.js';
 	import { resource } from '#lib/api/resource.svelte.js';
-	import { SUBJECTS, examScore, examTitle } from '#lib/data/mock.js';
+	import { examScore, examTitle } from '#lib/data/exams.js';
+	import { SUBJECTS } from '#lib/data/subjects.js';
 	import { LEVELS } from '#lib/data/levels.js';
 	import { studyLevel } from '#lib/state/level.svelte.js';
 	import { cn } from '#lib/utils.js';

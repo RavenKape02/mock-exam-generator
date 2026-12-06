@@ -17,7 +17,7 @@
 	import { getProgress, type TrendPoint } from '#lib/api/insights.js';
 	import { resource } from '#lib/api/resource.svelte.js';
 	import { LEVELS } from '#lib/data/levels.js';
-	import { SUBJECTS } from '#lib/data/mock.js';
+	import { SUBJECTS } from '#lib/data/subjects.js';
 	import { topicName } from '#lib/data/topics.js';
 	import { studyLevel } from '#lib/state/level.svelte.js';
 	import type { SubjectSlug } from '#lib/types.js';

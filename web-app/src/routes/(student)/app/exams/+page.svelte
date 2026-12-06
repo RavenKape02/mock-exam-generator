@@ -25,7 +25,8 @@
 	import { listExams, type ExamPage } from '#lib/api/exams.js';
 	import { resource } from '#lib/api/resource.svelte.js';
 	import { LEVELS } from '#lib/data/levels.js';
-	import { SUBJECTS, examScore, examTitle } from '#lib/data/mock.js';
+	import { examScore, examTitle } from '#lib/data/exams.js';
+	import { SUBJECTS } from '#lib/data/subjects.js';
 	import type { ExamType } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
 

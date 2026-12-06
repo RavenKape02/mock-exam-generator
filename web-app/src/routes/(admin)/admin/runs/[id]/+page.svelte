@@ -12,7 +12,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { getRun, type RunTopicRow } from '#lib/api/admin.js';
 	import { resource } from '#lib/api/resource.svelte.js';
-	import { SUBJECTS } from '#lib/data/mock.js';
+	import { SUBJECTS } from '#lib/data/subjects.js';
 	import { LEVELS } from '#lib/data/levels.js';
 	import { topicName } from '#lib/data/topics.js';
 	import type { SubjectSlug } from '#lib/types.js';

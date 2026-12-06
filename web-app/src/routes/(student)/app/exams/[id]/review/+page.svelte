@@ -13,7 +13,7 @@
 	import { ApiError } from '#lib/api/client.js';
 	import { getReview } from '#lib/api/results.js';
 	import { resource } from '#lib/api/resource.svelte.js';
-	import { examTitle } from '#lib/data/mock.js';
+	import { examTitle } from '#lib/data/exams.js';
 	import ExamReview from './ExamReview.svelte';
 
 	const examId = $derived(page.params.id ?? '');

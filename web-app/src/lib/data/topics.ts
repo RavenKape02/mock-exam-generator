@@ -1,8 +1,7 @@
 // Topics by level and subject. They belong to a (level, subject) pair: the same subject slug
 // can have different topics at each level. The API's catalog is the source once it has loaded;
 // until then (or when the API is down) the college list below, from the college bank's
-// TOPICS.md, stands in. Kept apart from the question data so pages that only show topic names
-// don't download the sample questions.
+// TOPICS.md, stands in.
 
 import { catalogLevel } from '#lib/api/catalog.svelte.js';
 import type { ExamLevel, SubjectSlug, Topic } from '#lib/types.js';

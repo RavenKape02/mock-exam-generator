@@ -12,7 +12,7 @@
 	import { ApiError } from '#lib/api/client.js';
 	import { resource } from '#lib/api/resource.svelte.js';
 	import { getPaper } from '#lib/api/taking.js';
-	import { examTitle } from '#lib/data/mock.js';
+	import { examTitle } from '#lib/data/exams.js';
 	import TakeExam from './TakeExam.svelte';
 
 	const examId = $derived(page.params.id ?? '');

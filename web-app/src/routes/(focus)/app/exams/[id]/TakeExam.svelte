@@ -22,7 +22,7 @@
 	import { ApiError } from '#lib/api/client.js';
 	import { saveProgress, submitExam, type Paper, type Progress } from '#lib/api/taking.js';
 	import { refreshMe } from '#lib/state/account.svelte.js';
-	import { examTitle } from '#lib/data/mock.js';
+	import { examTitle } from '#lib/data/exams.js';
 	import type { SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
 

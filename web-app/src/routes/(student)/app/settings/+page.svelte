@@ -18,7 +18,7 @@
 	import { ApiError } from '#lib/api/client.js';
 	import { deleteAccount, updateSettings, type UserSettings } from '#lib/api/me.js';
 	import { resource } from '#lib/api/resource.svelte.js';
-	import { QUESTION_COUNTS } from '#lib/data/mock.js';
+	import { QUESTION_COUNTS } from '#lib/data/subjects.js';
 	import { account, loadMe, setMe } from '#lib/state/account.svelte.js';
 	import { prototype } from '#lib/state/prototype.svelte.js';
 	import { cn } from '#lib/utils.js';
