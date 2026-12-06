@@ -1,6 +1,6 @@
 // A graded exam: its results and, for the review page, its answers.
 
-import type { ExamRecord } from '#lib/types.js';
+import type { ExamRecord, Passage, Question, SubjectSlug } from '#lib/types.js';
 import type { ScorePoint } from './insights.js';
 import { api } from './client.js';
 
@@ -13,4 +13,37 @@ export interface ExamDetail extends ExamRecord {
 /** One exam. Abandoned exams are not found (404), as in the exam list. */
 export function getExam(id: string, signal?: AbortSignal): Promise<ExamDetail> {
 	return api<ExamDetail>(`exams/${encodeURIComponent(id)}`, { signal });
+}
+
+/** One numbered question with its key, its explanation and the answer given. */
+export interface ReviewItem {
+	/** Position in the whole exam, from 0 */
+	index: number;
+	/** Number inside its subject, from 1 */
+	n: number;
+	subject: SubjectSlug;
+	question: Question;
+	/** The label chosen; null when left blank */
+	chosen: string | null;
+	correct: boolean;
+}
+
+export interface ReviewSection {
+	slug: SubjectSlug;
+	items: ReviewItem[];
+}
+
+export interface Review {
+	record: ExamRecord;
+	sections: ReviewSection[];
+	/** Passages by id, sent once and referenced by each question's `passageId` */
+	passages: Record<string, Passage>;
+}
+
+/**
+ * Every question of a finished exam with its key and explanation. An exam still in progress
+ * is 409 `exam_not_done`, a discarded one 409 `exam_abandoned`.
+ */
+export function getReview(id: string, signal?: AbortSignal): Promise<Review> {
+	return api<Review>(`exams/${encodeURIComponent(id)}/review`, { signal });
 }
