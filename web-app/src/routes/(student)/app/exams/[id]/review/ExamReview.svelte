@@ -81,9 +81,10 @@
 		)
 	);
 
-	// A full exam is up to 240 question cards. A few render with the page and the rest follow in
-	// small batches, one task each, so building them never freezes a slow phone for long.
-	const BATCH = 8;
+	// A full exam is up to 240 question cards. A few render with the page (enough to fill a laptop
+	// screen) and the rest follow in small batches, one short task each, so building them never
+	// freezes a slow phone (eight at a time took over 50 ms there, a long task).
+	const BATCH = 4;
 	let limit = $state(BATCH);
 	const cards = $derived(shown.slice(0, limit));
 	onMount(() => {
