@@ -21,10 +21,10 @@ Students report a question of their own SUBMITTED exam; admins resolve/dismiss.
   digits only, <= 19), GET /admin/questions/{id}/reports,
   POST /admin/reports/{id}/resolve|dismiss (CloseReport {note?}; 409 report_closed). Audit row on the
   QUESTION target (action report.resolve/report.dismiss, before/after {reportId,status[,note]}) so the
-  question page History shows it. close_report also sets note = None (the student's note goes once the
-  report is closed; reason/status/dates stay). Overview.openReports. services/admin/reports.py (snippet() = stem
+  question page History shows it. close_report keeps the student's note (Rob's call, 2026-12-06);
+  note/reason/status/dates stay. Overview.openReports. services/admin/reports.py (snippet() = stem
   one line, 160 chars).
-- Account deletion: cascade only (routers/me.py unchanged except docstring); closed reports (without the
+- Account deletion: cascade only (routers/me.py unchanged except docstring); closed reports (with the
   note) are kept until the account is deleted (privacy page says so).
 - Tests: test_report_api, test_admin_reports_api, test_review_api (report flag), test_me (deletion),
   test_report_races; tests/reports_factory.py (done_paper, done_exam_of, make_report).

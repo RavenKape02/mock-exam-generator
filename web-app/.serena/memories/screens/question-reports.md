@@ -27,7 +27,7 @@
   `badge()` / `badgeLabel()`; AppShell draws a bg-danger text-background count on the rail and tab bar
   (tab bar columns follow the item count). Overview has a full-width Reports link card (i=5).
 - Question detail: `QuestionReports.svelte` (aside, id="reports", in `{#key q.id}`) lists open reports
-  with Resolve/Dismiss (Modal with optional note), closed ones in a <details> (the API clears the student's
-  note on close); after closing, focus goes to the next `[data-resolve]` button or the tabindex=-1 heading,
+  with Resolve/Dismiss (Modal with optional note), closed ones in a <details> (the student's note stays
+  after close); after closing, focus goes to the next `[data-resolve]` button or the tabindex=-1 heading,
   then the status message is written; it calls the page's
   `detail.retry` so History shows "Report resolved/dismissed" (ACTIONS map).
