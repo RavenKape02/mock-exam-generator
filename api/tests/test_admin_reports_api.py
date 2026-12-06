@@ -152,7 +152,10 @@ def test_the_queue_pages_with_a_cursor(
     assert third["nextCursor"] is None
 
 
-@pytest.mark.parametrize("cursor", ["!!!", "YWJj", "", "wrI", "MTExMTExMTExMTExMTExMTExMTE"])
+@pytest.mark.parametrize(
+    "cursor",
+    ["!!!", "YWJj", "", "wrI", "MTExMTExMTExMTExMTExMTExMTE", "OTIyMzM3MjAzNjg1NDc3NTgwOA"],
+)
 def test_a_bad_cursor_is_422(auth_client: TestClient, tokens: TokenFactory, cursor: str) -> None:
     response = get(auth_client, tokens, "reports", cursor=cursor)
 

@@ -89,12 +89,15 @@ def to_admin_report(row: ReportRow) -> AdminReport:
     )
 
 
+_BIGINT_MAX = 2**63 - 1
+
+
 def decode_report_cursor(value: str) -> int:
     """The report id in a queue cursor; ``CursorError`` when it was not made by the queue."""
     raw = decode_cursor(value)
     # ASCII digits only: str.isdigit() is also true for '²', which int() rejects. A report id
-    # is a BIGINT, so 19 digits at most.
-    if not (raw.isascii() and raw.isdigit()) or len(raw) > 19:
+    # is a BIGINT, so anything above its maximum cannot be one (and would make Postgres fail).
+    if not (raw.isascii() and raw.isdigit()) or len(raw) > 19 or int(raw) > _BIGINT_MAX:
         raise CursorError("bad cursor")
     return int(raw)
 
