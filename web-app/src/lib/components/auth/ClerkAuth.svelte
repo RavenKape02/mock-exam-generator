@@ -26,9 +26,28 @@
 	let message = $state('');
 
 	// Mounts Clerk's prebuilt screen into this element and removes it again when the page leaves.
+	// Clerk fetches the screen's code only once mounted, so the skeleton stays until its card is
+	// actually drawn (or 10 s have passed), instead of leaving an empty box that then grows.
 	const clerkScreen: Attachment<HTMLDivElement> = (target) => {
 		let cancelled = false;
 		let unmount: (() => void) | undefined;
+		let observer: MutationObserver | undefined;
+		let fallback: ReturnType<typeof setTimeout> | undefined;
+
+		function whenDrawn() {
+			const drawn = () => !!target.querySelector('.cl-card');
+			const done = () => {
+				observer?.disconnect();
+				clearTimeout(fallback);
+				if (!cancelled) status = 'ready';
+			};
+			if (drawn()) return done();
+			observer = new MutationObserver(() => {
+				if (drawn()) done();
+			});
+			observer.observe(target, { childList: true, subtree: true });
+			fallback = setTimeout(done, 10_000);
+		}
 
 		getClerkUI()
 			.then((clerk) => {
@@ -47,7 +66,7 @@
 					});
 					unmount = () => clerk.unmountSignUp(target);
 				}
-				status = 'ready';
+				whenDrawn();
 			})
 			.catch((error: unknown) => {
 				if (cancelled) return;
@@ -61,6 +80,8 @@
 
 		return () => {
 			cancelled = true;
+			observer?.disconnect();
+			clearTimeout(fallback);
 			unmount?.();
 		};
 	};
@@ -69,7 +90,9 @@
 	const fields = $derived(mode === 'sign-in' ? 1 : 2);
 </script>
 
-<div class="min-h-80" aria-busy={status === 'loading'}>
+<!-- Room for the drawn form, so the text below does not jump: the sign-up form is taller.
+     (Each is a little under the form's height without Clerk's development-mode footer.) -->
+<div class={mode === 'sign-in' ? 'min-h-80' : 'min-h-[26rem]'} aria-busy={status === 'loading'}>
 	{#if status === 'loading'}
 		<div class="flex flex-col gap-5" aria-hidden="true">
 			<div class="h-11 rounded-full bg-muted motion-safe:animate-pulse"></div>
