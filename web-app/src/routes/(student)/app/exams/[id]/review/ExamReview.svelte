@@ -1,7 +1,7 @@
 <script lang="ts">
 	// S6 Answer review, once the exam has loaded: each question with your answer, the correct
 	// one and the explanation. The page around it loads the review and shows the other states.
-	import { tick, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Check from '@lucide/svelte/icons/check';
@@ -80,6 +80,24 @@
 				(subject === 'all' || i.subject === subject) && (filter === 'all' || result(i) === filter)
 		)
 	);
+
+	// A full exam is up to 240 question cards. A few render with the page and the rest follow in
+	// small batches, one task each, so building them never freezes a slow phone for long.
+	const BATCH = 8;
+	let limit = $state(BATCH);
+	const cards = $derived(shown.slice(0, limit));
+	onMount(() => {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const more = () => {
+			limit += BATCH;
+			if (limit < items.length) timer = setTimeout(more);
+		};
+		const frame = requestAnimationFrame(() => (timer = setTimeout(more)));
+		return () => {
+			cancelAnimationFrame(frame);
+			clearTimeout(timer);
+		};
+	});
 	// Exam dates are plain ISO days; longDate formats in UTC so they never shift a day.
 	const date = longDate(record.date);
 
@@ -107,6 +125,7 @@
 		}
 		current = index;
 		sheetOpen = false;
+		limit = items.length;
 		await tick();
 		const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		document
@@ -179,7 +198,7 @@
 		</section>
 
 		<!-- Questions -->
-		{#each shown as item, k (item.question.id)}
+		{#each cards as item, k (item.question.id)}
 			{@const r = result(item)}
 			{@const given = answers[item.question.id]}
 			{@const sec = sectionOf(item)}
