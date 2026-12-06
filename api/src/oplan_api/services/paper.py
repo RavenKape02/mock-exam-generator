@@ -100,6 +100,15 @@ def load_paper(session: Session, exam: Exam, settings: Settings) -> Paper:
         if passage_ids
         else []
     )
+    progress = saved_progress(exam)
+    # Drop a saved answer whose option no longer exists (the options were edited
+    # during the exam), so the page does not show a choice it cannot display.
+    labels = {question.id: {o["label"] for o in question.options} for _, question, *_ in rows}
+    progress.answers = {
+        qid: label
+        for qid, label in progress.answers.items()
+        if label is None or label in labels.get(qid, ())
+    }
     return Paper(
         record=exam_record(session, exam, settings.tz),
         sections=[
@@ -107,5 +116,5 @@ def load_paper(session: Session, exam: Exam, settings: Settings) -> Paper:
             for position, minutes, slug in sections
         ],
         passages={p.id: PassageOut(id=p.id, title=p.title, text=p.text) for p in passages},
-        progress=saved_progress(exam),
+        progress=progress,
     )

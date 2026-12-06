@@ -136,6 +136,19 @@ def test_saved_progress_comes_back(
     assert progress["msLeft"] == 120_000
 
 
+def test_a_saved_answer_whose_option_is_gone_is_not_sent_back(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    built = paper_exam(db_session, user)
+    first, second, *_ = built.ids  # the first question has four choices, A to D
+    built.exam.progress = {"answers": {first: "E", second: "E"}, "timerOn": True}
+    db_session.flush()
+
+    progress = get_paper(auth_client, tokens, built.exam.id).json()["progress"]
+
+    assert progress["answers"] == {second: "E"}
+
+
 def test_unreadable_saved_progress_starts_fresh(
     auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
 ) -> None:

@@ -136,15 +136,30 @@ def test_progress_that_does_not_fit_the_exam_is_422(
     assert built.exam.progress_saved_at is None
 
 
-@pytest.mark.parametrize("label", ["E", "a", "F", ""])
-def test_an_answer_must_be_one_of_the_questions_choices(
+@pytest.mark.parametrize("label", ["a", "F", ""])
+def test_an_answer_must_be_an_option_label(
     auth_client: TestClient, tokens: TokenFactory, built: PaperExam, label: str
 ) -> None:
-    first = built.ids[0]  # four choices, A to D
+    first = built.ids[0]
 
     response = put(auth_client, tokens, built.exam.id, body_for(built, answers={first: label}))
 
     assert response.status_code == 422
+
+
+def test_an_answer_the_question_no_longer_offers_is_dropped_not_refused(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    """An admin edit can remove option E mid-exam; later saves must keep working."""
+    first, second, *_ = built.ids  # the first question has four choices, A to D
+
+    response = put(
+        auth_client, tokens, built.exam.id, body_for(built, answers={first: "E", second: "E"})
+    )
+
+    assert response.status_code == 204
+    db_session.refresh(built.exam)
+    assert built.exam.progress["answers"] == {second: "E"}
 
 
 def test_a_body_without_the_timer_state_is_422(

@@ -1,9 +1,14 @@
 """Saving an in-progress exam's answers, flags, place and timer.
 
 The body is checked against the exam itself: answers and flags only for its
-own questions, each answer one of that question's option labels, the current
-index inside the exam, started subjects among its sections, and no more time
-left than the exam was given. Nothing is graded here.
+own questions, the current index inside the exam, started subjects among its
+sections, and no more time left than the exam was given. Nothing is graded here.
+
+An answer whose label is no longer one of the question's options (an admin or a
+bank reload changed the options during the exam) is dropped as a blank rather
+than refused. The client resends every answer on each save, so refusing it
+would fail every later save of the exam; grading treats such a label as blank
+too.
 """
 
 from __future__ import annotations
@@ -54,11 +59,8 @@ def exam_shape(session: Session, exam: Exam) -> ExamShape:
 
 def check_progress(progress: Progress, shape: ExamShape) -> None:
     """Raise ``ProgressError`` unless ``progress`` fits the exam."""
-    for qid, label in progress.answers.items():
-        if qid not in shape.labels:
-            raise ProgressError("An answer is for a question that is not in this exam.")
-        if label is not None and label not in shape.labels[qid]:
-            raise ProgressError("An answer is not one of the question's choices.")
+    if any(qid not in shape.labels for qid in progress.answers):
+        raise ProgressError("An answer is for a question that is not in this exam.")
     if any(qid not in shape.labels for qid in progress.flags):
         raise ProgressError("A flag is on a question that is not in this exam.")
     if progress.current >= shape.question_count:
@@ -69,10 +71,14 @@ def check_progress(progress: Progress, shape: ExamShape) -> None:
         raise ProgressError("There is more time left than the exam allows.")
 
 
-def stored_progress(progress: Progress) -> dict[str, object]:
-    """The JSON kept in ``exams.progress``: blanks dropped, flags without repeats."""
+def stored_progress(progress: Progress, shape: ExamShape) -> dict[str, object]:
+    """The JSON kept in ``exams.progress``: blanks and stale labels dropped, flags deduped."""
     return {
-        "answers": {qid: label for qid, label in progress.answers.items() if label is not None},
+        "answers": {
+            qid: label
+            for qid, label in progress.answers.items()
+            if label is not None and label in shape.labels[qid]
+        },
         "flags": list(dict.fromkeys(progress.flags)),
         "current": progress.current,
         "startedSubjects": list(dict.fromkeys(progress.started_subjects)),
@@ -84,7 +90,8 @@ def save_progress(
     session: Session, exam: Exam, progress: Progress, now: datetime | None = None
 ) -> None:
     """Check ``progress`` against ``exam`` and store it. The caller commits."""
-    check_progress(progress, exam_shape(session, exam))
-    exam.progress = stored_progress(progress)
+    shape = exam_shape(session, exam)
+    check_progress(progress, shape)
+    exam.progress = stored_progress(progress, shape)
     exam.ms_left = progress.ms_left
     exam.progress_saved_at = now or utc_now()
