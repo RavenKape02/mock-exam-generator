@@ -8,7 +8,7 @@ import type { ExamLevel, PaperQuestion, Passage, SubjectSlug } from '#lib/types.
 export interface ExamItem<Q extends PaperQuestion = PaperQuestion> {
 	/** Position in the whole exam, from 0 */
 	index: number;
-	/** Number inside its subject, from 1 (answer sheets number each subtest) */
+	/** Number in the whole exam, from 1 (index + 1) */
 	n: number;
 	subject: SubjectSlug;
 	question: Q;

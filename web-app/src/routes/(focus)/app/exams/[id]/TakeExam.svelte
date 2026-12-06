@@ -647,7 +647,7 @@
 							<p class="text-sm text-muted-foreground" aria-live="polite">
 								<span class="sr-only">{section.name},</span>
 								Question <span class="font-semibold text-foreground tabular">{item.n}</span> of
-								{section.items.length}
+								{items.length}
 							</p>
 							<button
 								type="button"
