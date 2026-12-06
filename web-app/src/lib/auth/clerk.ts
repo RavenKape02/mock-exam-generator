@@ -8,6 +8,41 @@ declare global {
 	}
 }
 
+// Clerk itself also loads from the app's Clerk domain, as Clerk's own quickstart does: its browser
+// build is about 86 KB gzipped and fetches its extras when needed, where the npm build bundles
+// every wallet and payment SDK into one 570 KB file that every app page would wait for. The major
+// version stays in step with @clerk/clerk-js in package.json (its types) and with @clerk/ui@1.
+const CLERK_JS_PATH = '/npm/@clerk/clerk-js@6/dist/clerk.browser.js';
+
+/** Add a script from the app's Clerk domain; resolves once it has run. */
+function loadScript(src: string, attributes: Record<string, string> = {}) {
+	return new Promise<void>((done, fail) => {
+		const script = document.createElement('script');
+		script.src = src;
+		script.async = true;
+		script.crossOrigin = 'anonymous';
+		for (const [name, value] of Object.entries(attributes)) script.setAttribute(name, value);
+		script.onload = () => done();
+		script.onerror = () => fail(new Error('Could not load the log-in service.'));
+		document.head.appendChild(script);
+	});
+}
+
+/**
+ * Clerk's browser build makes the one instance itself, as `window.Clerk`, reading the
+ * publishable key from its own script tag.
+ */
+async function loadClerkJs(domain: string, publishableKey: string): Promise<Clerk> {
+	const existing = (window as { Clerk?: Clerk }).Clerk;
+	if (existing) return existing;
+	await loadScript(`https://${domain}${CLERK_JS_PATH}`, {
+		'data-clerk-publishable-key': publishableKey
+	});
+	const clerk = (window as { Clerk?: Clerk }).Clerk;
+	if (!clerk) throw new Error('Could not load the log-in service.');
+	return clerk;
+}
+
 /** Read a colour token from app.css so Clerk matches the current theme (light or dark). */
 function token(name: string, fallback: string) {
 	const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -17,14 +52,8 @@ function token(name: string, fallback: string) {
 /** Clerk's prebuilt screens ship as a separate bundle served from the app's Clerk domain. */
 function loadUiBundle(domain: string) {
 	if (window.__internal_ClerkUICtor) return Promise.resolve();
-	return new Promise<void>((done, fail) => {
-		const script = document.createElement('script');
-		script.src = `https://${domain}/npm/@clerk/ui@1/dist/ui.browser.js`;
-		script.async = true;
-		script.crossOrigin = 'anonymous';
-		script.onload = () => done();
-		script.onerror = () => fail(new Error('Could not load the sign-in screen.'));
-		document.head.appendChild(script);
+	return loadScript(`https://${domain}/npm/@clerk/ui@1/dist/ui.browser.js`).catch(() => {
+		throw new Error('Could not load the sign-in screen.');
 	});
 }
 
@@ -144,11 +173,11 @@ function frontendApiHost(publishableKey: string): string {
 async function start(withUi: boolean): Promise<Clerk> {
 	const { clerkPublishableKey: publishableKey } = await getPublicConfig();
 	if (!publishableKey) throw new Error('Log-in is not set up on this server yet.');
-	const [{ Clerk }] = await Promise.all([
-		import('@clerk/clerk-js'),
-		withUi ? loadUiBundle(frontendApiHost(publishableKey)) : undefined
+	const domain = frontendApiHost(publishableKey);
+	const [clerk] = await Promise.all([
+		loadClerkJs(domain, publishableKey),
+		withUi ? loadUiBundle(domain) : undefined
 	]);
-	const clerk = new Clerk(publishableKey);
 	await clerk.load({
 		...(withUi && { ui: { ClerkUI: window.__internal_ClerkUICtor }, appearance: appearance() }),
 		signInUrl: resolve('login'),
