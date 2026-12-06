@@ -8,9 +8,9 @@
 </script>
 
 <!--
-	Split screen for P2–P5. From 768px: art panel left (40% on tablets, 50% on laptops),
-	form right. On phones: a short CSS-only band (gradient + Bloom, no image download)
-	above the form. The art image is lazy and display:none on phones, so phones never fetch it.
+	Split screen for log in and sign up (Clerk's own screens handle email codes and password
+	resets). From 768px: art panel left (40% on tablets, 50% on laptops), form right. On phones:
+	a short CSS-only band (gradient + Bloom, no image download) above the form. The art image is lazy and display:none on phones, so phones never fetch it.
 -->
 <div class="min-h-dvh bg-card md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-cols-2">
 	<!-- Phone band -->

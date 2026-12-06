@@ -11,8 +11,6 @@ const PAGES: RouteId[] = [
 	'/(marketing)',
 	'/(auth)/login',
 	'/(auth)/signup',
-	'/(auth)/forgot-password',
-	'/(auth)/verify-email',
 	'/(student)/app',
 	'/(student)/app/exams',
 	'/(student)/app/exams/new',
