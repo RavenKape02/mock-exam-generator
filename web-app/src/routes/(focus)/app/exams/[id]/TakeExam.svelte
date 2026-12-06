@@ -645,7 +645,7 @@
 						bind:this={card}
 						tabindex="-1"
 						class={cn(
-							'card-surface flex flex-col outline-none lg:h-full lg:min-h-0',
+							'card-surface flex flex-col outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-full lg:min-h-0',
 							item.passage && view !== 'question' && 'max-md:hidden'
 						)}
 						aria-labelledby="q-stem"
@@ -703,14 +703,19 @@
 							</div>
 						{/key}
 
-						<!-- Laptop and up: Back and Next at the bottom of the card -->
+						<!-- Laptop and up: Back and Next at the bottom of the card. The button that becomes
+						     disabled (Back on the first question, Next on the last) would drop focus to the
+						     page and stop the keys, so focus moves to the card instead. -->
 						<footer
 							class="hidden flex-none items-center gap-3 border-t border-border px-6 py-3 lg:flex"
 						>
 							<Button
 								variant="secondary"
 								class="h-11 rounded-full px-4"
-								onclick={() => go(current - 1)}
+								onclick={() => {
+									go(current - 1);
+									if (current === 0) focusCard();
+								}}
 								disabled={current === 0}
 							>
 								<ArrowLeft data-icon="inline-start" /> Back
@@ -720,7 +725,10 @@
 							</p>
 							<Button
 								class="ml-auto h-11 rounded-full px-5"
-								onclick={() => go(current + 1)}
+								onclick={() => {
+									go(current + 1);
+									if (isLast) focusCard();
+								}}
 								disabled={isLast}
 							>
 								Next <ArrowRight data-icon="inline-end" />
