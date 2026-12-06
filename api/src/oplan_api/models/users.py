@@ -45,6 +45,15 @@ class User(Base):
     is_test_account: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
 
 
+class DeletedUser(Base):
+    """A deleted account's Clerk id, kept for a day so its unexpired tokens are refused."""
+
+    __tablename__ = "deleted_users"
+
+    clerk_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    deleted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class UsageDay(Base):
     """Questions charged to a user on one Asia/Manila calendar day."""
 

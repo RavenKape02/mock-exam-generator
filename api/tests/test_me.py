@@ -236,6 +236,28 @@ def test_delete_me_removes_every_row_and_the_clerk_user(
     assert request.headers["authorization"] == f"Bearer {FAKE_SECRET}"
 
 
+def test_a_deleted_accounts_unexpired_token_cannot_recreate_it(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, doomed: User, clerk_calls
+) -> None:
+    clerk_calls(lambda _request: httpx.Response(200, json={"deleted": True}))
+    assert delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"}).status_code == 204
+
+    # Another open tab still holds a session token that has not expired yet.
+    response = auth_client.get("/api/me", headers=tokens.headers(doomed.clerk_id))
+
+    assert response.status_code == 401
+    assert rows_for(db_session, doomed.clerk_id) == (0, 0, 0)
+
+
+def test_a_failed_deletion_leaves_no_tombstone(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, doomed: User, clerk_calls
+) -> None:
+    clerk_calls(lambda _request: httpx.Response(500))
+    assert delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"}).status_code == 502
+
+    assert auth_client.get("/api/me", headers=tokens.headers(doomed.clerk_id)).status_code == 200
+
+
 def test_delete_me_counts_a_clerk_404_as_done(
     auth_client: TestClient, tokens: TokenFactory, db_session: Session, doomed: User, clerk_calls
 ) -> None:

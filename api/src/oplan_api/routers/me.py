@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 
 from fastapi import APIRouter, Response
 from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from oplan_api.auth.deps import CurrentUser, is_admin
@@ -13,13 +15,17 @@ from oplan_api.db import DbSession
 from oplan_api.deps import AppSettings
 from oplan_api.errors import AppError
 from oplan_api.http_client import HttpClient
-from oplan_api.models import Exam, User
+from oplan_api.models import DeletedUser, Exam, User
 from oplan_api.schemas.me import DeleteAccount, Me, SettingsPatch, UserSettings
 from oplan_api.services.clerk_admin import ClerkAdminError, delete_clerk_user
 from oplan_api.services.usage import usage_for
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["me"])
+
+# Session tokens last about a minute, so a deleted account's tombstone only
+# needs to outlive them; older ones are dropped on the next deletion.
+TOMBSTONE_TTL = timedelta(days=1)
 
 
 def settings_of(user: User) -> UserSettings:
@@ -73,10 +79,14 @@ def delete_me(
 
     The rows go first (cascading to exams, answers, results, seen questions
     and usage) but are only committed once Clerk confirms. If Clerk fails,
-    nothing is deleted and the answer is 502 ``clerk_failed``.
+    nothing is deleted and the answer is 502 ``clerk_failed``. A tombstone
+    written in the same transaction stops the account's still-valid session
+    tokens from re-creating the user (``current_user``).
     """
     user_id = user.clerk_id
     db.execute(delete(User).where(User.clerk_id == user_id))
+    db.execute(delete(DeletedUser).where(DeletedUser.deleted_at < func.now() - TOMBSTONE_TTL))
+    db.execute(insert(DeletedUser).values(clerk_id=user_id).on_conflict_do_nothing())
     db.flush()
     try:
         delete_clerk_user(

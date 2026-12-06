@@ -24,7 +24,7 @@ from oplan_api.config import Settings
 from oplan_api.db import DbSession
 from oplan_api.deps import AppSettings
 from oplan_api.errors import AppError
-from oplan_api.models import User
+from oplan_api.models import DeletedUser, User
 
 logger = logging.getLogger(__name__)
 
@@ -76,8 +76,12 @@ def current_user(session: Annotated[ClerkSession, Depends(clerk_session)], db: D
 
     One statement inserts the row or, when ``last_active_at`` is more than five
     minutes old, bumps it. Two first requests at once cannot clash, because the
-    insert is an upsert.
+    insert is an upsert. A Clerk id whose account was just deleted is refused
+    (its session tokens stay valid for about a minute), so a request from
+    another open tab cannot re-create the row.
     """
+    if db.get(DeletedUser, session.user_id) is not None:
+        raise _unauthenticated()
     stmt = (
         insert(User)
         .values(clerk_id=session.user_id)
