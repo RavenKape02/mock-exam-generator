@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from psycopg.errors import NumericValueOutOfRange, UntranslatableCharacter
 from pydantic import BaseModel
 from sqlalchemy.exc import DataError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from oplan_api.errors import AppError, default_message, register_error_handlers
 
@@ -62,6 +63,10 @@ def error_client() -> Iterator[TestClient]:
     @app.get("/nul-json")
     def nul_json() -> None:
         raise DataError("SELECT 1", {}, UntranslatableCharacter("unsupported Unicode escape"))
+
+    @app.get("/pool-timeout")
+    def pool_timeout() -> None:
+        raise PoolTimeoutError("QueuePool limit of size 3 overflow 2 reached")
 
     @app.get("/out-of-range")
     def out_of_range() -> None:
@@ -167,6 +172,15 @@ def test_any_other_data_error_is_still_internal(error_client: TestClient) -> Non
     assert response.status_code == 500
     assert response.json()["code"] == "internal"
     assert "secret internals" not in response.text
+
+
+def test_a_pool_timeout_is_a_503_with_retry_after(error_client: TestClient) -> None:
+    response = error_client.get("/pool-timeout")
+
+    assert response.status_code == 503
+    assert response.json()["code"] == "unavailable"
+    assert "QueuePool" not in response.text
+    assert response.headers["retry-after"] == "5"
 
 
 def test_app_error_str_names_status_and_code() -> None:

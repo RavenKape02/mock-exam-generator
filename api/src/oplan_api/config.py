@@ -59,8 +59,11 @@ class Settings(BaseSettings):
 
     # Database
     database_url: SecretStr | None = None
-    db_pool_size: int = Field(default=5, ge=1)
-    db_max_overflow: int = Field(default=5, ge=0)
+    # Per uvicorn worker. 2 workers x (3 + 2) = 10 of Essential-0's 20
+    # connections, leaving room for the release phase, the loader, psql and
+    # an old dyno still holding its pool during a restart.
+    db_pool_size: int = Field(default=3, ge=1)
+    db_max_overflow: int = Field(default=2, ge=0)
     test_database_url: SecretStr | None = None
 
     # Web

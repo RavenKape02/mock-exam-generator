@@ -16,6 +16,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import DataError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from oplan_api.schemas.common import ErrorBody
@@ -164,6 +165,12 @@ async def _data_error_handler(_request: Request, exc: DataError) -> JSONResponse
     return error_response(422, "validation", UNSTORABLE_TEXT_MESSAGE)
 
 
+async def _pool_timeout_handler(_request: Request, _exc: PoolTimeoutError) -> JSONResponse:
+    # Every pooled connection stayed busy: the server is overloaded, not broken.
+    logger.warning("no database connection free within the pool timeout")
+    return error_response(503, "unavailable", headers={"Retry-After": "5"})
+
+
 def _status_phrase(status_code: int) -> str:
     try:
         return HTTPStatus(status_code).phrase
@@ -177,4 +184,5 @@ def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(RequestValidationError, _validation_handler)
     app.add_exception_handler(StarletteHTTPException, _http_exception_handler)
     app.add_exception_handler(DataError, _data_error_handler)
+    app.add_exception_handler(PoolTimeoutError, _pool_timeout_handler)
     app.add_exception_handler(Exception, _unhandled_handler)

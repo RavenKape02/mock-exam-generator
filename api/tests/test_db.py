@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from oplan_api import db
-from oplan_api.db import DbSession, dispose_db, init_db
+from oplan_api.db import POOL_TIMEOUT_SECONDS, DbSession, dispose_db, init_db
 from oplan_api.main import create_app
 from tests.conftest import make_settings
 
@@ -52,6 +52,7 @@ def test_engine_uses_pool_settings_and_psycopg() -> None:
         assert engine.pool.size() == 3
         assert engine.pool._max_overflow == 2
         assert engine.pool._pre_ping is True
+        assert engine.pool._timeout == POOL_TIMEOUT_SECONDS
         assert app.state.session_factory.kw["bind"] is engine
     finally:
         dispose_db(app)

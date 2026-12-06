@@ -64,18 +64,24 @@ def database_url(settings: Settings) -> URL | None:
 
 
 CONNECT_TIMEOUT_SECONDS = 10
+# How long a request waits for a free pooled connection before it gets 503.
+# Well under Heroku's 30 s router timeout, so the client sees a clean error.
+POOL_TIMEOUT_SECONDS = 10
 
 
-def create_db_engine(url: str | URL, *, pool_size: int = 5, max_overflow: int = 5) -> Engine:
+def create_db_engine(url: str | URL, *, pool_size: int = 3, max_overflow: int = 2) -> Engine:
     """Make an engine.
 
     ``pool_pre_ping`` drops connections the server has closed, and the connect
     timeout keeps a request (or the health check) from hanging on a dead host.
+    When every pooled connection is busy for ``POOL_TIMEOUT_SECONDS``, the
+    request fails with SQLAlchemy's ``TimeoutError``, which answers 503.
     """
     return create_engine(
         normalize_database_url(url),
         pool_size=pool_size,
         max_overflow=max_overflow,
+        pool_timeout=POOL_TIMEOUT_SECONDS,
         pool_pre_ping=True,
         connect_args={"connect_timeout": CONNECT_TIMEOUT_SECONDS},
     )

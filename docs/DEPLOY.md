@@ -50,9 +50,13 @@ shell history. `DATABASE_URL` and `PORT` are set by Heroku; do not set them.
 | `CANONICAL_HOST` | `oplanaral.tech` (requests for `www.oplanaral.tech` get a 308 to it) |
 
 Optional, with their defaults: `LOG_LEVEL` (`info`), `WEB_CONCURRENCY` (`2`; the Basic
-dyno has 512 MB), `DB_POOL_SIZE` (`5`), `DB_MAX_OVERFLOW` (`5`; Essential-0 allows 20
-connections, and each worker has its own pool), `DAILY_LIMIT` (`1200`),
+dyno has 512 MB), `DB_POOL_SIZE` (`3`), `DB_MAX_OVERFLOW` (`2`), `DAILY_LIMIT` (`1200`),
 `MINUTES_PER_QUESTION` (`1.0`), `TIMEZONE` (`Asia/Manila`), `RUNS_PLANNED` (`100`).
+
+Each worker has its own pool, so `WEB_CONCURRENCY` x (`DB_POOL_SIZE` + `DB_MAX_OVERFLOW`)
+plus about 3 (the release phase, the loader, `heroku pg:psql`) must stay at or below
+Essential-0's 20 connections, with room for an old dyno's idle pool during a restart. The
+defaults use 10. A request that waits 10 s for a free connection gets 503.
 
 Not needed on Heroku: `STATIC_DIR` (the image sets it), `CORS_ORIGINS` (CORS is off in
 production), `CLERK_ISSUER` (derived from the publishable key), and the loader's

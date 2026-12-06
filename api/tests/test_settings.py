@@ -12,8 +12,8 @@ def test_defaults_match_the_plan() -> None:
     assert settings.minutes_per_question == 1.0
     assert settings.timezone == "Asia/Manila"
     assert settings.runs_planned == 100
-    assert settings.db_pool_size == 5
-    assert settings.db_max_overflow == 5
+    assert settings.db_pool_size == 3
+    assert settings.db_max_overflow == 2
     assert settings.clerk_jwt_leeway_seconds == 5
     assert settings.cors_origins == ["http://localhost:5173"]
     assert settings.clerk_authorized_parties == DEFAULT_AUTHORIZED_PARTIES

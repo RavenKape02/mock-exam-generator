@@ -133,7 +133,7 @@ The API reads environment variables. In dev it also reads `../.env` (the repo-ro
 | `PORT` | API | set by Heroku |
 | `WEB_CONCURRENCY` | API | uvicorn workers, default 2 (Basic dyno, 512 MB) |
 | `DATABASE_URL` | API, Alembic, loader | Heroku gives a `postgres://` URL. `db.py` rewrites the scheme to `postgresql+psycopg://` and adds `sslmode=require` in production |
-| `DB_POOL_SIZE`, `DB_MAX_OVERFLOW` | API | default 5 and 5. Essential-0 allows 20 connections |
+| `DB_POOL_SIZE`, `DB_MAX_OVERFLOW` | API | default 3 and 2 per worker (10 for 2 workers). Essential-0 allows 20 connections; leave room for release, loader and psql |
 | `TEST_DATABASE_URL` | tests | the `oplan_test` database in the compose Postgres |
 | `STATIC_DIR` | API | path to the SvelteKit build, absolute or relative to `api/`. Default `../web-app/build`; when the folder does not exist no pages are served (in dev Vite serves them) |
 | `CORS_ORIGINS` | API | dev only, default `http://localhost:5173` |
