@@ -122,7 +122,10 @@ src/oplan_api/
   errors.py      AppError and the JSON error envelope
   schemas/       Pydantic models, camelCase on the wire (ApiModel)
   routers/       one module per area: health, public, me, exams (list, plan,
-                 start) and taking (paper, progress, abandon)
+                 start), taking (paper, progress, abandon), results (submit,
+                 result, review), reports (a student reports a question of
+                 their own submitted exam) and admin/ (the researcher's pages,
+                 report queue included)
   services/      business logic with no HTTP types; exam building is
                  pool -> planner (split) -> units -> selection -> ordering,
                  tied together in builder.py and saved by exam_create.py;

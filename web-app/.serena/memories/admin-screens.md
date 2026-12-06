@@ -1,6 +1,6 @@
 # Admin (researcher) screens A1–A7 + D5
 
-Routes in `src/routes/(admin)/admin/`: `+page` (A1 overview), `bank` (A2), `pool` (A3), `questions/[id]` (A4 + D5 AlertDialog), `questions/[id]/edit` (A7), `runs` (A5), `runs/[id]` (A6). Pages read `params` via `PageProps`; `+page.ts` only lists `entries`.
+Routes in `src/routes/(admin)/admin/`: `+page` (A1 overview), `bank` (A2), `pool` (A3), `questions/[id]` (A4 + D5 AlertDialog), `questions/[id]/edit` (A7), `runs` (A5), `runs/[id]` (A6), `reports` (students' question reports; see `mem:screens/question-reports`). Pages read `params` via `PageProps`; `+page.ts` only lists `entries`.
 
 Shared parts in `src/lib/components/admin/`:
 

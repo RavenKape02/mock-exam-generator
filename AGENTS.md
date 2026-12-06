@@ -59,7 +59,7 @@ differ). Deploying: [docs/DEPLOY.md](docs/DEPLOY.md). Product truth:
             ├── (auth)/        # log in and sign up (Clerk's screens, split layout)
             ├── (student)/app/ # dashboard, new exam, history, results, review, progress, settings
             ├── (focus)/app/exams/[id]/  # Take exam, no shell
-            └── (admin)/admin/ # overview, bank, pool, question detail/edit, runs
+            └── (admin)/admin/ # overview, bank, pool, question detail/edit, runs, reports
 ```
 
 Put a component in `lib/components/<area>/` once two screens use it; until
