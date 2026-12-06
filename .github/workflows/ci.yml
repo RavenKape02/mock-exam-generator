@@ -1,5 +1,6 @@
 # Checks every push to main or a feature branch, and every pull request: the API's lint and
-# tests against a real Postgres 17, and the web app's type check, lint and build.
+# tests against a real Postgres 17, the web app's type check, lint and build, and that the
+# Heroku image still builds.
 # No secrets are used or needed (tests make their own keys and never call the network).
 name: CI
 
@@ -81,3 +82,13 @@ jobs:
         run: bun run lint
       - name: Build
         run: bun run build
+
+  image:
+    name: Docker image (build only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      # The same Dockerfile `git push heroku` builds; nothing is pushed anywhere.
+      - name: Build
+        run: docker build --pull -t oplanaral:ci .
