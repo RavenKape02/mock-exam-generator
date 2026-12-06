@@ -4,9 +4,11 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from oplan_api.models import User
+from oplan_api.models import Subject, User
+from oplan_api.services.timeutil import utc_now
 from tests.factories import make_user
 from tests.papers import EXPLANATION, PaperExam, paper_exam
+from tests.reports_factory import done_exam_of, make_report
 from tests.tokens import TokenFactory
 
 USER = "user_review1"
@@ -51,6 +53,7 @@ def test_the_review_shows_every_answer_with_its_key_and_explanation(
     items = [item for section in body["sections"] for item in section["items"]]
     assert [(i["index"], i["n"]) for i in items] == [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5)]
     assert [i["question"]["id"] for i in items] == built.ids
+    assert [i["report"] for i in items] == [None] * 5
     assert [(i["chosen"], i["correct"]) for i in items] == [
         ("B", True),
         ("A", False),
@@ -115,3 +118,43 @@ def test_someone_elses_review_is_not_found(
     response = review(auth_client, tokens, built.exam.id, sub="user_reviewother")
 
     assert response.status_code == 404
+
+
+def test_the_review_says_which_questions_the_student_has_reported(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    submit(auth_client, tokens, built)
+    sent = auth_client.post(
+        f"/api/exams/{built.exam.id}/items/2/report",
+        json={"reason": "unclear", "note": "Which table?"},
+        headers=tokens.headers(USER),
+    )
+    assert sent.status_code == 200
+
+    body = review(auth_client, tokens, built.exam.id).json()
+
+    items = [item for section in body["sections"] for item in section["items"]]
+    assert [i["report"] is not None for i in items] == [False, False, True, False, False]
+    assert items[2]["report"] == {
+        "reason": "unclear",
+        "note": "Which table?",
+        "reportedAt": sent.json()["reportedAt"],
+    }
+
+
+def test_the_review_leaves_out_closed_and_other_students_reports(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user, built: PaperExam
+) -> None:
+    submit(auth_client, tokens, built)
+    other = make_user(db_session, clerk_id="user_reviewother")
+    math = db_session.get(Subject, built.questions[0].subject_id)
+    theirs = done_exam_of(db_session, other, math, built.questions[:1])
+    make_report(db_session, other, theirs, 0)
+    make_report(
+        db_session, user, built, 1, status="resolved", resolved_at=utc_now(), resolved_by="user_a1"
+    )
+
+    body = review(auth_client, tokens, built.exam.id).json()
+
+    items = [item for section in body["sections"] for item in section["items"]]
+    assert [i["report"] for i in items] == [None] * 5
