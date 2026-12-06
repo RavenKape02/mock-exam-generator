@@ -60,3 +60,20 @@ export function saveProgress(
 		keepalive: options.keepalive
 	});
 }
+
+export interface Submission {
+	/** Option label by question id; a blank is left out */
+	answers: Record<string, string>;
+	/** Time left on the clock; null while the timer is off */
+	msLeft: number | null;
+	/** `time-up` when the page submits by itself because the clock ran out */
+	reason: 'submit' | 'time-up';
+}
+
+/** Grade the exam. Repeating it is harmless: the server returns the same record. */
+export function submitExam(id: string, submission: Submission): Promise<ExamRecord> {
+	return api<ExamRecord>(`exams/${encodeURIComponent(id)}/submit`, {
+		method: 'POST',
+		body: submission
+	});
+}

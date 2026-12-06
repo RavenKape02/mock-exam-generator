@@ -20,7 +20,8 @@
 	import QuestionStem from '#lib/components/exam/QuestionStem.svelte';
 	import { toSections, type BubbleStatus, type ExamItem } from '#lib/components/exam/exam.js';
 	import { ApiError } from '#lib/api/client.js';
-	import { saveProgress, type Paper, type Progress } from '#lib/api/taking.js';
+	import { saveProgress, submitExam, type Paper, type Progress } from '#lib/api/taking.js';
+	import { refreshMe } from '#lib/state/account.svelte.js';
 	import { examTitle } from '#lib/data/mock.js';
 	import type { SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
@@ -169,7 +170,7 @@
 				if (error instanceof ApiError && error.code === 'exam_done') {
 					// Submitted in another tab: its results are what is left to see.
 					closed = true;
-					goto(resolve(`app/exams/${examId}/results`), { replaceState: true });
+					goto(resolve(`app/exams/${examId}/results`), { replace: true });
 					return true;
 				}
 				if (error instanceof ApiError && error.code === 'exam_abandoned') {
@@ -241,6 +242,56 @@
 			leaveFailed = true;
 		}
 	}
+
+	// ---- Submitting ------------------------------------------------------------------------
+	// The page submits by itself when the clock runs out; the server does not enforce time.
+	let submitState = $state<'idle' | 'submitting' | 'done' | 'error'>('idle');
+	let submitError = $state('');
+
+	async function submit(reason: 'submit' | 'time-up') {
+		if (submitState === 'submitting' || submitState === 'done') return;
+		submitState = 'submitting';
+		submitError = '';
+		// No more saves: a save landing after the submit would only be refused.
+		closed = true;
+		clearTimeout(saveTimer);
+		while (saving) await saving;
+		const { answers: final } = progressNow();
+		try {
+			await submitExam(examId, {
+				answers: final,
+				msLeft: timerOn ? Math.min(liveMs(), examSeconds * 1000) : null,
+				reason
+			});
+			submitState = 'done';
+			// The dashboard and new exam page read the usage and latest result from here.
+			refreshMe().catch(() => {});
+			if (reason === 'submit') {
+				await goto(resolve(`app/exams/${examId}/results`), { replace: true });
+			}
+		} catch (error) {
+			if (error instanceof ApiError && error.code === 'exam_abandoned') {
+				location.reload();
+				return;
+			}
+			closed = false;
+			submitState = 'error';
+			submitError =
+				error instanceof ApiError
+					? error.message
+					: 'Something went wrong. Your answers are still here, so try again.';
+		}
+	}
+
+	// Time up: submit what is shaded, at once and only once.
+	$effect(() => {
+		if (!timeUp) return;
+		untrack(() => {
+			// The time-up dialog replaces whatever was open.
+			submitOpen = leaveOpen = sheetOpen = false;
+			submit('time-up');
+		});
+	});
 
 	// ---- Actions -------------------------------------------------------------------------
 	function go(index: number) {
@@ -630,12 +681,28 @@
 		? `You have ${unanswered} unanswered question${unanswered === 1 ? '' : 's'}. Once you submit, you can't change your answers.`
 		: "You answered every question. Once you submit, you can't change your answers."}
 >
+	{#if submitState === 'error' && !timeUp}
+		<p class="text-sm text-destructive" role="alert">{submitError}</p>
+	{/if}
 	{#snippet actions()}
-		<Button variant="outline" class="h-11 rounded-full px-5" onclick={() => (submitOpen = false)}>
+		<Button
+			variant="outline"
+			class="h-11 rounded-full px-5"
+			onclick={() => (submitOpen = false)}
+			disabled={submitState === 'submitting'}
+		>
 			Keep going
 		</Button>
-		<Button class="h-11 rounded-full px-5" href={resolve(`app/exams/${examId}/results`)}>
-			Submit
+		<Button
+			class="h-11 rounded-full px-5"
+			onclick={() => submit('submit')}
+			disabled={submitState === 'submitting'}
+		>
+			{submitState === 'submitting'
+				? 'Submitting…'
+				: submitState === 'error'
+					? 'Try again'
+					: 'Submit'}
 		</Button>
 	{/snippet}
 </Modal>
@@ -672,12 +739,23 @@
 	open={timeUp}
 	dismissable={false}
 	title="Time's up"
-	description="Your answers were submitted. You answered {answeredCount} of {items.length} questions."
+	description={submitState === 'done'
+		? `Your answers were submitted. You answered ${answeredCount} of ${items.length} questions.`
+		: `Submitting your answers. You answered ${answeredCount} of ${items.length} questions.`}
 >
+	{#if submitState === 'error'}
+		<p class="text-sm text-destructive" role="alert">{submitError}</p>
+	{/if}
 	{#snippet actions()}
-		<Button class="h-11 rounded-full px-5" href={resolve(`app/exams/${examId}/results`)}>
-			See results <ArrowRight data-icon="inline-end" />
-		</Button>
+		{#if submitState === 'error'}
+			<Button class="h-11 rounded-full px-5" onclick={() => submit('time-up')}>Try again</Button>
+		{:else if submitState === 'done'}
+			<Button class="h-11 rounded-full px-5" href={resolve(`app/exams/${examId}/results`)}>
+				See results <ArrowRight data-icon="inline-end" />
+			</Button>
+		{:else}
+			<Button class="h-11 rounded-full px-5" disabled>Submitting…</Button>
+		{/if}
 	{/snippet}
 </Modal>
 

@@ -21,7 +21,7 @@
 
 	// Already submitted (another tab, or the back button after submitting): show its results.
 	$effect(() => {
-		if (code === 'exam_done') goto(resolve(`app/exams/${examId}/results`), { replaceState: true });
+		if (code === 'exam_done') goto(resolve(`app/exams/${examId}/results`), { replace: true });
 	});
 
 	const shell =
