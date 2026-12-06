@@ -137,12 +137,12 @@ The API reads environment variables. In dev it also reads `../.env` (the repo-ro
 | `TEST_DATABASE_URL` | tests | the `oplan_test` database in the compose Postgres |
 | `STATIC_DIR` | API | path to the SvelteKit build, absolute or relative to `api/`. Default `../web-app/build`; when the folder does not exist no pages are served (in dev Vite serves them) |
 | `CORS_ORIGINS` | API | dev only, default `http://localhost:5173` |
-| `CLERK_PUBLISHABLE_KEY` | API | the issuer is derived from it; also returned by `/api/public-config` |
+| `CLERK_PUBLISHABLE_KEY` | API | the issuer is derived from it; also written into every served page (and returned by `/api/public-config`) |
 | `CLERK_SECRET_KEY` | API | only for Clerk Backend API calls (deleting a user). Today it sits in `web-app/.env.local`; move it to `api/.env` |
 | `CLERK_ISSUER` | API | optional override of the derived issuer |
 | `CLERK_AUTHORIZED_PARTIES` | API | comma list: `https://oplanaral.tech,https://www.oplanaral.tech,http://localhost:5173,http://localhost:8000` |
 | `CLERK_JWT_LEEWAY_SECONDS` | API | default 5 |
-| `TURNSTILE_SITE_KEY` | API | returned by `/api/public-config` |
+| `TURNSTILE_SITE_KEY` | API | written into every served page (and returned by `/api/public-config`) |
 | Turnstile secret key | API | same variable name as in the repo-root `.env` (the `..._SECRET_KEY` next to `TURNSTILE_SITE_KEY`) |
 | `TURNSTILE_ALLOWED_HOSTNAMES` | API | comma list: `oplanaral.tech,www.oplanaral.tech,localhost` |
 | `FIGURES_BASE_URL` | API, loader | `https://figures.oplanaral.tech` |
@@ -160,9 +160,9 @@ Frontend (`web-app`):
 | Name | Notes |
 |---|---|
 | `VITE_API_URL` | default `/api` (same origin). Only set when pointing dev at another API |
-| `VITE_CLERK_PUBLISHABLE_KEY` | dev fallback only. In production the key comes from `/api/public-config`, so the Docker build needs no keys |
+| `VITE_CLERK_PUBLISHABLE_KEY` | dev fallback only. In production the key comes from the page the API serves, so the Docker build needs no keys |
 
-**Decision: runtime public config.** The Clerk publishable key and the Turnstile site key are public, but the repo rules forbid committing key strings, and Heroku container builds cannot read config vars at build time. So the server returns them from `GET /api/public-config` and the same image works in every environment.
+**Decision: runtime public config.** The Clerk publishable key and the Turnstile site key are public, but the repo rules forbid committing key strings, and Heroku container builds cannot read config vars at build time. So the server writes them into every page it serves, as an inline `<script type="application/json" id="oplan-public-config">` data block that the app reads before it starts Clerk (no round trip first), and the same image works in every environment. `GET /api/public-config` returns the same JSON for pages without the block (the Vite dev server's). Pages that load Clerk also get a preconnect to Clerk's Frontend API and a preload of the pinned clerk-js (plus the sign-in screens on the log-in pages), from the paths the build writes to `clerk-scripts.json`.
 
 ---
 
@@ -635,7 +635,7 @@ interface Usage { usedToday: number; dailyLimit: number; left: number; resetsAt:
 | Method and path | Auth | Request | Response | Errors |
 |---|---|---|---|---|
 | `GET /api/health` | public | none | `{status:'ok', db:'ok'\|'down', version}` | 503 if the database is down |
-| `GET /api/public-config` | public | none | `{clerkPublishableKey, turnstileSiteKey, figuresBaseUrl}`, `Cache-Control: max-age=300` | none |
+| `GET /api/public-config` | public | none | `{clerkPublishableKey, turnstileSiteKey, figuresBaseUrl}`, `Cache-Control: max-age=300`. Served pages carry the same JSON inline; this is the fallback for the dev server | none |
 | `GET /api/catalog` | public | none | `{levels:[{slug,name,isOpen,subjects:[{slug,name,short,isFigureOnly,topics:[{slug,name}]}]}], questionCounts, dailyLimit, minutesPerQuestion}`, cacheable | none |
 | `GET /api/me` | user | none | `{role:'student'\|'admin', isTestAccount, settings:{defaultCount, timerOnByDefault}, usage: Usage, examCount}` | 401 |
 | `PATCH /api/me/settings` | user | `Partial<{defaultCount, timerOnByDefault}>` | `settings` | 401, 422 |

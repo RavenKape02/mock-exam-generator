@@ -62,8 +62,10 @@ Not needed on Heroku: `STATIC_DIR` (the image sets it), `CORS_ORIGINS` (CORS is 
 production), `CLERK_ISSUER` (derived from the publishable key), and the loader's
 `BANK_DIR`, `R2_BUCKET`, `WRANGLER_BIN`.
 
-The pages need no build-time keys. They read the Clerk and Turnstile keys from
-`GET /api/public-config`, so the same image works with any config.
+The pages need no build-time keys. The API writes the Clerk and Turnstile keys into each
+page it serves (an inline `oplan-public-config` JSON block, read before Clerk starts) and
+preloads Clerk's scripts in the pages that use them, so the same image works with any
+config. `GET /api/public-config` returns the same JSON, for the dev server's pages.
 
 ## 3. Deploy
 

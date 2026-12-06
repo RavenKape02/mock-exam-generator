@@ -1,7 +1,8 @@
 # One image for Heroku: FastAPI serves the JSON API under /api and the built SvelteKit
 # pages from the same origin (docs/BACKEND_PLAN.md, section 13; runbook in docs/DEPLOY.md).
 # No key or secret is baked in: the app reads everything from config vars at runtime, and
-# the pages fetch their public keys from GET /api/public-config.
+# the API writes the public keys into every page it serves (an inline oplan-public-config
+# block; GET /api/public-config has the same JSON for the dev server).
 
 # --- 1. Build the web app (static pages) ------------------------------------------------
 FROM oven/bun:1.3 AS web
