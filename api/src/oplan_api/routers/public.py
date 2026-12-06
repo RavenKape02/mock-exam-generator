@@ -25,11 +25,7 @@ CATALOG_TTL_SECONDS = 60.0
 def public_config(settings: AppSettings, response: Response) -> PublicConfig:
     """The Clerk publishable key, the Turnstile site key and the figures base URL."""
     response.headers["Cache-Control"] = PUBLIC_CACHE
-    return PublicConfig(
-        clerk_publishable_key=settings.clerk_publishable_key,
-        turnstile_site_key=settings.turnstile_site_key,
-        figures_base_url=settings.figures_base_url,
-    )
+    return PublicConfig.from_settings(settings)
 
 
 @router.get("/catalog")

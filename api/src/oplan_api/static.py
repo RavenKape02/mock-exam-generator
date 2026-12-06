@@ -19,25 +19,28 @@ Files under ``_app/immutable/`` have content hashes in their names, so they are
 cached for a year; everything else (the pages above all) is ``no-cache``, so a
 new deploy shows up on the next load.
 
-Pages other than the landing page also send ``Link: <clerk host>; rel=preconnect``
-when a Clerk key is set. Every app and log-in page loads Clerk from its Frontend
-API host, which the page only learns after ``/api/public-config``; the header lets
-the browser open that connection while the app's own scripts are still loading.
+Every HTML page gets the public config (the same JSON as ``/api/public-config``)
+written into its ``<head>`` as ``<script type="application/json"
+id="oplan-public-config">``, so the app has the Clerk and Turnstile keys without
+a round trip before it can start Clerk. It is data, not a script the browser
+runs, and ``<``, ``>`` and ``&`` are escaped so no value can end the tag.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import mimetypes
 from dataclasses import dataclass
 from pathlib import Path
 
 from fastapi import FastAPI
-from starlette.responses import FileResponse
+from starlette.responses import FileResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from oplan_api.auth.clerk import issuer_from_publishable_key
 from oplan_api.config import Settings
+from oplan_api.schemas.public import PublicConfig
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +52,10 @@ PAGE_METHODS = frozenset({"GET", "HEAD"})
 IMMUTABLE_DIR = ("_app", "immutable")
 CACHE_IMMUTABLE = "public, max-age=31536000, immutable"
 CACHE_REVALIDATE = "no-cache"
+HTML_HEAD = b"<head>"
+CONFIG_ELEMENT_ID = "oplan-public-config"
+# JSON is safe inside <script> once nothing in it can close the tag or open a comment.
+JSON_ESCAPES = str.maketrans({"<": r"\u003c", ">": r"\u003e", "&": r"\u0026"})
 
 # Fixed types for what a SvelteKit build holds. mimetypes alone is not enough:
 # on Windows it reads the registry, which can map .js to text/plain, and with
@@ -91,19 +98,51 @@ def media_type_for(path: Path) -> str:
     return guessed or "application/octet-stream"
 
 
+def config_script(config: PublicConfig) -> str:
+    """The public config as an inline JSON data block (never run as a script)."""
+    data = json.dumps(config.model_dump(mode="json"), separators=(",", ":"), ensure_ascii=True)
+    return (
+        f'<script type="application/json" id="{CONFIG_ELEMENT_ID}">'
+        f"{data.translate(JSON_ESCAPES)}</script>"
+    )
+
+
+def with_head(page: bytes, extra: str) -> bytes:
+    """``page`` with ``extra`` added just inside its ``<head>``; unchanged without one."""
+    if not extra:
+        return page
+    at = page.find(HTML_HEAD)
+    if at < 0:
+        return page
+    end = at + len(HTML_HEAD)
+    return page[:end] + extra.encode() + page[end:]
+
+
 def is_api_path(url_path: str) -> bool:
     """True for ``/api`` and anything under it."""
     first = url_path.lstrip("/").split("/", 1)[0]
     return first == API_PREFIX
 
 
+def is_page(path: Path) -> bool:
+    """True for the build's HTML pages."""
+    return path.suffix.lower() == ".html"
+
+
 class StaticSite:
     """An ASGI app that serves the build in ``root`` and hands misses to ``fallback``."""
 
-    def __init__(self, root: Path, fallback: ASGIApp, preconnect: str | None = None) -> None:
+    def __init__(
+        self,
+        root: Path,
+        fallback: ASGIApp,
+        preconnect: str | None = None,
+        config: PublicConfig | None = None,
+    ) -> None:
         self.root = root.resolve()
         self.fallback = fallback
         self.preconnect = preconnect
+        self.head = config_script(config) if config else ""
 
     def _inside(self, relative: str) -> Path | None:
         """The resolved file for ``relative`` if it is a file inside the root, else None."""
@@ -146,8 +185,8 @@ class StaticSite:
     def headers(self, hit: StaticHit) -> dict[str, str]:
         """Caching for every file, and the Clerk preconnect for pages that load Clerk."""
         headers = {"Cache-Control": self.cache_control(hit)}
-        is_page = hit.path.suffix.lower() == ".html" and hit.path.name != INDEX_PAGE
-        if self.preconnect and is_page:
+        loads_clerk = is_page(hit.path) and hit.path.name != INDEX_PAGE
+        if self.preconnect and loads_clerk:
             headers["Link"] = f"<{self.preconnect}>; rel=preconnect; crossorigin"
         return headers
 
@@ -163,13 +202,31 @@ class StaticSite:
         if hit is None:
             await self.fallback(scope, receive, send)
             return
-        response = FileResponse(
+        response = self.page(hit, scope) if is_page(hit.path) else self.file(hit)
+        await response(scope, receive, send)
+
+    def file(self, hit: StaticHit) -> Response:
+        """A build file as it is on disk."""
+        return FileResponse(
             hit.path,
             status_code=hit.status,
             media_type=media_type_for(hit.path),
             headers=self.headers(hit),
         )
-        await response(scope, receive, send)
+
+    def page(self, hit: StaticHit, scope: Scope) -> Response:
+        """An HTML page with the public config written into its head."""
+        body = with_head(hit.path.read_bytes(), self.head)
+        response = Response(
+            body,
+            status_code=hit.status,
+            media_type=media_type_for(hit.path),
+            headers=self.headers(hit),
+        )
+        if scope["method"] == "HEAD":
+            # Content-Length already describes the page; HEAD sends it without the page.
+            response.body = b""
+        return response
 
 
 def static_root(settings: Settings) -> Path | None:
@@ -200,5 +257,8 @@ def mount_static(app: FastAPI, settings: Settings) -> None:
     if root is None:
         return
     app.router.default = StaticSite(
-        root, fallback=app.router.default, preconnect=clerk_origin(settings)
+        root,
+        fallback=app.router.default,
+        preconnect=clerk_origin(settings),
+        config=PublicConfig.from_settings(settings),
     )

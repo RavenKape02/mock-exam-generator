@@ -7,6 +7,7 @@ is never read.
 from __future__ import annotations
 
 import base64
+import json
 import logging
 from pathlib import Path
 
@@ -256,6 +257,102 @@ def test_everything_else_is_revalidated(site_client: TestClient, path: str) -> N
     response = site_client.get(path)
 
     assert response.headers["cache-control"] == CACHE_REVALIDATE
+
+
+# --- public config in every page ------------------------------------------------
+
+HEADED = "<!doctype html><html><head><title>log in</title></head><body></body></html>"
+CONFIG_TAG = '<script type="application/json" id="oplan-public-config">'
+
+
+@pytest.fixture
+def headed_build(build: Path) -> Path:
+    """The fake build with real ``<head>`` elements, as SvelteKit writes them."""
+    for name in ("login.html", "200.html"):
+        (build / name).write_text(HEADED, encoding="utf-8")
+    return build
+
+
+def config_in(page: str) -> dict[str, object]:
+    """The JSON of the page's inline config block."""
+    start = page.index(CONFIG_TAG) + len(CONFIG_TAG)
+    return json.loads(page[start : page.index("</script>", start)])
+
+
+@pytest.mark.parametrize("path", ["/login", "/app/exams/abc", "/nope"])
+def test_pages_carry_the_public_config_inside_their_head(headed_build: Path, path: str) -> None:
+    settings = make_settings(
+        static_dir=headed_build,
+        clerk_publishable_key=CLERK_KEY,
+        turnstile_site_key="1x00000000000000000000AA",
+        figures_base_url="https://figures.example.test",
+    )
+    with TestClient(create_app(settings)) as client:
+        page = client.get(path).text
+        api = client.get("/api/public-config").json()
+
+    assert page.startswith(f"<!doctype html><html><head>{CONFIG_TAG}")
+    assert (
+        config_in(page)
+        == api
+        == {
+            "clerkPublishableKey": CLERK_KEY,
+            "turnstileSiteKey": "1x00000000000000000000AA",
+            "figuresBaseUrl": "https://figures.example.test",
+        }
+    )
+
+
+def test_unset_keys_are_null_in_the_page(headed_build: Path) -> None:
+    client = TestClient(create_app(make_settings(static_dir=headed_build)))
+
+    config = config_in(client.get("/login").text)
+
+    assert config["clerkPublishableKey"] is None
+    assert config["turnstileSiteKey"] is None
+
+
+def test_no_config_value_can_close_the_tag(headed_build: Path) -> None:
+    hostile = "</script><script>alert(1)</script><!--&"
+    client = TestClient(
+        create_app(make_settings(static_dir=headed_build, turnstile_site_key=hostile))
+    )
+
+    page = client.get("/login").text
+
+    assert page.count("</script>") == 1
+    assert "<!--" not in page
+    assert config_in(page)["turnstileSiteKey"] == hostile
+
+
+def test_the_config_never_carries_secrets(headed_build: Path) -> None:
+    settings = make_settings(
+        static_dir=headed_build,
+        clerk_secret_key="sk_test_made-up",
+        turnstile_secret_key="0x-made-up",
+    )
+
+    page = TestClient(create_app(settings)).get("/login").text
+
+    assert "sk_test_made-up" not in page
+    assert "0x-made-up" not in page
+
+
+def test_head_of_a_page_counts_the_config(headed_build: Path) -> None:
+    client = TestClient(create_app(make_settings(static_dir=headed_build)))
+
+    full = client.get("/login")
+    head = client.head("/login")
+
+    assert head.status_code == 200
+    assert head.content == b""
+    assert head.headers["content-length"] == str(len(full.content))
+    assert len(full.content) > len(HEADED)
+
+
+def test_files_and_pages_without_a_head_are_served_as_built(site_client: TestClient) -> None:
+    assert site_client.get("/about").text == ABOUT
+    assert site_client.get("/figures/sample.svg").text == "<svg/>"
 
 
 # --- Clerk preconnect --------------------------------------------------------------
