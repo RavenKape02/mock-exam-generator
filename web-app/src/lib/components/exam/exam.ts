@@ -140,49 +140,173 @@ export function pretendAnswers(items: ExamItem<Question>[]): Record<string, stri
 }
 
 // ---------------------------------------------------------------------------
-// Text: bank stems carry a little markup (**underlined words**, \text{CO}_2, \{ \}).
-// No math library: turn it into plain segments.
+// Text: bank questions carry a little markup: underlined words (<u>…</u> or **…**), sub- and
+// superscripts, and simple LaTeX between dollar signs ($\frac{1}{3}$, $x^{2}$, $44^{\circ}$).
+// No math library ships: it all becomes plain text segments.
 // ---------------------------------------------------------------------------
 
 export interface TextSegment {
 	text: string;
 	underline?: boolean;
 	sub?: boolean;
+	sup?: boolean;
+}
+
+const SYMBOLS: Record<string, string> = {
+	times: '×',
+	div: '÷',
+	cdot: '·',
+	pm: '±',
+	mp: '∓',
+	neq: '≠',
+	ne: '≠',
+	leq: '≤',
+	le: '≤',
+	geq: '≥',
+	ge: '≥',
+	lt: '<',
+	gt: '>',
+	approx: '≈',
+	infty: '∞',
+	pi: 'π',
+	theta: 'θ',
+	alpha: 'α',
+	beta: 'β',
+	gamma: 'γ',
+	delta: 'δ',
+	Delta: 'Δ',
+	mu: 'μ',
+	angle: '∠',
+	triangle: '△',
+	ldots: '…',
+	dots: '…',
+	cdots: '⋯',
+	rightarrow: '→',
+	to: '→',
+	parallel: '∥',
+	perp: '⊥',
+	cong: '≅',
+	sim: '∼',
+	degree: '°',
+	circ: '°',
+	tau: 'τ',
+	square: '□',
+	mid: '|',
+	sin: 'sin',
+	cos: 'cos',
+	tan: 'tan',
+	csc: 'csc',
+	sec: 'sec',
+	cot: 'cot',
+	log: 'log',
+	ln: 'ln',
+	quad: ' ',
+	qquad: ' ',
+	left: '',
+	right: ''
+};
+
+/** The braced group (or single character) at `s[i]`, and the index after it. */
+function group(s: string, i: number): [string, number] {
+	if (s[i] !== '{') return [s[i] ?? '', i + 1];
+	let depth = 0;
+	for (let j = i; j < s.length; j++) {
+		if (s[j] === '{') depth++;
+		else if (s[j] === '}' && --depth === 0) return [s.slice(i + 1, j), j + 1];
+	}
+	return [s.slice(i + 1), s.length];
+}
+
+/** A fraction's part keeps brackets unless it is one plain term: (x + 1)/2, but 1/3. */
+const term = (x: string) => (/^[\w.°πθ-]+$/.test(x) ? x : `(${x})`);
+
+/** \frac{a}{b} becomes a/b, \sqrt{x} becomes √x and \text{x} becomes x; all can nest. */
+function fractionsAndRoots(s: string): string {
+	let out = '';
+	let i = 0;
+	while (i < s.length) {
+		const command =
+			/^\\(d?frac|sqrt|text|textrm|mathrm|textbf|mathbf|operatorname)(?![a-zA-Z])\s*/.exec(
+				s.slice(i)
+			);
+		if (!command) {
+			out += s[i++];
+			continue;
+		}
+		const [a, afterA] = group(s, i + command[0].length);
+		if (!command[1].endsWith('frac') && command[1] !== 'sqrt') {
+			// \text{…} and friends: just the text, which can hold groups (\mathrm{C_{12}H_{22}O_{11}}).
+			out += a;
+			i = afterA;
+			continue;
+		}
+		if (command[1] === 'sqrt') {
+			out += `√${term(cleanLatex(a))}`;
+			i = afterA;
+			continue;
+		}
+		let next = afterA;
+		while (s[next] === ' ') next++;
+		const [b, afterB] = group(s, next);
+		const fraction = `${term(cleanLatex(a))}/${term(cleanLatex(b))}`;
+		// A fraction right before a term gets brackets: (4/3)x, not 4/3x.
+		out += /^[\w(\\]/.test(s[afterB] ?? '') ? `(${fraction})` : fraction;
+		i = afterB;
+	}
+	return out;
 }
 
 function cleanLatex(s: string): string {
-	return s
-		.replace(/\\text\{([^}]*)\}/g, '$1')
-		.replace(/\\times/g, '×')
-		.replace(/\\div/g, '÷')
-		.replace(/\\leq?\b/g, '≤')
-		.replace(/\\geq?\b/g, '≥')
-		.replace(/\\([{}%$])/g, '$1');
+	return (
+		fractionsAndRoots(
+			s
+				// Some answers were saved with doubled backslashes (\\frac).
+				.replace(/\\{2,}(?=[a-zA-Z{}%$])/g, '\\')
+				.replace(/(?<!\\)\$([^$\n]+?)(?<!\\)\$/g, '$1')
+				.replace(/\^\s*\{\s*\\circ\s*\}|\^\s*\\circ(?![a-z])|\\circ(?=[A-Z])/g, '°')
+		)
+			// A combining overline on each character: AB with a bar for a line segment.
+			.replace(/\\overline\{([^{}]*)\}/g, (_, x: string) =>
+				[...x].map((c) => c + String.fromCharCode(0x305)).join('')
+			)
+			.replace(/\\xrightarrow\{([^{}]*)\}/g, ' →($1) ')
+			.replace(/\\([a-zA-Z]+)/g, (match, name: string) => SYMBOLS[name] ?? match)
+			.replace(/\\[,;:!]/g, ' ')
+			.replace(/\\([{}%$&#_ ])/g, '$1')
+	);
 }
 
-// "CO_2" becomes CO + subscript 2. Blanks such as "_____" are left alone.
-function splitSubscripts(text: string, underline: boolean, out: TextSegment[]) {
-	const parts = text.split(/(?<=[A-Za-z0-9)])_\{?([A-Za-z0-9]+)\}?/);
-	parts.forEach((part, i) => {
-		if (part) out.push({ text: part, underline, sub: i % 2 === 1 });
-	});
+// "CO_2", "H_2O" and "x^{2}" get a sub- or superscript: a braced group, a number or one letter.
+// Blanks such as "_____" are left alone.
+function splitScripts(text: string, underline: boolean, out: TextSegment[]) {
+	const parts = text.split(/(?<=[A-Za-z0-9)\]°])([_^])(?:\{([^{}]+)\}|(-?\d+|[A-Za-z]))/);
+	for (let i = 0; i < parts.length; i += 4) {
+		if (parts[i]) out.push({ text: parts[i], underline });
+		if (i + 1 >= parts.length) break;
+		const script = parts[i + 2] ?? parts[i + 3];
+		if (script) out.push({ text: script, underline, [parts[i + 1] === '^' ? 'sup' : 'sub']: true });
+	}
 }
 
 /** Paragraphs of segments. Single newlines stay inside a paragraph (shown with pre-line). */
 export function parseText(raw: string): TextSegment[][] {
-	return cleanLatex(raw)
+	const marked = raw
+		.replace(/<\/?u>/gi, '**')
+		.replace(/<sup>(.*?)<\/sup>/gi, '^{$1}')
+		.replace(/<sub>(.*?)<\/sub>/gi, '_{$1}');
+	return cleanLatex(marked)
 		.split(/\n{2,}/)
 		.map((para) => {
 			const out: TextSegment[] = [];
-			para.split(/\*\*/).forEach((chunk, i) => splitSubscripts(chunk, i % 2 === 1, out));
+			para.split(/\*\*/).forEach((chunk, i) => splitScripts(chunk, i % 2 === 1, out));
 			return out;
 		})
 		.filter((p) => p.length);
 }
 
 /**
- * A passage's own title wins. Otherwise the first paragraph is its title only when it is one short line wrapped in
- * quotes (straight or curly), e.g. "The Last Leaf". Anything else stays in the body.
+ * A passage's own title wins. Otherwise the first paragraph is its title only when it is one
+ * short line wrapped in quotes (straight or curly), e.g. "The Last Leaf". Anything else stays in the body.
  */
 export function passageParts(p: Passage): { title: string | null; body: string } {
 	if (p.title) return { title: p.title, body: p.text };
