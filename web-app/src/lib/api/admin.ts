@@ -1,7 +1,14 @@
 // The researcher's admin screens. Every call is checked on the server: only the Clerk ids in
 // ADMIN_CLERK_IDS get past 403.
 
-import type { ExamLevel, Question, QuestionKind, QuestionSource, SubjectSlug } from '#lib/types.js';
+import type {
+	ExamLevel,
+	Passage,
+	Question,
+	QuestionKind,
+	QuestionSource,
+	SubjectSlug
+} from '#lib/types.js';
 import { api } from './client.js';
 
 /** Questions per subject, per level; every subject of every level is listed, 0 when empty. */
@@ -117,4 +124,76 @@ export function listQuestions(
 	signal?: AbortSignal
 ): Promise<AdminQuestionPage> {
 	return api<AdminQuestionPage>('admin/questions', { query: { ...query }, signal });
+}
+
+/** What the batch check saw for a generated question. */
+export interface LlmCheck {
+	llm1Key: string;
+	/** The original labels in the order LLM 2 saw them (shuffled) */
+	llm2OptionOrder: string[];
+	/** The shuffled label LLM 2 picked */
+	llm2Choice: string | null;
+	/** That pick mapped back to the original option */
+	llm2Answer: string | null;
+	agreed: boolean;
+	attempt: number;
+	variantOf: string | null;
+	labelledAt: string | null;
+}
+
+/** One admin action on a question, with its state before and after. */
+export interface AuditEntry {
+	id: number;
+	actorId: string;
+	action: string;
+	before: Record<string, unknown> | null;
+	after: Record<string, unknown> | null;
+	createdAt: string;
+}
+
+export interface AdminQuestionDetail extends AdminQuestion {
+	passage: Passage | null;
+	usedInExams: number;
+	/** Pool questions only */
+	check: LlmCheck | null;
+	auditLog: AuditEntry[];
+}
+
+/** A full edit of a question's content. `key` must be one of the option labels. */
+export interface QuestionEdit {
+	topic: string;
+	stem: string;
+	/** 2 to 5 options, labels distinct letters A to E */
+	options: { label: string; text: string }[];
+	key: string;
+	/** null (or blank) for none: students then see "No explanation yet" */
+	explanation: string | null;
+}
+
+/** One question, removed and flagged ones included. */
+export function getQuestion(id: string, signal?: AbortSignal): Promise<AdminQuestionDetail> {
+	return api<AdminQuestionDetail>(`admin/questions/${encodeURIComponent(id)}`, { signal });
+}
+
+/** Save an edit and log it. Sending the question unchanged changes nothing. */
+export function updateQuestion(id: string, edit: QuestionEdit): Promise<AdminQuestion> {
+	return api<AdminQuestion>(`admin/questions/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		body: edit
+	});
+}
+
+/** Stop serving a question. Past exams and reviews keep it; `restoreQuestion` undoes it. */
+export function removeQuestion(id: string, reason?: string): Promise<void> {
+	return api<void>(`admin/questions/${encodeURIComponent(id)}`, {
+		method: 'DELETE',
+		body: reason ? { reason } : undefined
+	});
+}
+
+/** Undo a removal: the question gets back the status it had. 409 if it is not removed. */
+export function restoreQuestion(id: string): Promise<AdminQuestion> {
+	return api<AdminQuestion>(`admin/questions/${encodeURIComponent(id)}/restore`, {
+		method: 'POST'
+	});
 }
