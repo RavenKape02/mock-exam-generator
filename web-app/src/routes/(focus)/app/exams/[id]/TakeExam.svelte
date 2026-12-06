@@ -285,6 +285,37 @@
 		saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved yet' : 'Saved'
 	);
 
+	// ---- Screen reader announcements -----------------------------------------------------------
+	// The save note and the clock are visual only (the clock is not a live region, on purpose), so
+	// changes that matter are announced once: saves starting to fail or working again, and five
+	// minutes and one minute left while the timer is on.
+	let announcement = $state('');
+	let lastSettled: 'saved' | 'error' = 'saved';
+	$effect(() => {
+		if (saveState === 'saving') return; // a retry in flight changes nothing yet
+		if (saveState === 'error' && lastSettled !== 'error') {
+			announcement = 'Your answers are not saved yet. Check your connection.';
+		} else if (saveState === 'saved' && lastSettled === 'error') {
+			announcement = 'Your answers are saved.';
+		}
+		lastSettled = saveState;
+	});
+	const TIME_WARNINGS = [
+		{ seconds: 300, text: 'Five minutes left.' },
+		{ seconds: 60, text: 'One minute left.' }
+	];
+	const warned: number[] = []; // marks already announced (plain: nothing renders from it)
+	$effect(() => {
+		if (!timerOn || timeUp) return;
+		for (const { seconds, text } of TIME_WARNINGS) {
+			// Not on load: an exam resumed with less time left than the mark says nothing for it.
+			if (secondsLeft <= seconds && startSeconds > seconds && !warned.includes(seconds)) {
+				warned.push(seconds);
+				announcement = text;
+			}
+		}
+	});
+
 	async function saveAndLeave() {
 		leaving = true;
 		leaveFailed = false;
@@ -458,6 +489,7 @@
 {/snippet}
 
 <div class="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
+	<p class="sr-only" aria-live="polite">{announcement}</p>
 	<!-- Top bar: exam name, subjects, clock -->
 	<header
 		class="sticky top-0 z-30 flex-none bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-md"
