@@ -11,7 +11,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { ApiError } from '#lib/api/client.js';
 	import { loadCatalog } from '#lib/api/catalog.svelte.js';
-	import { getMe } from '#lib/api/me.js';
+	import { account, loadMe } from '#lib/state/account.svelte.js';
 	import { getClerk } from '#lib/auth/clerk.js';
 	import { sendToLogin } from '#lib/auth/login.js';
 	import { cn } from '#lib/utils.js';
@@ -42,7 +42,11 @@
 				sendToLogin();
 				return;
 			}
-			if (admin && (await getMe()).role !== 'admin') {
+			account.email = clerk.user.primaryEmailAddress?.emailAddress ?? null;
+			// The account menu shows the admin link from /me. Students need not wait for it.
+			const me = loadMe();
+			if (!admin) me.catch(() => {});
+			if (admin && (await me).role !== 'admin') {
 				status = 'forbidden';
 				return;
 			}
