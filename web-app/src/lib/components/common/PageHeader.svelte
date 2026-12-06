@@ -1,7 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { cn } from '#lib/utils.js';
-	import { headerAlreadyShown } from './page-header.js';
+	import { gateHeaderShownFor } from './page-header.js';
 
 	interface Props {
 		title: string;
@@ -12,15 +11,15 @@
 
 	let { title, description, actions }: Props = $props();
 
-	// The auth gate showed this heading while it checked the session: take its place as it is.
-	const reveal = !headerAlreadyShown();
+	// When the auth gate showed this heading while it checked the session, the entrance carries on
+	// from where the gate's copy had got to (a negative delay starts it partway; once past its end
+	// the heading simply shows).
+	const shownFor = gateHeaderShownFor();
 </script>
 
 <header
-	class={cn(
-		'mx-1 mt-2 mb-5 flex flex-wrap items-end justify-between gap-4 md:mb-6',
-		reveal && 'reveal'
-	)}
+	class="reveal mx-1 mt-2 mb-5 flex flex-wrap items-end justify-between gap-4 md:mb-6"
+	style:animation-delay={shownFor === null ? undefined : `-${Math.round(shownFor)}ms`}
 >
 	<div class="min-w-0">
 		<h1

@@ -38,15 +38,18 @@
 	let message = $state('');
 
 	const head = $derived(page.data.head);
-	// True only while the page renders in place of the heading drawn below.
-	let headerPainted = false;
+	// When the heading below was drawn, and, only while the page renders in its place, how long
+	// it had been on screen: the page's own heading carries on its entrance from there.
+	let headShownAt = performance.now();
+	let headShownFor: number | null = null;
 	setGateHeader({
-		get painted() {
-			return headerPainted;
+		get shownFor() {
+			return headShownFor;
 		}
 	});
 
 	async function check() {
+		if (status !== 'checking') headShownAt = performance.now();
 		status = 'checking';
 		// Pages read topic names from the catalog while they render (high school has no built-in
 		// list), so it loads before the page shows. It is public, so it loads alongside Clerk.
@@ -68,11 +71,11 @@
 				return;
 			}
 			await catalogReady;
-			headerPainted = !!head;
+			headShownFor = head ? performance.now() - headShownAt : null;
 			status = 'ready';
 			preloadAllPages();
 			await tick();
-			headerPainted = false;
+			headShownFor = null;
 		} catch (error) {
 			// No session: already on its way to the log-in page. (A token the server refused is
 			// `session_rejected` and shows as an error, since logging in again would loop.)
