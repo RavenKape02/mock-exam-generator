@@ -4,6 +4,7 @@ import type { PageLoad } from './$types';
 export const load: PageLoad = () => ({
 	head: {
 		title: 'Overview',
-		description: 'Where the question bank, the ready pool and the generation runs stand today.'
+		description:
+			"Where the question bank, the ready pool, the generation runs and students' reports stand today."
 	}
 });

@@ -14,7 +14,7 @@
 <svelte:head>
 	<meta
 		name="description"
-		content="Oplan Aral researcher view: the question bank, the ready pool of checked questions, and generation runs."
+		content="Oplan Aral researcher view: the question bank, the ready pool of checked questions, generation runs and students' question reports."
 	/>
 </svelte:head>
 

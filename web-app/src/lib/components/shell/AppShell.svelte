@@ -9,8 +9,10 @@
 	import Settings from '@lucide/svelte/icons/settings';
 	import Logo from '#lib/components/brand/Logo.svelte';
 	import AccountMenu from './AccountMenu.svelte';
-	import { NAV, activeIndex, type ShellVariant } from './nav.js';
+	import { NAV, activeIndex, type NavItem, type ShellVariant } from './nav.js';
 	import { theme } from '#lib/state/theme.svelte.js';
+	import { account } from '#lib/state/account.svelte.js';
+	import { loadOpenReports } from '#lib/state/reports.svelte.js';
 	import { cn } from '#lib/utils.js';
 
 	interface Props {
@@ -25,6 +27,18 @@
 	const home = $derived(variant === 'admin' ? 'admin' : 'app');
 
 	onMount(() => theme.sync());
+
+	// The admin rail shows how many reports are open; ask once the account is known to be an admin.
+	$effect(() => {
+		if (variant === 'admin' && account.me?.role === 'admin') void loadOpenReports();
+	});
+
+	/** An item's count when there is one to show (never 0). */
+	const countOf = (item: NavItem) => {
+		const n = item.badge?.() ?? null;
+		return n ? n : null;
+	};
+	const countText = (n: number) => (n > 99 ? '99+' : String(n));
 
 	// From 768px the main area scrolls on its own: smooth it with Lenis, and start each new page at
 	// the top (SvelteKit only resets the window). Back/forward keeps the browser's position.
@@ -62,6 +76,7 @@
 			{/if}
 			{#each items as item, i (item.path)}
 				{@const Icon = item.icon}
+				{@const count = countOf(item)}
 				<a
 					href={item.href}
 					class={cn(
@@ -70,14 +85,20 @@
 							? 'text-sidebar-primary-foreground'
 							: 'text-sidebar-foreground hover:text-sidebar-accent-foreground'
 					)}
-					aria-label={item.label}
+					aria-label={count ? `${item.label}, ${item.badgeLabel?.(count) ?? count}` : item.label}
 					aria-current={i === active ? 'page' : undefined}
 				>
 					<Icon class="relative z-10 size-[18px]" strokeWidth={1.8} />
+					{#if count}
+						<span
+							class="absolute -top-0.5 -right-1 z-20 grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-xs leading-none font-semibold text-background tabular ring-2 ring-sidebar"
+							aria-hidden="true">{countText(count)}</span
+						>
+					{/if}
 					<span
 						class="pointer-events-none absolute top-1/2 left-[calc(100%+20px)] z-50 -translate-x-1.5 -translate-y-1/2 rounded-lg bg-sidebar px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-white opacity-0 shadow-lg transition duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100"
 					>
-						{item.label}
+						{item.label}{count ? ` · ${item.badgeLabel?.(count) ?? count}` : ''}
 					</span>
 				</a>
 			{/each}
@@ -130,9 +151,13 @@
 		class="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden print:hidden"
 		aria-label="Main"
 	>
-		<ul class="mx-auto grid max-w-md grid-cols-4">
+		<ul
+			class="mx-auto grid max-w-md"
+			style:grid-template-columns="repeat({items.length}, minmax(0, 1fr))"
+		>
 			{#each items as item, i (item.path)}
 				{@const Icon = item.icon}
+				{@const count = countOf(item)}
 				<li>
 					<a
 						href={item.href}
@@ -144,13 +169,23 @@
 					>
 						<span
 							class={cn(
-								'grid h-7 w-12 place-items-center rounded-full transition-colors duration-150',
+								'relative grid h-7 w-12 place-items-center rounded-full transition-colors duration-150',
 								i === active && 'bg-brand-soft'
 							)}
 						>
 							<Icon class="size-[18px]" strokeWidth={1.9} />
+							{#if count}
+								<span
+									class="absolute -top-1 right-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-xs leading-none font-semibold text-background tabular ring-2 ring-card"
+									aria-hidden="true">{countText(count)}</span
+								>
+							{/if}
 						</span>
-						{item.short}
+						<span>
+							{item.short}{#if count}<span class="sr-only"
+									>, {item.badgeLabel?.(count) ?? count}</span
+								>{/if}
+						</span>
 					</a>
 				</li>
 			{/each}

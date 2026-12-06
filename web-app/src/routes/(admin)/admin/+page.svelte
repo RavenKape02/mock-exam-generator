@@ -11,6 +11,7 @@
 	import { Separator } from '#lib/components/ui/separator/index.js';
 	import { getOverview, type LevelCounts } from '#lib/api/admin.js';
 	import { resource } from '#lib/api/resource.svelte.js';
+	import { setOpenReports } from '#lib/state/reports.svelte.js';
 	import { LEVELS, LEVEL_ORDER } from '#lib/data/levels.js';
 	import type { SubjectSlug } from '#lib/types.js';
 	import { formatDate, formatNumber, runLabel } from '#lib/components/admin/format.js';
@@ -18,7 +19,12 @@
 
 	let { data: pageData }: PageProps = $props();
 
-	const overview = resource((signal) => getOverview(signal));
+	// The overview's open-report count also updates the Reports badge in the navigation.
+	const overview = resource(async (signal) => {
+		const loaded = await getOverview(signal);
+		setOpenReports(loaded.openReports);
+		return loaded;
+	});
 	const data = $derived(overview.current);
 
 	/** Each level's subjects in the order the API lists them (the level's own order), with a total. */
@@ -221,6 +227,39 @@
 				Plus {data.studentStats.testAccounts} RQ3 test
 				{data.studentStats.testAccounts === 1 ? 'account' : 'accounts'}, not counted in sign-ups.
 			</p>
+		</section>
+
+		<section
+			class="{linkCard} reveal md:col-span-2 lg:col-span-12"
+			style="--i: 5"
+			aria-labelledby="reports-title"
+		>
+			<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+				<div class="min-w-0 flex-1">
+					<h2 id="reports-title" class="text-sm font-semibold tracking-[-0.01em]">
+						<a href={resolve('admin/reports')} class={stretchedLink}>Reports</a>
+					</h2>
+					<p class="mt-1 max-w-[60ch] text-xs text-muted-foreground">
+						{data.openReports
+							? 'Questions students think are wrong or unclear, waiting for a look.'
+							: 'No open reports. Questions students report from their answer review show up here.'}
+					</p>
+				</div>
+				<div class="flex items-center gap-4">
+					<p class="flex items-baseline gap-2">
+						<CountUp
+							value={data.openReports}
+							class="text-[clamp(1.5rem,4vw,2rem)] leading-none font-semibold tracking-[-0.035em]"
+						/>
+						<span class="text-xs text-muted-foreground">
+							open {data.openReports === 1 ? 'report' : 'reports'}
+						</span>
+					</p>
+					<span class="flex items-center gap-1 text-xs text-muted-foreground" aria-hidden="true">
+						Review <ArrowUpRight class="size-3.5" />
+					</span>
+				</div>
+			</div>
 		</section>
 	</div>
 {/if}
