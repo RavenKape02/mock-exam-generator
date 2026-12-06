@@ -71,10 +71,7 @@ class SeenQuestion(Base):
     """
 
     __tablename__ = "seen_questions"
-    __table_args__ = (
-        CheckConstraint("times_seen >= 1", name="times_seen"),
-        Index("seen_questions_recent_idx", "user_id", "last_seen_at"),
-    )
+    __table_args__ = (CheckConstraint("times_seen >= 1", name="times_seen"),)
 
     user_id: Mapped[str] = mapped_column(
         Text, ForeignKey("users.clerk_id", ondelete="CASCADE"), primary_key=True
