@@ -5,7 +5,8 @@
 	//
 	// While it checks, it draws the page's fixed heading (`head` from the page's +page.ts) above a
 	// skeleton, so the page's top paints at once instead of after Clerk and /api/me. That heading
-	// is the same for everyone; nothing from the account shows until the check has passed.
+	// is the same for everyone; nothing from the account shows until the check has passed. Admin
+	// pages draw it only where an admin last signed in (see below).
 	import type { Snippet } from 'svelte';
 	import { onMount, tick } from 'svelte';
 	import { page } from '$app/state';
@@ -16,7 +17,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { ApiError } from '#lib/api/client.js';
 	import { loadCatalog } from '#lib/api/catalog.svelte.js';
-	import { account, loadMe } from '#lib/state/account.svelte.js';
+	import { account, lastSignedInAsAdmin, loadMe } from '#lib/state/account.svelte.js';
 	import { getClerk } from '#lib/auth/clerk.js';
 	import { sendToLogin } from '#lib/auth/login.js';
 	import { preloadAllPages } from '#lib/navigation/preload.js';
@@ -37,7 +38,11 @@
 	let status = $state<'checking' | 'ready' | 'forbidden' | 'error'>('checking');
 	let message = $state('');
 
-	const head = $derived(page.data.head);
+	// An admin page draws its heading early only on a browser an admin last signed in on, so a
+	// student or a signed-out visitor never sees one (they get the skeleton, then the no-access
+	// card or the log-in page).
+	const adminHint = lastSignedInAsAdmin();
+	const head = $derived(!admin || adminHint ? page.data.head : undefined);
 	// When the heading below was drawn, and, only while the page renders in its place, how long
 	// it had been on screen: the page's own heading carries on its entrance from there.
 	let headShownAt = performance.now();

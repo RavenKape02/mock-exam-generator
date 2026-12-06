@@ -8,7 +8,7 @@
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import { getClerk } from '#lib/auth/clerk.js';
-	import { account, initialsOf } from '#lib/state/account.svelte.js';
+	import { account, forgetAdmin, initialsOf } from '#lib/state/account.svelte.js';
 	import { theme } from '#lib/state/theme.svelte.js';
 	import type { ShellVariant } from './nav.js';
 	import { cn } from '#lib/utils.js';
@@ -34,6 +34,7 @@
 	// this visit kept in memory (the user's /me, their exams).
 	async function signOut() {
 		signingOut = true;
+		forgetAdmin();
 		try {
 			const clerk = await getClerk();
 			await clerk.signOut();

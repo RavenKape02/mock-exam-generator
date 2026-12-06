@@ -19,7 +19,7 @@
 	import { deleteAccount, updateSettings, type UserSettings } from '#lib/api/me.js';
 	import { resource } from '#lib/api/resource.svelte.js';
 	import { QUESTION_COUNTS } from '#lib/data/subjects.js';
-	import { account, loadMe, setMe } from '#lib/state/account.svelte.js';
+	import { account, forgetAdmin, loadMe, setMe } from '#lib/state/account.svelte.js';
 	import { theme } from '#lib/state/theme.svelte.js';
 	import { cn } from '#lib/utils.js';
 	import type { PageProps } from './$types';
@@ -91,6 +91,7 @@
 			deleteError = failure(error);
 			return;
 		}
+		forgetAdmin();
 		try {
 			// The Clerk user is gone already; this clears the session in this browser.
 			await (await getClerk()).signOut();
