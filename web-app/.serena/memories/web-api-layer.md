@@ -7,4 +7,4 @@ All web-app screens now call the FastAPI backend (camelCase JSON, error envelope
 - Pattern: route `+page.svelte` is a loader (skeleton / `LoadError` with `heading` + notFound / Empty states) that renders a data component in `{#key}`: TakeExam.svelte, ExamResults.svelte, ExamReview.svelte.
 - `lib/state/account.svelte.ts` (me, refreshMe, setMe), `lib/state/level.svelte.ts` (studyLevel) + `components/student/LevelSwitch.svelte`.
 - TakeExam: 1.5 s debounced autosave, 30 s periodic, keepalive save on hidden/beforeNavigate; submit waits for in-flight save; time-up auto-submits.
-- Prototype leftovers still present for slice 14: buildExam, pretendAnswers, finishedExam, NEW_EXAM_ID, preview.ts/previewEmpty, mock admin data, "Skip to time up".
+- Slice 14 removed the prototype leftovers (mock.ts, questions.ts, figures.ts, preview.ts, prototype.svelte.ts, the skip-to-time-up control, the login admin shortcut, verify-email and forgot-password). Theme state is `lib/state/theme.svelte.ts`.

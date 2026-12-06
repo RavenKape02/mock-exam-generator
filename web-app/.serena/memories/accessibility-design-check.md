@@ -3,7 +3,7 @@
 Panel feedback: the study (Ch 3, Experiment 3) checks every screen with Google Lighthouse (mobile), axe-core
 (WCAG 2.0/2.1/2.2 A+AA) and HTML_CodeSniffer via Pa11y (WCAG 2 AA), at 375px light, 1280px light, 1280px dark,
 reduced motion on, after the page settles. Pass = Lighthouse a11y/perf/best-practices >= 90, 0 axe violations,
-0 HTMLCS errors. SEO is not counted (prototype is noindex on purpose: static/robots.txt + _headers).
+0 HTMLCS errors. SEO is not counted (the app is noindex on purpose: `<meta name="robots">` in app.html + the API's X-Robots-Tag header).
 The 404 page gets axe/HTMLCS only (Lighthouse cannot score a 404 status).
 Audit scripts live outside the repo (session scratchpad); serve with `bun run build` + `bun run preview --port 4173`.
 
