@@ -70,9 +70,10 @@ function url(path: string, query?: Record<string, QueryValue>): string {
 	return `${API_BASE}/${path.replace(/^\/+/, '')}${search ? `?${search}` : ''}`;
 }
 
-async function sessionToken(): Promise<string | null> {
+/** The session token; `fresh` skips Clerk's cached one and asks for a new one. */
+async function sessionToken(fresh = false): Promise<string | null> {
 	const clerk = await getClerk();
-	return (await clerk.session?.getToken()) ?? null;
+	return (await clerk.session?.getToken(fresh ? { skipCache: true } : undefined)) ?? null;
 }
 
 async function errorBody(response: Response): Promise<ApiErrorBody> {
@@ -94,8 +95,9 @@ async function errorBody(response: Response): Promise<ApiErrorBody> {
 /**
  * Call the API and return the parsed JSON (undefined for 204 No Content).
  *
- * With no Clerk session, the user goes to the log-in page. Every failure throws an `ApiError`;
- * a 401 from the server despite a fresh token has the code `session_rejected`.
+ * With no Clerk session, the user goes to the log-in page. Every failure throws an `ApiError`.
+ * A 401 is tried once more with a newly minted token (the cached one may have expired on the
+ * way, say while the server restarted); a 401 despite that has the code `session_rejected`.
  */
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
 	const { method = 'GET', body, query, auth = true, keepalive, signal } = options;
@@ -115,18 +117,29 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 		headers.set('Authorization', `Bearer ${token}`);
 	}
 
-	let response: Response;
-	try {
-		response = await fetch(url(path, query), {
-			method,
-			headers,
-			body: body === undefined ? undefined : JSON.stringify(body),
-			keepalive,
-			signal
-		});
-	} catch (error) {
-		if (signal?.aborted) throw error;
-		throw new ApiError(0, NETWORK_ERROR);
+	async function send(): Promise<Response> {
+		try {
+			return await fetch(url(path, query), {
+				method,
+				headers,
+				body: body === undefined ? undefined : JSON.stringify(body),
+				keepalive,
+				signal
+			});
+		} catch (error) {
+			if (signal?.aborted) throw error;
+			throw new ApiError(0, NETWORK_ERROR);
+		}
+	}
+
+	let response = await send();
+	// A page that is closing (keepalive) has no time for a second round trip.
+	if (response.status === 401 && auth && !keepalive) {
+		const token = await sessionToken(true);
+		if (token) {
+			headers.set('Authorization', `Bearer ${token}`);
+			response = await send();
+		}
 	}
 
 	if (response.status === 401 && auth) {
