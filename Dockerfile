@@ -42,4 +42,6 @@ USER app
 # Heroku sets $PORT. main.py has no module-level app, so uvicorn uses the factory form.
 # --proxy-headers trusts Heroku's router for the client IP and https scheme. `exec` hands
 # uvicorn the shell's PID, so Heroku's SIGTERM reaches it and it shuts down cleanly.
-CMD ["sh", "-c", "exec uvicorn oplan_api.main:create_app --factory --host 0.0.0.0 --port \"${PORT:-8000}\" --workers \"${WEB_CONCURRENCY:-2}\" --proxy-headers --forwarded-allow-ips '*'"]
+# --log-level passes LOG_LEVEL (lower-cased, as uvicorn wants) to uvicorn's own loggers,
+# access lines included, which do not inherit the level main.py sets on the root logger.
+CMD ["sh", "-c", "exec uvicorn oplan_api.main:create_app --factory --host 0.0.0.0 --port \"${PORT:-8000}\" --workers \"${WEB_CONCURRENCY:-2}\" --log-level \"$(printf %s \"${LOG_LEVEL:-info}\" | tr A-Z a-z)\" --proxy-headers --forwarded-allow-ips '*'"]
