@@ -58,9 +58,22 @@ export function getPaper(id: string, signal?: AbortSignal): Promise<Paper> {
 	return api<Paper>(`exams/${encodeURIComponent(id)}/paper`, { signal });
 }
 
+// A request that stalls (a flaky mobile connection) fails after this long, so the page can retry
+// instead of waiting on it forever. Submitting grades the whole exam, so it gets longer.
+const SAVE_TIMEOUT_MS = 15_000;
+const SUBMIT_TIMEOUT_MS = 30_000;
+
+function timeoutSignal(ms: number): AbortSignal {
+	if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
+	const controller = new AbortController();
+	setTimeout(() => controller.abort(), ms);
+	return controller.signal;
+}
+
 /**
  * Save where the student is. With `keepalive` the request outlives the page, for saving when
- * the tab is hidden or closed (fetch, since a beacon cannot send the session token).
+ * the tab is hidden or closed (fetch, since a beacon cannot send the session token); without
+ * it, the save fails after 15 s.
  */
 export function saveProgress(
 	id: string,
@@ -70,7 +83,8 @@ export function saveProgress(
 	return api<void>(`exams/${encodeURIComponent(id)}/progress`, {
 		method: 'PUT',
 		body: progress,
-		keepalive: options.keepalive
+		keepalive: options.keepalive,
+		signal: options.keepalive ? undefined : timeoutSignal(SAVE_TIMEOUT_MS)
 	});
 }
 
@@ -86,10 +100,14 @@ export interface Submission {
 	baseRev?: number;
 }
 
-/** Grade the exam. Repeating it is harmless: the server returns the same record. */
+/**
+ * Grade the exam. Repeating it is harmless: the server returns the same record, so a submit that
+ * timed out (after 30 s) can simply be tried again.
+ */
 export function submitExam(id: string, submission: Submission): Promise<ExamRecord> {
 	return api<ExamRecord>(`exams/${encodeURIComponent(id)}/submit`, {
 		method: 'POST',
-		body: submission
+		body: submission,
+		signal: timeoutSignal(SUBMIT_TIMEOUT_MS)
 	});
 }

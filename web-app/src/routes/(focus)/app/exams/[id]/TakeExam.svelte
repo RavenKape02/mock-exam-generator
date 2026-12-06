@@ -121,9 +121,14 @@
 	const RETRY_DELAY = 10_000;
 	let saveState = $state<'saved' | 'saving' | 'error'>('saved');
 	let saveTimer: ReturnType<typeof setTimeout> | undefined;
-	let saving: Promise<boolean> | null = null;
+	/**
+	 * How a save ended: on the server, failed (retried shortly), or not needed because the page is
+	 * done with this exam (submitted, discarded, overtaken elsewhere, or left).
+	 */
+	type SaveResult = 'saved' | 'failed' | 'closed';
+	let saving: Promise<SaveResult> | null = null;
 	let saveAgain = false;
-	/** Set once the exam is submitted (or found closed elsewhere): no more saves. */
+	/** Set once the exam is submitted, found closed elsewhere, or the page is left: no more saves. */
 	let closed = false;
 	// Every save says which page sent it, so the server can skip a late older save from this
 	// page and refuse saves from a page another tab or device has overtaken.
@@ -162,17 +167,27 @@
 		saveTimer = setTimeout(() => saveNow(), delay);
 	}
 
-	/** Save now; resolves true once the latest progress is on the server. */
-	function saveNow(options: { keepalive?: boolean } = {}): Promise<boolean> {
+	/** Save now; resolves 'saved' once the latest progress is on the server. */
+	function saveNow(options: { keepalive?: boolean } = {}): Promise<SaveResult> {
 		clearTimeout(saveTimer);
-		if (closed) return Promise.resolve(true);
+		if (closed) return Promise.resolve('closed');
 		if (options.keepalive) {
-			// The page may be closing: send at once rather than wait behind a save in flight.
+			// The page may be closing: send at once rather than wait behind a save in flight. The
+			// server skips whichever of the two is older, and the save in flight is followed by
+			// another one with the latest state, in case this one is lost.
+			if (saving) saveAgain = true;
 			return saveProgress(examId, { ...progressNow(), ...writer() }, options).then(
-				() => true,
-				(error: unknown) => {
-					if (error instanceof ApiError && error.code === 'progress_stale') goStale();
-					return false;
+				(): SaveResult => 'saved',
+				(error: unknown): SaveResult => {
+					if (closed) return 'closed';
+					if (error instanceof ApiError && error.code === 'progress_stale') {
+						goStale();
+						return 'closed';
+					}
+					// Still open (only hidden): show it and retry like any failed save.
+					saveState = 'error';
+					scheduleSave(RETRY_DELAY);
+					return 'failed';
 				}
 			);
 		}
@@ -182,35 +197,41 @@
 		}
 		saveState = 'saving';
 		saving = saveProgress(examId, { ...progressNow(), ...writer() }, options)
-			.then(() => {
+			.then((): SaveResult => {
 				saveState = 'saved';
-				return true;
+				return 'saved';
 			})
-			.catch((error: unknown) => {
+			.catch((error: unknown): SaveResult => {
+				// The page was left, submitted or overtaken while this save was in flight: no
+				// navigation and no retry from here (a submit that fails reopens saving).
+				if (closed) {
+					saveState = 'error';
+					return 'closed';
+				}
 				if (error instanceof ApiError && error.code === 'exam_done') {
 					// Submitted in another tab: its results are what is left to see.
 					closed = true;
 					goto(resolve(`app/exams/${examId}/results`), { replace: true });
-					return true;
+					return 'closed';
 				}
 				if (error instanceof ApiError && error.code === 'exam_abandoned') {
 					closed = true;
 					location.reload();
-					return true;
+					return 'closed';
 				}
 				if (error instanceof ApiError && error.code === 'progress_stale') {
 					goStale();
-					return false;
+					return 'closed';
 				}
 				saveState = 'error';
 				scheduleSave(RETRY_DELAY);
-				return false;
+				return 'failed';
 			})
 			.finally(() => {
 				saving = null;
 				if (saveAgain) {
 					saveAgain = false;
-					saveNow();
+					if (!closed) saveNow();
 				}
 			});
 		return saving;
@@ -239,13 +260,19 @@
 		syncClock();
 		// The tab is going to the background or closing: send what we have, even if it closes.
 		if (document.visibilityState === 'hidden') saveNow({ keepalive: true });
+		// Back in front: send the latest again, in case the save on the way out was lost.
+		else if (!closed) scheduleSave(0);
 	}
 
 	// Leaving by a link or the back button saves on the way out.
 	beforeNavigate(() => {
 		if (!closed) saveNow({ keepalive: true });
 	});
-	onDestroy(() => clearTimeout(saveTimer));
+	onDestroy(() => {
+		// A save still in flight must not retry, navigate or reload once this page is gone.
+		closed = true;
+		clearTimeout(saveTimer);
+	});
 	// A page opening an exam that was saved before claims it at once, so a tab or device left
 	// open elsewhere stops at its next save instead of overwriting what is done here.
 	onMount(() => {
@@ -263,11 +290,15 @@
 		leaveFailed = false;
 		// Wait out a save in flight, then save the latest.
 		while (saving) await saving;
-		if (await saveNow()) {
+		const result = await saveNow();
+		leaving = false;
+		// Closed: the save found the exam submitted, discarded or open elsewhere, and that branch
+		// already moved the page on. Dialog closed: the student pressed Stay while it saved.
+		if (result === 'closed' || !leaveOpen) return;
+		if (result === 'saved') {
 			closed = true;
 			await goto(resolve('app'));
 		} else {
-			leaving = false;
 			leaveFailed = true;
 		}
 	}
