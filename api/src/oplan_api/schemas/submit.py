@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import Field, StrictInt
 
 from oplan_api.schemas.base import ApiModel
-from oplan_api.schemas.paper import MAX_ITEMS, OptionLabel
+from oplan_api.schemas.paper import MAX_ITEMS, OptionLabel, QuestionKey
 
 
 class SubmitExam(ApiModel):
@@ -18,6 +18,8 @@ class SubmitExam(ApiModel):
     because the timer ran out; late submits are accepted either way.
     """
 
-    answers: dict[str, OptionLabel | None] = Field(default_factory=dict, max_length=MAX_ITEMS)
+    answers: dict[QuestionKey, OptionLabel | None] = Field(
+        default_factory=dict, max_length=MAX_ITEMS
+    )
     ms_left: StrictInt | None = Field(default=None, ge=0)
     reason: Literal["submit", "time-up"]

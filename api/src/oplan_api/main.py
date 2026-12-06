@@ -15,6 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
 from oplan_api.auth.clerk import build_verifier
+from oplan_api.body_limit import BodySizeLimitMiddleware
 from oplan_api.config import Settings, get_settings
 from oplan_api.db import dispose_db, init_db
 from oplan_api.errors import register_error_handlers
@@ -70,6 +71,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     app.add_middleware(GZipMiddleware, minimum_size=GZIP_MINIMUM_BYTES)
+    # Outside everything that could read the body, so an oversized body gets
+    # 413 before FastAPI buffers and parses it (and before auth runs).
+    app.add_middleware(BodySizeLimitMiddleware)
     # Added last, so it wraps the others and every response gets the headers.
     app.add_middleware(SecurityHeadersMiddleware)
 

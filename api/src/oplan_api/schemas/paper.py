@@ -6,9 +6,9 @@ server in the review, after the exam is submitted.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, StrictBool, StrictInt
+from pydantic import Field, StrictBool, StrictInt, StringConstraints
 
 from oplan_api.schemas.base import ApiModel
 from oplan_api.schemas.common import FigureRef
@@ -18,6 +18,8 @@ from oplan_api.schemas.exams import SubjectSlug
 OptionLabel = Literal["A", "B", "C", "D", "E"]
 # More than any exam can hold (six subjects of 60), so oversized bodies fail early.
 MAX_ITEMS = 400
+# A question id as a client sends it back (real ids are about 30 characters).
+QuestionKey = Annotated[str, StringConstraints(max_length=128)]
 
 
 class OptionOut(ApiModel):
@@ -66,8 +68,10 @@ class Progress(ApiModel):
     null while the timer is off.
     """
 
-    answers: dict[str, OptionLabel | None] = Field(default_factory=dict, max_length=MAX_ITEMS)
-    flags: list[str] = Field(default_factory=list, max_length=MAX_ITEMS)
+    answers: dict[QuestionKey, OptionLabel | None] = Field(
+        default_factory=dict, max_length=MAX_ITEMS
+    )
+    flags: list[QuestionKey] = Field(default_factory=list, max_length=MAX_ITEMS)
     current: StrictInt = Field(default=0, ge=0)
     started_subjects: list[SubjectSlug] = Field(default_factory=list, max_length=6)
     timer_on: StrictBool
