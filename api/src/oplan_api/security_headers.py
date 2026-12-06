@@ -5,6 +5,9 @@
 - ``X-Content-Type-Options: nosniff`` makes browsers trust the Content-Type.
 - ``Referrer-Policy: strict-origin-when-cross-origin`` sends only the origin
   to other sites.
+- ``Content-Security-Policy: frame-ancestors 'none'`` and ``X-Frame-Options: DENY``
+  stop other sites from framing the app (clickjacking). The Clerk and Turnstile
+  iframes are frames inside the app, so they are not affected.
 - In production only, ``Strict-Transport-Security`` makes browsers use HTTPS
   for a year after their first visit. ``includeSubDomains`` is left out until
   every subdomain (Clerk's, figures, mail) is confirmed HTTPS-only.
@@ -21,6 +24,8 @@ SECURITY_HEADERS: dict[str, str] = {
     "X-Robots-Tag": "noindex, nofollow",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Content-Security-Policy": "frame-ancestors 'none'",
+    "X-Frame-Options": "DENY",
 }
 PRODUCTION_HEADERS: dict[str, str] = {
     "Strict-Transport-Security": "max-age=31536000",

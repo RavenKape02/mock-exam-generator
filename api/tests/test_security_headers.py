@@ -18,6 +18,8 @@ def assert_security_headers(headers) -> None:
     assert headers["x-robots-tag"] == "noindex, nofollow"
     assert headers["x-content-type-options"] == "nosniff"
     assert headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert headers["content-security-policy"] == "frame-ancestors 'none'"
+    assert headers["x-frame-options"] == "DENY"
 
 
 @pytest.fixture
