@@ -22,7 +22,17 @@ from oplan_api.errors import register_error_handlers
 from oplan_api.http_client import close_http_client, init_http_client
 from oplan_api.https_redirect import HttpsRedirectMiddleware
 from oplan_api.rate_limit import init_rate_limiter
-from oplan_api.routers import admin, exams, health, insights, me, public, results, taking
+from oplan_api.routers import (
+    admin,
+    exams,
+    health,
+    insights,
+    me,
+    public,
+    reports,
+    results,
+    taking,
+)
 from oplan_api.routers.health import app_version
 from oplan_api.security_headers import SecurityHeadersMiddleware
 from oplan_api.static import mount_static
@@ -89,6 +99,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(exams.router, prefix=API_PREFIX)
     app.include_router(taking.router, prefix=API_PREFIX)
     app.include_router(results.router, prefix=API_PREFIX)
+    app.include_router(reports.router, prefix=API_PREFIX)
     app.include_router(insights.router, prefix=API_PREFIX)
     app.include_router(admin.router, prefix=API_PREFIX)
     # Last: the web app answers whatever no API route matched.
