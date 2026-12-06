@@ -17,6 +17,7 @@ from oplan_api.models import (
     ExamSection,
     ExamSubjectScore,
     ExamTopicResult,
+    QuestionReport,
     SeenQuestion,
     UsageDay,
     User,
@@ -410,3 +411,54 @@ def test_delete_me_removes_a_graded_exam_with_all_its_rows(
         == 0
     )
     assert rows_for(db_session, doomed.clerk_id) == (0, 0, 0)
+
+
+def test_delete_me_removes_the_students_question_reports(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, doomed: User, clerk_calls
+) -> None:
+    subject = seeded_subject(db_session)
+    question = make_question(db_session, make_topic(db_session, subject))
+    exam = make_exam(
+        db_session, doomed, status="done", submitted_at=func.now(), submit_reason="submit"
+    )
+    add_section(db_session, exam, subject)
+    add_item(db_session, exam, question, 0)
+    other = make_user(db_session, clerk_id="user_bystander2")
+    theirs = make_exam(
+        db_session, other, status="done", submitted_at=func.now(), submit_reason="submit"
+    )
+    add_section(db_session, theirs, subject)
+    add_item(db_session, theirs, question, 0)
+    for user, held in ((doomed, exam), (other, theirs)):
+        db_session.add(
+            QuestionReport(
+                question_id=question.id,
+                reporter_id=user.clerk_id,
+                exam_id=held.id,
+                position=0,
+                reason="answer_key_wrong",
+                note="Made-up note",
+            )
+        )
+    # A report an admin already closed goes too: it still carries the student's note.
+    db_session.add(
+        QuestionReport(
+            question_id=question.id,
+            reporter_id=doomed.clerk_id,
+            exam_id=exam.id,
+            position=0,
+            reason="unclear",
+            status="resolved",
+            resolved_at=utc_now(),
+            resolved_by=ADMIN_ID,
+        )
+    )
+    db_session.flush()
+    clerk_calls(lambda _request: httpx.Response(200))
+
+    response = delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"})
+
+    assert response.status_code == 204
+    db_session.expunge_all()
+    left = db_session.scalars(select(QuestionReport.reporter_id)).all()
+    assert left == [other.clerk_id]

@@ -78,8 +78,8 @@ def delete_me(
 ) -> Response:
     """Delete the account: every row of this user here, then the user at Clerk.
 
-    The rows go first (cascading to exams, answers, results, seen questions
-    and usage) but are only committed once Clerk confirms. If Clerk fails,
+    The rows go first (cascading to exams, answers, results, seen questions,
+    usage and question reports) but are only committed once Clerk confirms. If Clerk fails,
     nothing is deleted and the answer is 502 ``clerk_failed``. A tombstone
     written in the same transaction stops the account's still-valid session
     tokens from re-creating the user (``current_user``).
