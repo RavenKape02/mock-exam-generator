@@ -3,10 +3,20 @@ import tailwindcss from '@tailwindcss/vite';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
+import { readFileSync } from 'node:fs';
 
 // The API runs on its own port in dev (`uv run uvicorn` in api/). The app always calls /api on
 // its own origin, as it does in production where FastAPI serves both.
 const apiProxy = { '/api': 'http://localhost:8000' };
+
+// Clerk's browser build loads from the app's Clerk domain at exactly the version installed here
+// (the one whose types the app is checked against), so the script URL is immutable and skips the
+// uncached redirect a major-only tag costs on every page load.
+const clerkJsVersion = (
+	JSON.parse(
+		readFileSync(new URL('./node_modules/@clerk/clerk-js/package.json', import.meta.url), 'utf8')
+	) as { version: string }
+).version;
 
 export default defineConfig({
 	plugins: [
@@ -23,6 +33,7 @@ export default defineConfig({
 			adapter: adapter({ fallback: '200.html' })
 		})
 	],
+	define: { __CLERK_JS_VERSION__: JSON.stringify(clerkJsVersion) },
 	server: { proxy: apiProxy },
 	preview: { proxy: apiProxy }
 });
