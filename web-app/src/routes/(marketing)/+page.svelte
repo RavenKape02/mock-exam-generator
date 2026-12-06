@@ -118,7 +118,6 @@
 	</a>
 
 	<header class="site-header fixed inset-x-0 top-0 z-40" data-board {@attach followBoard}>
-		<div class="layer board-layer" aria-hidden="true"></div>
 		<div
 			class="layer paper-layer border-b bg-background/85 backdrop-blur-md"
 			aria-hidden="true"
@@ -186,23 +185,33 @@
 		outline-offset: 2px;
 	}
 
-	/* Two backdrops cross-fade (opacity only): a soft scrim over the board, paper everywhere else. */
+	/*
+	 * Two backdrops cross-fade: a soft scrim over the board, paper everywhere else. The scrim is the
+	 * header's own background, so the header text sits on it for contrast checkers too (on a sibling
+	 * layer they measured the chalk text against the page's paper behind the header). Its strength
+	 * is a registered property, so it fades like the paper layer's opacity does.
+	 */
+	@property --board-scrim-alpha {
+		syntax: '<percentage>';
+		inherits: false;
+		initial-value: 0%;
+	}
+	.site-header {
+		background-image: linear-gradient(
+			180deg,
+			color-mix(in oklab, var(--board-scrim, #0f241d) var(--board-scrim-alpha, 0%), transparent),
+			transparent
+		);
+		transition: --board-scrim-alpha 220ms var(--ease-standard, ease);
+	}
+	.site-header[data-board] {
+		--board-scrim-alpha: 62%;
+	}
 	.layer {
 		position: absolute;
 		inset: 0;
 		pointer-events: none;
 		transition: opacity 220ms var(--ease-standard, ease);
-	}
-	.board-layer {
-		background: linear-gradient(
-			180deg,
-			color-mix(in srgb, var(--board-scrim, #0f241d) 62%, transparent),
-			transparent
-		);
-		opacity: 0;
-	}
-	.site-header[data-board] .board-layer {
-		opacity: 1;
 	}
 	.site-header[data-board] .paper-layer {
 		opacity: 0;
@@ -225,6 +234,7 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
+		.site-header,
 		.layer {
 			transition: none;
 		}
