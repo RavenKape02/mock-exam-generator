@@ -13,7 +13,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { ApiError } from '#lib/api/client.js';
 	import { resource } from '#lib/api/resource.svelte.js';
-	import { getPaper } from '#lib/api/taking.js';
+	import { getPaper, type Paper } from '#lib/api/taking.js';
 	import { examTitle } from '#lib/data/exams.js';
 	import TakeExam from './TakeExam.svelte';
 
@@ -22,8 +22,16 @@
 	const code = $derived(paper.error instanceof ApiError ? paper.error.code : '');
 	/** Set when TakeExam finds another tab or device saved after it loaded; cleared to reload. */
 	let stale = $state(false);
+	/**
+	 * The paper a reload replaces. Until the new one arrives the old one must not mount again:
+	 * retry() only marks the load, and for a moment the old paper still looks loaded, so the exam
+	 * would flash its old answers and claim the exam with an old revision (always refused).
+	 */
+	let retired = $state.raw<Paper>();
+	const fresh = $derived(paper.current && paper.current !== retired ? paper.current : undefined);
 
 	function continueHere() {
+		retired = paper.current;
 		stale = false;
 		paper.retry();
 	}
@@ -64,9 +72,9 @@
 			</Empty.Content>
 		</Empty.Root>
 	</main>
-{:else if paper.current && !paper.loading}
-	{#key paper.current.record.id}
-		<TakeExam paper={paper.current} onstale={() => (stale = true)} />
+{:else if fresh && !paper.loading}
+	{#key fresh.record.id}
+		<TakeExam paper={fresh} onstale={() => (stale = true)} />
 	{/key}
 {:else if paper.error && code === 'exam_abandoned'}
 	<main class={shell}>
