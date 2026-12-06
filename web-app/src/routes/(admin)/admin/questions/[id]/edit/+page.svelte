@@ -50,9 +50,21 @@
 	const filled = $derived(
 		OPTION_LABELS.filter((_, i) => form.options[i].trim() !== '') as readonly string[]
 	);
+	// Options run A, B, C… with no gap: only the last ones can be left empty (students never see
+	// an A, B, D question).
+	const gapAt = $derived(
+		form.options.findIndex(
+			(text, i) => !text.trim() && form.options.slice(i + 1).some((t) => t.trim())
+		)
+	);
 	const errors = $derived({
 		stem: form.stem.trim() ? '' : 'Write the question.',
-		options: filled.length >= 2 ? '' : 'A question needs at least two options.',
+		options:
+			filled.length < 2
+				? 'A question needs at least two options.'
+				: gapAt >= 0
+					? `Option ${OPTION_LABELS[gapAt]} is empty. Fill the options in order, leaving only the last ones empty.`
+					: '',
 		key: filled.includes(form.key) ? '' : 'The key must be one of the filled options.'
 	});
 	const valid = $derived(!errors.stem && !errors.options && !errors.key);
@@ -219,12 +231,14 @@
 								id="option-{label}"
 								bind:value={form.options[i]}
 								class={control}
-								aria-invalid={tried && !!errors.options && !form.options[i].trim()}
+								aria-invalid={tried &&
+									!!errors.options &&
+									(gapAt >= 0 ? i === gapAt : !form.options[i].trim())}
 							/>
 						</div>
 					{/each}
 				</div>
-				<Field.Description>Leave an option empty to drop it.</Field.Description>
+				<Field.Description>Leave the last options empty to drop them.</Field.Description>
 				{#if tried && errors.options}
 					<Field.Error>{errors.options}</Field.Error>
 				{/if}
