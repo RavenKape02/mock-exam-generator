@@ -2,6 +2,7 @@
 
 import type { ExamRecord, Passage, Question, SubjectSlug } from '#lib/types.js';
 import type { ScorePoint } from './insights.js';
+import type { MyReport } from './reports.js';
 import { api } from './client.js';
 
 /** An exam's record plus the score of the last finished exam like it, to show the change. */
@@ -26,6 +27,8 @@ export interface ReviewItem {
 	/** The label chosen; null when left blank */
 	chosen: string | null;
 	correct: boolean;
+	/** Your open report on this question (from this exam or another), or null */
+	report: MyReport | null;
 }
 
 export interface ReviewSection {

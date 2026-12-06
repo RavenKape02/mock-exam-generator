@@ -58,6 +58,8 @@ export interface Overview {
 	/** Finished runs that count for the experiment */
 	runsDone: number;
 	latestRun: RunSummary | null;
+	/** Students' question reports nobody has resolved or dismissed yet */
+	openReports: number;
 }
 
 export function getOverview(signal?: AbortSignal): Promise<Overview> {
