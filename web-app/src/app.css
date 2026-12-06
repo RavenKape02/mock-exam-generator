@@ -331,6 +331,14 @@
 	font-variant-numeric: tabular-nums;
 }
 
+/* Clerk's log-in and sign-up forms: the page's own heading replaces Clerk's on the first step
+   only. Later steps (the password, the emailed code, a new device) keep Clerk's header, which
+   says what to do and shows the email with its edit link. Unlayered, so it beats Clerk's styles. */
+.cl-signIn-start .cl-header,
+.cl-signUp-start .cl-header {
+	display: none;
+}
+
 /* Page change: a quick cross-fade through the View Transitions API */
 ::view-transition-old(root),
 ::view-transition-new(root) {

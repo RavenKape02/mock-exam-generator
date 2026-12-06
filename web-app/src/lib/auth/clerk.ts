@@ -77,8 +77,8 @@ function appearance() {
 		// Element styles use the app's CSS variables so they follow light/dark mode live and
 		// match the app's own pills (buttons) and rounded-xl inputs.
 		elements: {
-			// The page already shows its own heading; Clerk's card blends into the form column.
-			header: { display: 'none' },
+			// Clerk's header shows on every step but the first (see app.css), where the page's own
+			// heading stands in for it. Clerk's card blends into the form column.
 			rootBox: { width: '100%' },
 			cardBox: {
 				width: '100%',
@@ -132,6 +132,10 @@ function appearance() {
 					boxShadow: '0 0 0 3px color-mix(in oklab, var(--ring) 30%, transparent)'
 				}
 			},
+			// The emailed-code boxes: Clerk outlines them with a faint shadow that all but vanishes
+			// on the card, so each box gets the app's input border colour instead ('&&' for the same
+			// reason as the buttons below). Clerk's own focus ring still wins on the focused box.
+			otpCodeFieldInput: { '&&': { boxShadow: '0 0 0 1px var(--input)' } },
 			formButtonPrimary: {
 				minHeight: '2.75rem',
 				borderRadius: '9999px',
