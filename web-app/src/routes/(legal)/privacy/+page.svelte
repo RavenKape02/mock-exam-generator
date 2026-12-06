@@ -57,8 +57,8 @@
 				scores and settings so the app can grade you and pick your next questions.
 			</li>
 			<li>
-				Oplan Aral is part of a research study. The study uses totals, such as how many people
-				signed up, and the exams of people who agreed to take part in it.
+				Oplan Aral is part of a research study. Using the app does not sign you up for it. The study
+				uses site-wide totals, and the exams of a small group of people invited to test the app.
 			</li>
 			<li>No ads, no selling your data, and no analytics or tracking tools.</li>
 			<li>You can delete your account and your exam history at any time in Settings.</li>
@@ -241,15 +241,17 @@
 				exams were taken each week
 			</li>
 			<li>
-				for people who agreed to take part in the study: their exams, answers and scores in the
-				accounts made for the study, and the questions they report as wrong or unclear
+				for a small group of people the researcher invites to test the app and answer a survey:
+				their exams, answers and scores in the accounts made for the study, and the questions they
+				report as wrong or unclear
 			</li>
 		</ul>
 		<p>
-			People who take part are asked separately and told what the study involves before they agree.
-			If you are under 18, a parent or guardian must also agree before you take part in the study.
-			The study reports only totals and examples of questions. It never names you or shows your
-			email address or account code.
+			Everyone else simply uses Oplan Aral as a study tool. You are not asked to do anything for the
+			study, and only the site-wide totals include you. People in the invited group are asked
+			outside the app, and told what the study involves before they agree. If someone in that group
+			is under 18, a parent or guardian must also agree. The study reports only totals and examples
+			of questions. It never names you or shows your email address or account code.
 		</p>
 		<p>
 			If you delete your account, its data is deleted and is not used in any later analysis. Totals
