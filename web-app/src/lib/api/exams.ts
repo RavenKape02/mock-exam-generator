@@ -1,0 +1,85 @@
+// A student's exams: planning and starting one, and listing or discarding them.
+
+import type {
+	ExamLevel,
+	ExamRecord,
+	ExamType,
+	QuestionCount,
+	SubjectSlug,
+	Usage
+} from '#lib/types.js';
+import { api } from './client.js';
+
+export interface PlanTopic {
+	slug: string;
+	name: string;
+	/** Questions this topic gets */
+	count: number;
+	/** Share answered wrong in past exams, 0 to 1; null with no answers yet */
+	missed: number | null;
+}
+
+export interface PlanSubject {
+	slug: SubjectSlug;
+	topics: PlanTopic[];
+	total: number;
+	minutes: number;
+}
+
+/** The split New exam previews: built the same way `POST /exams` builds the exam. */
+export interface ExamPlan {
+	subjects: PlanSubject[];
+	total: number;
+	minutes: number;
+	usage: Usage;
+}
+
+export interface ExamChoice {
+	level: ExamLevel;
+	type: ExamType;
+	/** One-subject exams only */
+	subject?: SubjectSlug;
+	perSubject: QuestionCount;
+}
+
+export function getPlan(choice: ExamChoice, signal?: AbortSignal): Promise<ExamPlan> {
+	return api<ExamPlan>('exams/plan', { query: { ...choice }, signal });
+}
+
+export interface CreatedExam {
+	id: string;
+	/** Questions each subject came out short (usually 0) */
+	shortBy: Partial<Record<SubjectSlug, number>>;
+}
+
+/** Start an exam. The Turnstile token is single-use. */
+export function createExam(
+	choice: ExamChoice & { timed: boolean; turnstileToken: string }
+): Promise<CreatedExam> {
+	return api<CreatedExam>('exams', { method: 'POST', body: choice });
+}
+
+export interface ExamPage {
+	items: ExamRecord[];
+	/** null on the last page */
+	nextCursor: string | null;
+}
+
+export interface ExamQuery {
+	status?: 'in-progress' | 'done';
+	type?: ExamType;
+	level?: ExamLevel;
+	/** 1 to 100, default 20 */
+	limit?: number;
+	cursor?: string | null;
+}
+
+/** The student's exams, newest first. Abandoned exams are never listed. */
+export function listExams(query: ExamQuery = {}, signal?: AbortSignal): Promise<ExamPage> {
+	return api<ExamPage>('exams', { query: { ...query }, signal });
+}
+
+/** Discard an in-progress exam. Its questions stay counted against today's limit. */
+export function abandonExam(id: string): Promise<void> {
+	return api<void>(`exams/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}

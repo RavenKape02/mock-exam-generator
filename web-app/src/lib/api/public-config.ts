@@ -39,8 +39,15 @@ export function getPublicConfig(): Promise<PublicConfig> {
 	return loading;
 }
 
-/** The Turnstile site key for the start-exam check. */
+/**
+ * Cloudflare's always-pass test site key. The dev server uses it, since the real key may not
+ * allow localhost; the API accepts its dummy token only outside production.
+ */
+const TEST_SITE_KEY = '1x00000000000000000000AA';
+
+/** The Turnstile site key for the start-exam check (the test key on the dev server). */
 export async function getTurnstileSiteKey(): Promise<string> {
+	if (dev) return (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined) || TEST_SITE_KEY;
 	const { turnstileSiteKey } = await getPublicConfig();
 	if (!turnstileSiteKey) throw new Error('The bot check is not set up on this server yet.');
 	return turnstileSiteKey;
