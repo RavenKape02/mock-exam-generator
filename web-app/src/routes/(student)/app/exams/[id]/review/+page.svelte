@@ -30,7 +30,7 @@
 		type ExamItem
 	} from '#lib/components/exam/exam.js';
 	import { examScore, examTitle, finishedExam, NEW_EXAM_ID } from '#lib/data/mock.js';
-	import type { SubjectSlug } from '#lib/types.js';
+	import type { Question, SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
 
 	type Filter = 'all' | 'wrong' | 'blank';
@@ -48,7 +48,7 @@
 	let current = $state(-1);
 	let sheetOpen = $state(false);
 
-	function result(item: ExamItem): Result {
+	function result(item: ExamItem<Question>): Result {
 		const given = answers[item.question.id];
 		return !given ? 'blank' : given === item.question.key ? 'correct' : 'wrong';
 	}
@@ -76,10 +76,10 @@
 		...sections.map((s) => ({ value: s.slug, label: s.short }))
 	]);
 
-	const status = (i: ExamItem): BubbleStatus => result(i);
-	const sectionOf = (i: ExamItem) => sections.find((s) => s.slug === i.subject)!;
+	const status = (i: ExamItem<Question>): BubbleStatus => result(i);
+	const sectionOf = (i: ExamItem<Question>) => sections.find((s) => s.slug === i.subject)!;
 	/** The passage shows above the first visible question that uses it. */
-	const firstWithPassage = (i: ExamItem, k: number) =>
+	const firstWithPassage = (i: ExamItem<Question>, k: number) =>
 		!!i.passage && shown[k - 1]?.passage?.id !== i.passage.id;
 
 	async function jump(index: number) {

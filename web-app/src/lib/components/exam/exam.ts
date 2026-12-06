@@ -1,27 +1,69 @@
 // Shared data helpers for Take exam (S3) and Answer review (S6).
-// The prototype builds every exam from the real sample questions in mock.ts.
 
+import { catalogLevel } from '#lib/api/catalog.svelte.js';
 import { MINUTES_PER_60, SUBJECTS } from '#lib/data/mock.js';
 import { questionsBySubject } from '#lib/data/questions.js';
-import type { ExamRecord, Passage, Question, SubjectSlug } from '#lib/types.js';
+import type {
+	ExamLevel,
+	ExamRecord,
+	PaperQuestion,
+	Passage,
+	Question,
+	SubjectSlug
+} from '#lib/types.js';
 
-export interface ExamItem {
+/** One numbered question. Take exam has paper questions; review has them with their keys. */
+export interface ExamItem<Q extends PaperQuestion = PaperQuestion> {
 	/** Position in the whole exam, from 0 */
 	index: number;
 	/** Number inside its subject, from 1 (answer sheets number each subtest) */
 	n: number;
 	subject: SubjectSlug;
-	question: Question;
+	question: Q;
 	passage: Passage | null;
 }
 
-export interface ExamSection {
+export interface ExamSection<Q extends PaperQuestion = PaperQuestion> {
 	slug: SubjectSlug;
 	name: string;
 	short: string;
 	color: string;
 	minutes: number;
-	items: ExamItem[];
+	items: ExamItem<Q>[];
+}
+
+/** A section as the API sends it, before passages and display names are filled in. */
+export interface SectionData<Q extends PaperQuestion = PaperQuestion> {
+	slug: SubjectSlug;
+	/** Review sections have no minutes */
+	minutes?: number;
+	items: { index: number; n: number; subject: SubjectSlug; question: Q }[];
+}
+
+/**
+ * The API's sections with each question's passage (sent once, by id) and the subject's
+ * name and colour. Names come from the catalog, so a level's own subject names show.
+ */
+export function toSections<Q extends PaperQuestion>(
+	level: ExamLevel,
+	sections: SectionData<Q>[],
+	passages: Record<string, Passage>
+): ExamSection<Q>[] {
+	const names = catalogLevel(level)?.subjects ?? [];
+	return sections.map((s) => {
+		const named = names.find((n) => n.slug === s.slug);
+		return {
+			slug: s.slug,
+			name: named?.name ?? SUBJECTS[s.slug].name,
+			short: named?.short ?? SUBJECTS[s.slug].short,
+			color: SUBJECTS[s.slug].color,
+			minutes: s.minutes ?? 0,
+			items: s.items.map((item) => ({
+				...item,
+				passage: item.question.passageId ? (passages[item.question.passageId] ?? null) : null
+			}))
+		};
+	});
 }
 
 export type BubbleStatus = 'blank' | 'answered' | 'correct' | 'wrong';
@@ -30,7 +72,7 @@ export type BubbleStatus = 'blank' | 'answered' | 'correct' | 'wrong';
  * Sections in exam order. Questions that share a passage stay together.
  * A one-subject exam (`type: 'subject'`) keeps only that subject.
  */
-export function buildExam(record?: Pick<ExamRecord, 'type' | 'subject'>): ExamSection[] {
+export function buildExam(record?: Pick<ExamRecord, 'type' | 'subject'>): ExamSection<Question>[] {
 	const only = record?.type === 'subject' ? record.subject : undefined;
 	let index = 0;
 	return questionsBySubject
@@ -87,7 +129,7 @@ export function wrongLetter(q: Question, seed: number): string {
  * Answers the prototype pretends a student gave, so review always has some wrong and
  * unanswered questions. Same input, same answers.
  */
-export function pretendAnswers(items: ExamItem[]): Record<string, string | undefined> {
+export function pretendAnswers(items: ExamItem<Question>[]): Record<string, string | undefined> {
 	const answers: Record<string, string | undefined> = {};
 	for (const item of items) {
 		const i = item.index;
@@ -139,10 +181,11 @@ export function parseText(raw: string): TextSegment[][] {
 }
 
 /**
- * The first paragraph of a passage is its title only when it is one short line wrapped in
+ * A passage's own title wins. Otherwise the first paragraph is its title only when it is one short line wrapped in
  * quotes (straight or curly), e.g. "The Last Leaf". Anything else stays in the body.
  */
 export function passageParts(p: Passage): { title: string | null; body: string } {
+	if (p.title) return { title: p.title, body: p.text };
 	const [first, ...rest] = p.text.split(/\n{2,}/);
 	const quoted = /^\s*["“]([^"“”\n]{1,78})["”]\s*$/.exec(first);
 	if (quoted && rest.length) return { title: quoted[1].trim(), body: rest.join('\n\n') };

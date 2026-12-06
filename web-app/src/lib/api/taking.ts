@@ -1,0 +1,46 @@
+// Taking an exam: the paper (never with keys or explanations) and the progress saved on it.
+
+import type { ExamRecord, Passage, PaperQuestion, SubjectSlug } from '#lib/types.js';
+import { api } from './client.js';
+
+export interface PaperItem {
+	/** Position in the whole exam, from 0 */
+	index: number;
+	/** Number inside its subject, from 1 */
+	n: number;
+	subject: SubjectSlug;
+	question: PaperQuestion;
+}
+
+export interface PaperSection {
+	slug: SubjectSlug;
+	minutes: number;
+	items: PaperItem[];
+}
+
+/** Where the student is. The paper sends it back as saved; the page saves it as it changes. */
+export interface Progress {
+	/** Option label by question id; a blank is left out */
+	answers: Record<string, string>;
+	/** Flagged question ids */
+	flags: string[];
+	/** Index of the question on screen */
+	current: number;
+	/** Subjects whose intro the student has passed */
+	startedSubjects: SubjectSlug[];
+	timerOn: boolean;
+	/** Time left on the exam clock; null before the first save */
+	msLeft: number | null;
+}
+
+export interface Paper {
+	record: ExamRecord;
+	sections: PaperSection[];
+	/** Passages by id, sent once and referenced by each question's `passageId` */
+	passages: Record<string, Passage>;
+	progress: Progress;
+}
+
+export function getPaper(id: string, signal?: AbortSignal): Promise<Paper> {
+	return api<Paper>(`exams/${encodeURIComponent(id)}/paper`, { signal });
+}
