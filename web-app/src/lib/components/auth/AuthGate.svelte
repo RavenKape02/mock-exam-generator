@@ -70,6 +70,15 @@
 	});
 </script>
 
+<!-- Without the page (and the title it sets), the gate names the tab; its card has the h1 -->
+<svelte:head>
+	{#if status === 'forbidden'}
+		<title>No access · Oplan Aral</title>
+	{:else if status === 'error'}
+		<title>Could not open this page · Oplan Aral</title>
+	{/if}
+</svelte:head>
+
 {#if status === 'ready'}
 	{@render children()}
 {:else if status === 'forbidden'}
@@ -77,7 +86,7 @@
 		<Empty.Root class="card-surface mt-3 py-16">
 			<Empty.Header>
 				<Empty.Media variant="icon"><ShieldX /></Empty.Media>
-				<Empty.Title>This page is for the research team</Empty.Title>
+				<Empty.Title><h1>This page is for the research team</h1></Empty.Title>
 				<Empty.Description>
 					Your account does not have admin access. If it should, ask the study team to add it.
 				</Empty.Description>
@@ -92,7 +101,7 @@
 		<Empty.Root class="card-surface mt-3 py-16">
 			<Empty.Header>
 				<Empty.Media variant="icon"><CloudOff /></Empty.Media>
-				<Empty.Title>We could not open this page</Empty.Title>
+				<Empty.Title><h1>We could not open this page</h1></Empty.Title>
 				<Empty.Description>{message}</Empty.Description>
 			</Empty.Header>
 			<Empty.Content>
