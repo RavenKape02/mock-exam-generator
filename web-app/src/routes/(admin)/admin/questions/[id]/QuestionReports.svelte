@@ -236,10 +236,7 @@
 			class="min-h-20 rounded-xl px-3.5 py-2.5 md:text-base"
 			disabled={busy}
 		/>
-		<Field.Description>
-			Kept with the report. Don't copy the student's note into it: theirs is deleted when you close
-			the report.
-		</Field.Description>
+		<Field.Description>Kept with the report, next to the student's note.</Field.Description>
 	</Field.Field>
 	{#if error}
 		<p class="text-sm text-destructive" role="alert">{error}</p>

@@ -318,8 +318,8 @@
 		</p>
 		<p>
 			A question report stays open until the researcher checks it. When it is resolved or dismissed,
-			we delete your note. We keep which question it was about, the reason and the dates, as a
-			record of what was done about it, until you delete your account.
+			we keep it, with your note, as a record of what was done about it, until you delete your
+			account.
 		</p>
 		<h3>Deleting your account</h3>
 		<p>
