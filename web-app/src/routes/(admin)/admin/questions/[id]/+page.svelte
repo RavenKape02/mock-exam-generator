@@ -30,6 +30,7 @@
 	import { LEVELS } from '#lib/data/levels.js';
 	import { cn } from '#lib/utils.js';
 	import { formatDate, runLabel } from '#lib/components/admin/format.js';
+	import QuestionReports from './QuestionReports.svelte';
 	import type { PageProps } from './$types';
 
 	let { params }: PageProps = $props();
@@ -61,7 +62,9 @@
 		'question.edit': 'Edited',
 		'question.remove': 'Removed',
 		'question.restore': 'Restored',
-		'item.label': 'Labelled'
+		'item.label': 'Labelled',
+		'report.resolve': 'Report resolved',
+		'report.dismiss': 'Report dismissed'
 	};
 	const actionLabel = (entry: AuditEntry) => ACTIONS[entry.action] ?? entry.action;
 
@@ -378,6 +381,10 @@
 					{/if}
 				</section>
 			{/if}
+
+			{#key q.id}
+				<QuestionReports questionId={q.id} onclosed={detail.retry} i={2} />
+			{/key}
 
 			<section class="card-surface reveal p-[18px]" style="--i: 3" aria-labelledby="details-title">
 				<h2 id="details-title" class="mb-4 text-sm font-semibold">Details</h2>
