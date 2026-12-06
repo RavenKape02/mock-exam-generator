@@ -157,6 +157,8 @@
 	let thanked = $state<string | null>(null);
 	/** Read out politely by screen readers */
 	let announcement = $state('');
+	/** The thanks to read out once the dialog has closed (the page is inert while it is open) */
+	let thanks = '';
 
 	async function openReport(item: ExamItem<Question>, event: MouseEvent) {
 		trigger = event.currentTarget as HTMLButtonElement;
@@ -177,13 +179,21 @@
 		reportOpen = value;
 		// The browser puts focus back where it was when the dialog opened, but Safari does not
 		// focus a button on click, so put it back on the card's button once the dialog is closed.
-		if (!value) requestAnimationFrame(() => trigger?.focus({ preventScroll: true }));
+		if (value) return;
+		requestAnimationFrame(() => {
+			trigger?.focus({ preventScroll: true });
+			// Everything outside a modal dialog is hidden from screen readers, so a status message
+			// written while it is open is never read. Write it once focus is back on the page.
+			const message = thanks;
+			thanks = '';
+			if (message) setTimeout(() => (announcement = message), 150);
+		});
 	}
 
 	function saved(item: ExamItem<Question>, report: MyReport) {
 		reports[item.question.id] = report;
 		thanked = item.question.id;
-		announcement = "Thanks. We'll check this question.";
+		thanks = "Thanks. We'll check this question.";
 	}
 
 	const LABELS: Record<Result, string> = {
