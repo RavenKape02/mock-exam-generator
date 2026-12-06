@@ -1,6 +1,6 @@
 // The dashboard and the progress page: scores over a student's finished exams of one level.
 
-import type { ExamLevel, ExamRecord, TopicScore, Usage } from '#lib/types.js';
+import type { ExamLevel, ExamRecord, SubjectSlug, TopicScore, Usage } from '#lib/types.js';
 import { api } from './client.js';
 
 /** A topic's share answered right, weakest first. */
@@ -33,4 +33,25 @@ export interface Dashboard {
 
 export function getDashboard(level: ExamLevel, signal?: AbortSignal): Promise<Dashboard> {
 	return api<Dashboard>('dashboard', { query: { level }, signal });
+}
+
+/** One finished exam's score in one subject. */
+export interface TrendPoint {
+	examId: string;
+	/** Manila day, YYYY-MM-DD */
+	date: string;
+	percent: number;
+}
+
+export interface ProgressReport {
+	/** Every subject of the level in level order, each trend oldest first (one-subject exams too) */
+	subjects: { slug: SubjectSlug; trend: TrendPoint[] }[];
+	/** Totals per topic over every finished exam of the level */
+	topics: TopicScore[];
+	/** The four weakest topics */
+	weakest: WeakTopic[];
+}
+
+export function getProgress(level: ExamLevel, signal?: AbortSignal): Promise<ProgressReport> {
+	return api<ProgressReport>('progress', { query: { level }, signal });
 }
