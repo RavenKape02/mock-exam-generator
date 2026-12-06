@@ -84,7 +84,8 @@
 			will get you into any school.
 		</p>
 		<p>
-			If you spot a wrong question or answer, email <a href="mailto:{EMAIL}">{EMAIL}</a>.
+			If you spot a wrong question or answer, use <strong>Report a problem</strong> on that question
+			in your answer review, or email <a href="mailto:{EMAIL}">{EMAIL}</a>.
 		</p>
 	</section>
 

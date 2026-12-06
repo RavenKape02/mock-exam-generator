@@ -145,9 +145,9 @@
 			<li>
 				<strong>Questions you report:</strong> when you use “Report a problem” on an answer review, which
 				question you reported and which of your exams it came from, the reason you picked, the note you
-				wrote (if any) and when you sent it. If you report the same question again, we change your earlier
-				report instead of adding a new one. Please don't put your name or other personal details in the
-				note.
+				wrote (if any) and when you sent it. If you report the same question again while your earlier
+				report is still open, we change that report instead of adding a new one. Please don't put your
+				name or other personal details in the note.
 			</li>
 			<li>
 				<strong>A test-account mark:</strong> whether the researcher has marked the account as one made
@@ -257,11 +257,12 @@
 		</ul>
 		<p>
 			Everyone else simply uses Oplan Aral as a study tool. You are not asked to do anything for the
-			study, and only the site-wide totals include you. If you report a question, the report is used
-			to fix that question, not as study data about you. People in the invited group are asked
-			outside the app, and told what the study involves before they agree. If someone in that group
-			is under 18, a parent or guardian must also agree. The study reports only totals and examples
-			of questions. It never names you or shows your email address or account code.
+			study, and only the site-wide totals include you. If you are not in the invited group and you
+			report a question, the report is used only to fix that question, not as study data about you.
+			People in the invited group are asked outside the app, and told what the study involves before
+			they agree. If someone in that group is under 18, a parent or guardian must also agree. The
+			study reports only totals and examples of questions. It never names you or shows your email
+			address or account code.
 		</p>
 		<p>
 			If you delete your account, its data is deleted and is not used in any later analysis. Totals
@@ -316,9 +317,9 @@
 			inactive.
 		</p>
 		<p>
-			A question report stays open until the researcher checks it. After it is resolved or
-			dismissed, we keep it, with what was done about it, as a record of how the question was fixed,
-			until you delete your account.
+			A question report stays open until the researcher checks it. When it is resolved or dismissed,
+			we delete your note. We keep which question it was about, the reason and the dates, as a
+			record of what was done about it, until you delete your account.
 		</p>
 		<h3>Deleting your account</h3>
 		<p>
