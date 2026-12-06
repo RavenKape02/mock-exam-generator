@@ -12,6 +12,7 @@ from oplan_api.auth.deps import CurrentUser
 from oplan_api.db import DbSession
 from oplan_api.deps import AppSettings
 from oplan_api.errors import AppError
+from oplan_api.rate_limit import WriteRateLimit
 from oplan_api.routers.taking import exam_abandoned, exam_or_404, progress_stale
 from oplan_api.schemas.exam_record import ExamRecord
 from oplan_api.schemas.results import ExamDetail
@@ -27,7 +28,7 @@ from oplan_api.services.submit import submit_exam
 router = APIRouter(tags=["exams"])
 
 
-@router.post("/exams/{exam_id}/submit")
+@router.post("/exams/{exam_id}/submit", dependencies=[WriteRateLimit])
 def submit(
     exam_id: str, submission: SubmitExam, user: CurrentUser, db: DbSession, settings: AppSettings
 ) -> ExamRecord:

@@ -21,6 +21,7 @@ from oplan_api.db import dispose_db, init_db
 from oplan_api.errors import register_error_handlers
 from oplan_api.http_client import close_http_client, init_http_client
 from oplan_api.https_redirect import HttpsRedirectMiddleware
+from oplan_api.rate_limit import init_rate_limiter
 from oplan_api.routers import admin, exams, health, insights, me, public, results, taking
 from oplan_api.routers.health import app_version
 from oplan_api.security_headers import SecurityHeadersMiddleware
@@ -57,6 +58,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.clerk_verifier = build_verifier(settings)
     init_db(app, settings)
     init_http_client(app)
+    init_rate_limiter(app)
 
     register_error_handlers(app)
 

@@ -16,6 +16,7 @@ from oplan_api.deps import AppSettings
 from oplan_api.errors import AppError
 from oplan_api.http_client import HttpClient
 from oplan_api.models import DeletedUser, Exam, User
+from oplan_api.rate_limit import WriteRateLimit
 from oplan_api.schemas.me import DeleteAccount, Me, SettingsPatch, UserSettings
 from oplan_api.services.clerk_admin import ClerkAdminError, delete_clerk_user
 from oplan_api.services.usage import usage_for
@@ -58,7 +59,7 @@ def read_me(user: CurrentUser, db: DbSession, settings: AppSettings) -> Me:
     )
 
 
-@router.patch("/me/settings")
+@router.patch("/me/settings", dependencies=[WriteRateLimit])
 def update_settings(changes: SettingsPatch, user: CurrentUser, db: DbSession) -> UserSettings:
     """Change the default question count and/or whether the timer starts on."""
     for name in changes.model_fields_set:

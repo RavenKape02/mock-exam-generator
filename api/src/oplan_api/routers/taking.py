@@ -15,6 +15,7 @@ from oplan_api.db import DbSession
 from oplan_api.deps import AppSettings
 from oplan_api.errors import AppError
 from oplan_api.models import Exam
+from oplan_api.rate_limit import WriteRateLimit
 from oplan_api.schemas.paper import Paper, ProgressSave
 from oplan_api.services.exam_access import ExamNotFoundError, owned_exam
 from oplan_api.services.exam_state import (
@@ -72,7 +73,7 @@ def read_paper(exam_id: str, user: CurrentUser, db: DbSession, settings: AppSett
     return load_paper(db, exam, settings)
 
 
-@router.put("/exams/{exam_id}/progress", status_code=204)
+@router.put("/exams/{exam_id}/progress", status_code=204, dependencies=[WriteRateLimit])
 def put_progress(
     exam_id: str, progress: ProgressSave, user: CurrentUser, db: DbSession
 ) -> Response:
@@ -95,7 +96,7 @@ def put_progress(
     return Response(status_code=204)
 
 
-@router.delete("/exams/{exam_id}", status_code=204)
+@router.delete("/exams/{exam_id}", status_code=204, dependencies=[WriteRateLimit])
 def delete_exam(exam_id: str, user: CurrentUser, db: DbSession) -> Response:
     """Abandon an in-progress exam. Repeating it is harmless; a submitted exam is 409.
 

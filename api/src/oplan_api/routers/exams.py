@@ -22,6 +22,7 @@ from oplan_api.deps import AppSettings
 from oplan_api.errors import AppError
 from oplan_api.http_client import HttpClient
 from oplan_api.models.users import QUESTION_COUNTS
+from oplan_api.rate_limit import PlanRateLimit, StartRateLimit
 from oplan_api.schemas.exam_record import ExamList, ExamStatus
 from oplan_api.schemas.exams import (
     CreatedExam,
@@ -93,7 +94,7 @@ def read_exams(
 
 
 # Declared before any /exams/{id} route, so "plan" is never read as an exam id.
-@router.get("/exams/plan")
+@router.get("/exams/plan", dependencies=[PlanRateLimit])
 def plan(
     user: CurrentUser,
     db: DbSession,
@@ -147,7 +148,7 @@ def verified_start(
     return body
 
 
-@router.post("/exams", status_code=201)
+@router.post("/exams", status_code=201, dependencies=[StartRateLimit])
 def create_exam(
     start: Annotated[CreateExam, Depends(verified_start)],
     user: CurrentUser,
