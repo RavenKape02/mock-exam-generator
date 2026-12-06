@@ -6,9 +6,17 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from oplan_api.models import Exam, ExamSubjectScore, ExamTopicResult, User
+from oplan_api.models import Answer, Exam, ExamSubjectScore, ExamTopicResult, User
 from oplan_api.services.exam_list import decode_cursor, encode_cursor
-from tests.factories import make_exam, make_topic, make_user, seeded_subject
+from tests.factories import (
+    add_item,
+    add_section,
+    make_exam,
+    make_question,
+    make_topic,
+    make_user,
+    seeded_subject,
+)
 from tests.tokens import TokenFactory
 
 USER = "user_lister1"
@@ -89,13 +97,41 @@ def test_records_come_newest_first_without_abandoned_or_other_users_exams(
     assert current["date"] == "2026-12-05"  # the Manila day, not the UTC one
     assert current["subjects"] == [] and current["topics"] == []
     assert past["status"] == "done"
-    assert "subject" not in past and "answered" not in past and "msLeft" not in past
+    assert "subject" not in past and "msLeft" not in past
+    assert past["answered"] == 0  # no graded answers in this made-up exam
     assert past["subjects"] == [
         {"slug": "math", "correct": 7, "total": 10},
         {"slug": "science", "correct": 4, "total": 10},
     ]
     assert past["topics"] == [{"subject": "math", "topic": "algebra", "correct": 7, "total": 10}]
     assert past["submittedAt"] is not None and current["submittedAt"] is None
+
+
+def test_a_done_exam_counts_its_graded_answers_but_not_its_blanks(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    math = seeded_subject(db_session, slug="math")
+    topic = make_topic(db_session, math)
+    questions = [make_question(db_session, topic) for _ in range(3)]
+    exam = done_exam(db_session, user, LATE_UTC, question_count=3)
+    add_section(db_session, exam, math)
+    for position, (question, chosen) in enumerate(zip(questions, ["A", None, "C"], strict=True)):
+        add_item(db_session, exam, question, position)
+        db_session.add(
+            Answer(
+                exam_id=exam.id,
+                position=position,
+                question_id=question.id,
+                chosen=chosen,
+                key="A",
+                is_correct=chosen == "A",
+            )
+        )
+    db_session.flush()
+
+    (record,) = get_exams(auth_client, tokens)["items"]
+
+    assert (record["status"], record["questionCount"], record["answered"]) == ("done", 3, 2)
 
 
 def test_an_exam_with_the_timer_off_has_no_time_left(

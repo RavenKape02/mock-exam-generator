@@ -29,7 +29,10 @@
 
 	const id = $derived(exam.id);
 	const score = $derived(examScore(exam));
-	const wrong = $derived(score.total - score.correct);
+	// Wrong and left blank are counted apart, as Answer review counts them.
+	const answered = $derived(Math.max(exam.answered ?? score.total, score.correct));
+	const wrong = $derived(answered - score.correct);
+	const blank = $derived(Math.max(score.total - answered, 0));
 
 	/** The exam of the same kind just before this one, to show the change. */
 	const previous = $derived(exam.previous);
@@ -129,13 +132,18 @@
 				>
 					You got {score.correct} of {score.total} right
 				</h2>
-				<p class="flex gap-4 text-sm tabular">
+				<p class="flex flex-wrap justify-center gap-x-4 gap-y-1 text-sm tabular @md:justify-start">
 					<span class="inline-flex items-center gap-1.5">
 						<span class="size-2 rounded-full bg-success"></span>{score.correct} correct
 					</span>
 					<span class="inline-flex items-center gap-1.5">
 						<span class="size-2 rounded-full bg-danger"></span>{wrong} wrong
 					</span>
+					{#if blank}
+						<span class="inline-flex items-center gap-1.5">
+							<span class="size-2 rounded-full border border-muted-foreground"></span>{blank} not answered
+						</span>
+					{/if}
 				</p>
 				<p class="max-w-[34ch] text-sm text-foreground/75">{changeText}</p>
 			</div>

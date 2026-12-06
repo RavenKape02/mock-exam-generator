@@ -14,7 +14,7 @@ from oplan_api.schemas.exams import ExamLevel, ExamType, SubjectSlug
 ExamStatus = Literal["in-progress", "done"]
 
 # Keys the TypeScript type marks optional, sent only when they apply.
-_IN_PROGRESS_ONLY = ("answered", "msLeft", "ms_left")
+_IN_PROGRESS_ONLY = ("msLeft", "ms_left")
 
 
 class SubjectScore(ApiModel):
@@ -35,8 +35,10 @@ class ExamRecord(ApiModel):
 
     ``date`` is the exam day in Manila (the submit day once done, else the
     start day). ``subject`` is sent for one-subject exams only. ``answered``
-    and ``msLeft`` are sent for in-progress exams only; ``msLeft`` is null
-    while the timer is off.
+    counts the questions with an answer: saved so far while in progress, graded
+    once done, so the questions left blank are ``questionCount - answered``.
+    ``msLeft`` is sent for in-progress exams only, and is null while the timer
+    is off.
     """
 
     id: uuid.UUID

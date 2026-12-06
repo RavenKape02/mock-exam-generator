@@ -625,7 +625,7 @@ interface ExamRecord {
   status: 'in-progress' | 'done';
   createdAt: string; submittedAt: string | null; date: string;   // date = Manila ISO day
   subjects: SubjectScore[]; topics: TopicScore[];                  // empty while in progress
-  answered?: number; msLeft?: number | null;                       // in progress only
+  answered?: number; msLeft?: number | null;                       // msLeft in progress only
 }
 interface Usage { usedToday: number; dailyLimit: number; left: number; resetsAt: string }
 ```
@@ -652,7 +652,7 @@ interface Usage { usedToday: number; dailyLimit: number; left: number; resetsAt:
 | `GET /api/exams/{id}/review` | user (owner) | none | `{record, sections:[{slug, items:[{index, n, subject, question: Question, chosen: string\|null, correct: boolean}]}], passages}`. `key` is the key the exam was graded with (`answers.key`); `explanation` is null when none is written ("No explanation yet") | 401, 404, 409 `exam_not_done` or `exam_abandoned` |
 | `GET /api/progress?level=` | user | query | `{subjects:[{slug, trend:[{examId,date,percent}]}], topics:[{subject,topic,correct,total}], weakest: WeakTopic[4]}`, over every done exam of the level. Percents are whole numbers, halves rounded up (as `Math.round`); weakest ties go to the topic with more answers | 401, 422 |
 
-Every `/api/exams/{id}` route answers 404 for an exam that is missing, belongs to someone else, or has an id that is not a UUID, so ids cannot be probed. `ExamRecord.date` is the Manila day of `submittedAt` once done, else of `createdAt`; `subject` is left out for full exams, and `answered`/`msLeft` for done ones (`msLeft` is null while the timer is off).
+Every `/api/exams/{id}` route answers 404 for an exam that is missing, belongs to someone else, or has an id that is not a UUID, so ids cannot be probed. `ExamRecord.date` is the Manila day of `submittedAt` once done, else of `createdAt`; `subject` is left out for full exams, and `msLeft` for done ones (`msLeft` is null while the timer is off). `answered` counts the saved answers while in progress and the graded ones (blanks left out) once done.
 
 Passages are sent once per response in `passages` and referenced by `passageId`, because one RC passage can be 5,700 characters. The client rebuilds `ExamItem.passage` from the map.
 

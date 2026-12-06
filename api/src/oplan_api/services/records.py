@@ -7,10 +7,11 @@ from collections.abc import Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from oplan_api.models import (
+    Answer,
     Exam,
     ExamSubjectScore,
     ExamTopicResult,
@@ -76,11 +77,21 @@ def _topic_scores(session: Session, exam_ids: list[Any]) -> dict[Any, list[Topic
     return scores
 
 
+def _answered_counts(session: Session, exam_ids: list[Any]) -> dict[Any, int]:
+    """Questions answered (not left blank) per submitted exam, from its graded answers."""
+    rows = session.execute(
+        select(Answer.exam_id, func.count())
+        .where(Answer.exam_id.in_(exam_ids), Answer.chosen.is_not(None))
+        .group_by(Answer.exam_id)
+    )
+    return {exam_id: count for exam_id, count in rows}
+
+
 def exam_records(session: Session, exams: Sequence[Exam], tz: ZoneInfo) -> list[ExamRecord]:
     """One ``ExamRecord`` per exam, in the given order. Abandoned exams are not allowed.
 
-    It runs four small queries whatever the number of exams: levels,
-    subjects, subject scores and topic results.
+    It runs five small queries whatever the number of exams: levels,
+    subjects, subject scores, topic results and answered counts.
     """
     if not exams:
         return []
@@ -93,6 +104,7 @@ def exam_records(session: Session, exams: Sequence[Exam], tz: ZoneInfo) -> list[
     done_ids = [exam.id for exam in exams if exam.status == "done"]
     subject_scores = _subject_scores(session, done_ids) if done_ids else {}
     topic_scores = _topic_scores(session, done_ids) if done_ids else {}
+    answered = _answered_counts(session, done_ids) if done_ids else {}
 
     records = []
     for exam in exams:
@@ -112,7 +124,9 @@ def exam_records(session: Session, exams: Sequence[Exam], tz: ZoneInfo) -> list[
                 date=local_day(exam.submitted_at or exam.created_at, tz),
                 subjects=subject_scores.get(exam.id, []),
                 topics=topic_scores.get(exam.id, []),
-                answered=answered_count(exam.progress) if in_progress else None,
+                answered=(
+                    answered_count(exam.progress) if in_progress else answered.get(exam.id, 0)
+                ),
                 ms_left=exam.ms_left if in_progress and timer_on(exam) else None,
             )
         )

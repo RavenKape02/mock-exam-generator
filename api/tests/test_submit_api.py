@@ -55,7 +55,7 @@ def test_submit_grades_the_exam_and_returns_its_record(
         ("math", 2, 2),
         ("science", 1, 3),
     ]
-    assert "answered" not in record
+    assert record["answered"] == 4  # the blank fifth question does not count
     assert "msLeft" not in record
     db_session.refresh(built.exam)
     assert built.exam.status == "done"

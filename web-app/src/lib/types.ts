@@ -91,7 +91,7 @@ export interface ExamRecord {
 	/** Empty while the exam is in progress */
 	subjects: SubjectScore[];
 	topics: TopicScore[];
-	/** In-progress exams only */
+	/** Questions with an answer: saved so far while in progress, graded once done */
 	answered?: number;
 	/** In-progress exams only; null when untimed */
 	msLeft?: number | null;
