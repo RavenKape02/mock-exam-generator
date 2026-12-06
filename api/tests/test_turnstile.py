@@ -130,8 +130,10 @@ def test_errors_never_contain_the_token_or_secret() -> None:
 @pytest.mark.parametrize(
     ("headers", "expected"),
     [
-        ({"cf-connecting-ip": "198.51.100.1", "x-forwarded-for": "203.0.113.9"}, "198.51.100.1"),
-        ({"x-forwarded-for": "203.0.113.9, 10.0.0.1"}, "203.0.113.9"),
+        # A client-sent CF-Connecting-IP is ignored (the records are DNS-only).
+        ({"cf-connecting-ip": "198.51.100.1", "x-forwarded-for": "203.0.113.9"}, "203.0.113.9"),
+        # Heroku appends the real address; earlier hops are client-controlled.
+        ({"x-forwarded-for": "198.51.100.1, 203.0.113.9"}, "203.0.113.9"),
         ({"x-forwarded-for": " "}, None),
         ({}, None),
     ],

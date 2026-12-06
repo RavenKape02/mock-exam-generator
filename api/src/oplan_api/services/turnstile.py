@@ -34,12 +34,14 @@ class TurnstileError(Exception):
 
 
 def client_ip(headers: Mapping[str, str]) -> str | None:
-    """The visitor's IP: ``CF-Connecting-IP`` if present, else the first ``X-Forwarded-For`` hop."""
-    connecting = headers.get("cf-connecting-ip", "").strip()
-    if connecting:
-        return connecting
-    first_hop = headers.get("x-forwarded-for", "").split(",")[0].strip()
-    return first_hop or None
+    """The visitor's IP: the last ``X-Forwarded-For`` hop, the one Heroku's router appended.
+
+    Earlier hops, and ``CF-Connecting-IP``, are whatever the client sent: the
+    domain's records are DNS-only and the ``herokuapp.com`` host is reachable
+    directly, so Cloudflare never sets or strips them.
+    """
+    last_hop = headers.get("x-forwarded-for", "").split(",")[-1].strip()
+    return last_hop or None
 
 
 def verify_turnstile(
