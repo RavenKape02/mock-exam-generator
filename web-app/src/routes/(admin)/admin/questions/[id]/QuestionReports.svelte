@@ -47,6 +47,8 @@
 	let panel: HTMLElement | null = null;
 	const keepPanel = (el: HTMLElement) => {
 		panel = el;
+		// The page loads before this panel exists, so the browser cannot scroll to #reports itself.
+		if (location.hash === '#reports') requestAnimationFrame(() => el.scrollIntoView());
 		return () => {
 			panel = null;
 		};

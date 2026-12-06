@@ -2,6 +2,7 @@
 	// A7 Edit question: loads the question, saves the edit to the API and returns to A4.
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import LoadError from '#lib/components/common/LoadError.svelte';
 	import BackLink from '#lib/components/admin/BackLink.svelte';
@@ -43,7 +44,13 @@
 		return draft;
 	});
 
-	const detailHref = $derived(q ? resolve(`admin/questions/${q.id}`) : resolve('admin/bank'));
+	// From the report queue, saving or cancelling goes back to the question's Reports panel.
+	const back = $derived(
+		page.url.searchParams.get('from') === 'reports' ? '?from=reports#reports' : ''
+	);
+	const detailHref = $derived(
+		q ? `${resolve(`admin/questions/${q.id}`)}${back}` : resolve('admin/bank')
+	);
 
 	// ---- Checks before saving (the server checks again) ----
 	let tried = $state(false);
@@ -89,6 +96,7 @@
 				key: form.key,
 				explanation: form.explanation.trim() ? form.explanation : null
 			});
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- detailHref is built with resolve()
 			await goto(detailHref);
 		} catch (error) {
 			saveError =

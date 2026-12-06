@@ -1,6 +1,7 @@
 <script lang="ts">
 	// A4 Question detail, with D5 Remove question (and Restore, which undoes it).
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import Trash from '@lucide/svelte/icons/trash';
@@ -45,8 +46,12 @@
 			? (passage.title ?? passage.text.split('\n')[0].replace(/[“”"]/g, '').trim())
 			: undefined
 	);
-	const listHref = $derived(isPool ? resolve('admin/pool') : resolve('admin/bank'));
-	const listName = $derived(isPool ? 'Ready pool' : 'Question bank');
+	// Opened from the report queue: the back link returns there and Edit comes back to Reports.
+	const fromReports = $derived(page.url.searchParams.get('from') === 'reports');
+	const listHref = $derived(
+		fromReports ? resolve('admin/reports') : isPool ? resolve('admin/pool') : resolve('admin/bank')
+	);
+	const listName = $derived(fromReports ? 'Reports' : isPool ? 'Ready pool' : 'Question bank');
 	const llm1Key = $derived(q?.check?.llm1Key ?? q?.key);
 	const llm2Answer = $derived(q?.check?.llm2Answer ?? q?.llm2Answer ?? null);
 	const llm2Differs = $derived(isPool && !!llm2Answer && llm2Answer !== llm1Key);
@@ -184,7 +189,7 @@
 	>
 		{#snippet actions()}
 			<Button
-				href={resolve(`admin/questions/${q.id}/edit`)}
+				href="{resolve(`admin/questions/${q.id}/edit`)}{fromReports ? '?from=reports' : ''}"
 				class="h-11 rounded-full px-5 has-data-[icon=inline-start]:pl-4"
 			>
 				<Pencil data-icon="inline-start" />

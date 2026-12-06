@@ -89,7 +89,10 @@
 		reason = ALL;
 	}
 
-	const href = (r: AdminReport) => resolve(`admin/questions/${r.questionId}`);
+	// Straight to the question's Reports panel; `from` gives its back link and the edit page's
+	// return a way back here.
+	const href = (r: AdminReport) =>
+		`${resolve(`admin/questions/${r.questionId}`)}?from=reports#reports`;
 	const statusOptions = (Object.keys(STATUS_LABELS) as ReportStatus[]).map((value) => ({
 		value,
 		label: STATUS_LABELS[value]
@@ -111,6 +114,8 @@
 		status === 'open' ? 'No open reports' : `No ${STATUS_LABELS[status].toLowerCase()} reports yet`
 	);
 </script>
+
+<!-- eslint-disable svelte/no-navigation-without-resolve -- row links use href(): resolve() plus a query and hash -->
 
 <svelte:head><title>Reports · Oplan Aral admin</title></svelte:head>
 
