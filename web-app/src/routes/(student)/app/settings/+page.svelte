@@ -20,7 +20,7 @@
 	import { resource } from '#lib/api/resource.svelte.js';
 	import { QUESTION_COUNTS } from '#lib/data/subjects.js';
 	import { account, loadMe, setMe } from '#lib/state/account.svelte.js';
-	import { prototype } from '#lib/state/prototype.svelte.js';
+	import { theme } from '#lib/state/theme.svelte.js';
 	import { cn } from '#lib/utils.js';
 
 	const CONFIRM_WORD = 'DELETE';
@@ -193,7 +193,7 @@
 			<Field.Description>Dark is easier on the eyes at night.</Field.Description>
 			<Segmented
 				label="Theme"
-				bind:value={() => prototype.theme, (v) => prototype.setTheme(v)}
+				bind:value={() => theme.current, (v) => theme.set(v)}
 				stretch
 				class="max-w-xs"
 				options={[

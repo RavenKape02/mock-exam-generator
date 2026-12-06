@@ -70,7 +70,7 @@
 	let leaveOpen = $state(false);
 	let timerOn = $state(saved.timerOn);
 	let secondsLeft = $state(startSeconds);
-	/** Set once the clock runs out (or the prototype skips to it); it never resets. */
+	/** Set once the clock runs out; it never resets. */
 	let timeUp = $state(false);
 	const item = $derived(items[current]);
 	const section = $derived(sections.find((s) => s.slug === item.subject)!);
@@ -323,13 +323,6 @@
 		go((s.items.find((i) => !answers[i.question.id]) ?? s.items[0]).index);
 	}
 
-	function skipToTimeUp() {
-		deadline = 0;
-		msLeft = 0;
-		secondsLeft = 0;
-		timeUp = true;
-	}
-
 	const status = (i: ExamItem): BubbleStatus => (answers[i.question.id] ? 'answered' : 'blank');
 	const isFlagged = (i: ExamItem) => flags.has(i.question.id);
 
@@ -392,7 +385,7 @@
 					onchange={openSubject}
 				/>
 			{/if}
-			<ExamTimer bind:on={timerOn} {secondsLeft} {totalSeconds} onskip={skipToTimeUp} />
+			<ExamTimer bind:on={timerOn} {secondsLeft} {totalSeconds} />
 			<Button
 				variant="ghost"
 				class="h-11 rounded-full px-3 max-sm:w-11"

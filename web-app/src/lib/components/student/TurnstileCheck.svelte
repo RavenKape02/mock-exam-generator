@@ -39,7 +39,7 @@
 	// `null` when the token expires or the check fails. Tokens are single-use: call `reset()`
 	// after every start attempt for a fresh one.
 	import { getTurnstileSiteKey } from '#lib/api/public-config.js';
-	import { prototype } from '#lib/state/prototype.svelte.js';
+	import { theme } from '#lib/state/theme.svelte.js';
 
 	interface Props {
 		action: string;
@@ -69,7 +69,7 @@
 				const id = api.render(box, {
 					sitekey,
 					action,
-					theme: prototype.theme,
+					theme: theme.current,
 					size: 'flexible',
 					language: 'en',
 					callback: (token: string) => ontoken(token),

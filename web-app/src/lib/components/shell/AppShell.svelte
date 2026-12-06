@@ -10,7 +10,7 @@
 	import Logo from '#lib/components/brand/Logo.svelte';
 	import AccountMenu from './AccountMenu.svelte';
 	import { NAV, activeIndex, type ShellVariant } from './nav.js';
-	import { prototype } from '#lib/state/prototype.svelte.js';
+	import { theme } from '#lib/state/theme.svelte.js';
 	import { cn } from '#lib/utils.js';
 
 	interface Props {
@@ -24,7 +24,7 @@
 	const active = $derived(activeIndex(items, page.url.pathname));
 	const home = $derived(variant === 'admin' ? 'admin' : 'app');
 
-	onMount(() => prototype.syncTheme());
+	onMount(() => theme.sync());
 
 	// From 768px the main area scrolls on its own: smooth it with Lenis, and start each new page at
 	// the top (SvelteKit only resets the window). Back/forward keeps the browser's position.

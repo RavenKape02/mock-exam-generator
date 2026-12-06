@@ -1,9 +1,8 @@
 <script lang="ts">
 	// Ring timer in the exam header. Its menu (a native popover, no menu library) turns the timer off
-	// (no countdown, no time limit) and holds one prototype-only control to jump to the time-up dialog.
+	// (no countdown, no time limit).
 	import TimerOff from '@lucide/svelte/icons/timer-off';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import FastForward from '@lucide/svelte/icons/fast-forward';
 	import ScoreRing from '#lib/components/data-viz/ScoreRing.svelte';
 	import { cn } from '#lib/utils.js';
 	import { formatClock } from './exam.js';
@@ -12,21 +11,14 @@
 		secondsLeft: number;
 		totalSeconds: number;
 		on: boolean;
-		/** Prototype control: end the time now */
-		onskip: () => void;
 	}
 
-	let { secondsLeft, totalSeconds, on = $bindable(), onskip }: Props = $props();
+	let { secondsLeft, totalSeconds, on = $bindable() }: Props = $props();
 
 	const id = $props.id();
 
 	const lastMinute = $derived(on && secondsLeft <= 60);
 	const clock = $derived(formatClock(secondsLeft));
-
-	function skip(e: MouseEvent) {
-		(e.currentTarget as HTMLElement).closest<HTMLElement>('[popover]')?.hidePopover();
-		onskip();
-	}
 </script>
 
 <button
@@ -95,13 +87,4 @@
 			? 'Turn it off to practise with no time limit.'
 			: 'No time limit. Turn it on to practise under exam time.'}
 	</p>
-	<hr class="my-1 border-border" />
-	<button
-		type="button"
-		onclick={skip}
-		class="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground [&_svg]:size-4"
-	>
-		<FastForward />
-		Skip to time up (prototype)
-	</button>
 </div>

@@ -9,7 +9,7 @@
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import { getClerk } from '#lib/auth/clerk.js';
 	import { account, initialsOf } from '#lib/state/account.svelte.js';
-	import { prototype } from '#lib/state/prototype.svelte.js';
+	import { theme } from '#lib/state/theme.svelte.js';
 	import type { ShellVariant } from './nav.js';
 	import { cn } from '#lib/utils.js';
 
@@ -90,8 +90,8 @@
 	<hr class="my-1 border-border" />
 	<ul class="flex flex-col">
 		<li>
-			<button type="button" class={item} onclick={() => prototype.toggleTheme()}>
-				{#if prototype.theme === 'dark'}
+			<button type="button" class={item} onclick={() => theme.toggle()}>
+				{#if theme.current === 'dark'}
 					<Sun /> Light mode
 				{:else}
 					<Moon /> Dark mode
