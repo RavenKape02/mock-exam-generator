@@ -2,15 +2,24 @@
 	import { resolve } from '$app/paths';
 	import Bloom from '#lib/components/brand/Bloom.svelte';
 	import Logo from '#lib/components/brand/Logo.svelte';
+	// Width-based sources, as <enhanced:img sizes> would make (imgSizes only switches them on).
+	import art from '#lib/assets/art/auth-panel.png?imgSizes=50vw&enhanced';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
+
+	const ART_MEDIA = '(min-width: 768px)';
+	const ART_SIZES = '(min-width: 1024px) 50vw, 40vw';
+	// What phones load instead of the art: a 1x1 transparent GIF inlined, so no request at all.
+	const NOTHING = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 </script>
 
 <!--
 	Split screen for log in and sign up (Clerk's own screens handle email codes and password
 	resets). From 768px: art panel left (40% on tablets, 50% on laptops), form right. On phones:
-	a short CSS-only band (gradient + Bloom, no image download) above the form. The art image is lazy and display:none on phones, so phones never fetch it.
+	a short CSS-only band (gradient + Bloom, no image download) above the form. The art is the
+	largest thing on screen from 768px, so it loads eagerly with high priority there; its sources
+	only match from 768px, and phones get an inlined empty image, so they never fetch it.
 -->
 <div class="min-h-dvh bg-card md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:grid-cols-2">
 	<!-- Phone band -->
@@ -29,13 +38,20 @@
 		<div
 			class="sticky top-3 h-[calc(100dvh-1.5rem)] overflow-hidden rounded-[var(--radius-card)] bg-(image:--hero-gradient)"
 		>
-			<enhanced:img
-				src="#lib/assets/art/auth-panel.png"
-				sizes="(min-width: 1024px) 50vw, 40vw"
-				alt=""
-				loading="lazy"
-				class="absolute inset-0 size-full object-cover object-[50%_65%]"
-			/>
+			<picture>
+				{#each Object.entries(art.sources) as [format, srcset] (format)}
+					<source type="image/{format}" media={ART_MEDIA} {srcset} sizes={ART_SIZES} />
+				{/each}
+				<img
+					src={NOTHING}
+					alt=""
+					width={art.img.w}
+					height={art.img.h}
+					fetchpriority="high"
+					decoding="async"
+					class="absolute inset-0 size-full object-cover object-[50%_65%]"
+				/>
+			</picture>
 			<div
 				class="card-surface absolute inset-x-5 top-5 flex max-w-sm flex-col gap-1.5 p-5 lg:inset-x-8 lg:top-8 lg:p-6 [@media(max-height:31rem)]:hidden"
 			>
