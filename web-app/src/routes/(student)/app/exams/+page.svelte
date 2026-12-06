@@ -1,10 +1,11 @@
 <script lang="ts">
-	// S4 History: every finished exam. A table from 768px up, stacked rows on phones.
-	// Rows go to Results (S5); New exam goes to S2.
+	// S4 History: every finished exam, newest first, a page at a time. A table from 768px up,
+	// stacked rows on phones. Rows go to Results (S5); New exam goes to S2.
 	import { resolve } from '$app/paths';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Plus from '@lucide/svelte/icons/plus';
+	import LoadError from '#lib/components/common/LoadError.svelte';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import Segmented from '#lib/components/common/Segmented.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -19,29 +20,69 @@
 		percent,
 		shortDate
 	} from '#lib/components/student/format.js';
-	import { previewEmpty } from '#lib/components/student/preview.js';
 	import { pill } from '#lib/components/student/styles.js';
+	import { ApiError } from '#lib/api/client.js';
+	import { listExams, type ExamPage } from '#lib/api/exams.js';
+	import { resource } from '#lib/api/resource.svelte.js';
 	import { LEVELS } from '#lib/data/levels.js';
-	import { SUBJECTS, examScore, examTitle, exams, inProgress } from '#lib/data/mock.js';
+	import { SUBJECTS, examScore, examTitle } from '#lib/data/mock.js';
 	import type { ExamType } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
 
 	type Filter = 'all' | ExamType;
 
+	const PAGE_SIZE = 20;
+
 	let filter = $state<Filter>('all');
 
-	// ?preview=empty shows the page before the first exam.
-	const fresh = $derived(previewEmpty());
-	const done = $derived(fresh ? [] : exams.filter((e) => e.status === 'done'));
-	const shown = $derived(filter === 'all' ? done : done.filter((e) => e.type === filter));
-	const saved = $derived(fresh ? undefined : inProgress);
+	// The first page reloads when the filter changes; "Show more" adds the pages after it.
+	const history = resource((signal) =>
+		listExams(
+			{ status: 'done', type: filter === 'all' ? undefined : filter, limit: PAGE_SIZE },
+			signal
+		)
+	);
+	// An unfinished exam gets a banner. It is a nicety, so a failed load just leaves it out.
+	const running = resource((signal) => listExams({ status: 'in-progress', limit: 1 }, signal));
+
+	const shown = $derived(history.current?.items ?? []);
+	const saved = $derived(running.current?.items[0]);
+
+	let loadingMore = $state(false);
+	let moreError = $state('');
+
+	async function showMore() {
+		const base = history.current;
+		if (!base?.nextCursor || loadingMore) return;
+		loadingMore = true;
+		moreError = '';
+		try {
+			const page: ExamPage = await listExams({
+				status: 'done',
+				type: filter === 'all' ? undefined : filter,
+				limit: PAGE_SIZE,
+				cursor: base.nextCursor
+			});
+			// The filter may have changed while this page loaded; then it belongs to an old list.
+			if (history.current === base) {
+				history.set({ items: [...base.items, ...page.items], nextCursor: page.nextCursor });
+			}
+		} catch (error) {
+			moreError =
+				error instanceof ApiError
+					? error.message
+					: 'Something went wrong. Check your connection, then try again.';
+		} finally {
+			loadingMore = false;
+		}
+	}
 
 	const emptyTitle = $derived(
-		done.length === 0
-			? 'No exams yet'
-			: filter === 'full'
-				? 'No full exams yet'
-				: 'No one-subject exams yet'
+		filter === 'full'
+			? 'No full exams yet'
+			: filter === 'subject'
+				? 'No one-subject exams yet'
+				: 'No exams yet'
 	);
 </script>
 
@@ -83,8 +124,14 @@
 	<Panel i={2}>
 		<div class="mb-3 flex flex-wrap items-center justify-between gap-3">
 			<h2 class="text-sm font-semibold tracking-[-0.01em]">
-				{shown.length}
-				{shown.length === 1 ? 'exam' : 'exams'}
+				{#if history.current}
+					{shown.length}{history.current.nextCursor ? '+' : ''}
+					{shown.length === 1 ? 'exam' : 'exams'}
+				{:else}
+					<span class="sr-only">Finished exams</span>
+					<span class="block h-4 w-16 rounded bg-muted motion-safe:animate-pulse" aria-hidden="true"
+					></span>
+				{/if}
 			</h2>
 			<Segmented
 				label="Show"
@@ -97,7 +144,16 @@
 			/>
 		</div>
 
-		{#if shown.length === 0}
+		{#if history.error}
+			<LoadError
+				class="shadow-none"
+				error={history.error}
+				title="We could not load your exams"
+				onretry={history.retry}
+			/>
+		{:else if !history.current}
+			{@render skeleton()}
+		{:else if shown.length === 0}
 			<Empty.Root class="py-10">
 				<Empty.Header>
 					<Empty.Media>
@@ -110,7 +166,7 @@
 					</Empty.Media>
 					<Empty.Title class="text-base font-semibold">{emptyTitle}</Empty.Title>
 					<Empty.Description>
-						{done.length === 0
+						{filter === 'all'
 							? 'Finished exams show up here with your score for each subject.'
 							: 'Try another filter, or start one now.'}
 					</Empty.Description>
@@ -120,80 +176,131 @@
 				</Empty.Content>
 			</Empty.Root>
 		{:else}
-			<!-- Phones: stacked rows -->
-			<ul class="-mx-2 flex flex-col md:hidden">
-				{#each shown as e (e.id)}
-					<li>
-						<ExamListItem exam={e} href={resolve(`app/exams/${e.id}/results`)} showSubjects />
-					</li>
-				{/each}
-			</ul>
+			<!-- Dimmed while another filter loads -->
+			<div
+				class={cn('transition-opacity duration-150', history.loading && 'opacity-60')}
+				aria-busy={history.loading}
+			>
+				<!-- Phones: stacked rows -->
+				<ul class="-mx-2 flex flex-col md:hidden">
+					{#each shown as e (e.id)}
+						<li>
+							<ExamListItem exam={e} href={resolve(`app/exams/${e.id}/results`)} showSubjects />
+						</li>
+					{/each}
+				</ul>
 
-			<!-- Tablet and up: table; the whole row is the link -->
-			<div class="hidden md:block">
-				<Table.Root>
-					<Table.Header>
-						<Table.Row class="hover:bg-transparent">
-							<Table.Head>Exam</Table.Head>
-							<Table.Head>Date</Table.Head>
-							<Table.Head>Type</Table.Head>
-							<Table.Head class="text-right">Questions</Table.Head>
-							<Table.Head class="text-right">Score</Table.Head>
-							<Table.Head class="hidden lg:table-cell">By subject</Table.Head>
-							<Table.Head class="w-8"><span class="sr-only">Open</span></Table.Head>
-						</Table.Row>
-					</Table.Header>
-					<Table.Body>
-						{#each shown as e (e.id)}
-							{@const score = examScore(e)}
-							<Table.Row class="group relative">
-								<Table.Cell class="py-3.5 font-medium">
-									<a
-										href={resolve(`app/exams/${e.id}/results`)}
-										class="rounded-sm after:absolute after:inset-0 after:content-['']"
-									>
-										{LEVELS[e.level].name}
-										<span class="sr-only"
-											>, {examTypeLabel(e)}, {shortDate(e.date)}. See results</span
-										>
-									</a>
-								</Table.Cell>
-								<Table.Cell class="text-muted-foreground tabular">{shortDate(e.date)}</Table.Cell>
-								<Table.Cell>{examTypeLabel(e)}</Table.Cell>
-								<Table.Cell class="text-right tabular">{examQuestionCount(e)}</Table.Cell>
-								<Table.Cell class="text-right tabular">
-									<span class="font-semibold">{score.percent}%</span>
-									<span class="ml-1 text-xs text-muted-foreground">
-										{score.correct}/{score.total}
-									</span>
-								</Table.Cell>
-								<Table.Cell class="hidden lg:table-cell">
-									<span class="flex gap-3.5 text-xs text-muted-foreground">
-										{#each e.subjects as s (s.slug)}
-											<span class="inline-flex items-center gap-1.5 tabular">
-												<span
-													class="size-1.5 rounded-full"
-													style:background={SUBJECTS[s.slug].color}
-												></span>
-												{SHORT_SUBJECT[s.slug]}
-												<span class="font-medium text-foreground">
-													{percent(s.correct, s.total)}%
-												</span>
-											</span>
-										{/each}
-									</span>
-								</Table.Cell>
-								<Table.Cell class="text-right">
-									<ChevronRight
-										class="ml-auto size-4 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5"
-										aria-hidden="true"
-									/>
-								</Table.Cell>
+				<!-- Tablet and up: table; the whole row is the link -->
+				<div class="hidden md:block">
+					<Table.Root>
+						<Table.Header>
+							<Table.Row class="hover:bg-transparent">
+								<Table.Head>Exam</Table.Head>
+								<Table.Head>Date</Table.Head>
+								<Table.Head>Type</Table.Head>
+								<Table.Head class="text-right">Questions</Table.Head>
+								<Table.Head class="text-right">Score</Table.Head>
+								<Table.Head class="hidden lg:table-cell">By subject</Table.Head>
+								<Table.Head class="w-8"><span class="sr-only">Open</span></Table.Head>
 							</Table.Row>
-						{/each}
-					</Table.Body>
-				</Table.Root>
+						</Table.Header>
+						<Table.Body>
+							{#each shown as e (e.id)}
+								{@const score = examScore(e)}
+								<Table.Row class="group relative">
+									<Table.Cell class="py-3.5 font-medium">
+										<a
+											href={resolve(`app/exams/${e.id}/results`)}
+											class="rounded-sm after:absolute after:inset-0 after:content-['']"
+										>
+											{LEVELS[e.level].name}
+											<span class="sr-only"
+												>, {examTypeLabel(e)}, {shortDate(e.date)}. See results</span
+											>
+										</a>
+									</Table.Cell>
+									<Table.Cell class="text-muted-foreground tabular">{shortDate(e.date)}</Table.Cell>
+									<Table.Cell>{examTypeLabel(e)}</Table.Cell>
+									<Table.Cell class="text-right tabular">{examQuestionCount(e)}</Table.Cell>
+									<Table.Cell class="text-right tabular">
+										<span class="font-semibold">{score.percent}%</span>
+										<span class="ml-1 text-xs text-muted-foreground">
+											{score.correct}/{score.total}
+										</span>
+									</Table.Cell>
+									<Table.Cell class="hidden lg:table-cell">
+										<span class="flex gap-3.5 text-xs text-muted-foreground">
+											{#each e.subjects as s (s.slug)}
+												<span class="inline-flex items-center gap-1.5 tabular">
+													<span
+														class="size-1.5 rounded-full"
+														style:background={SUBJECTS[s.slug].color}
+													></span>
+													{SHORT_SUBJECT[s.slug]}
+													<span class="font-medium text-foreground">
+														{percent(s.correct, s.total)}%
+													</span>
+												</span>
+											{/each}
+										</span>
+									</Table.Cell>
+									<Table.Cell class="text-right">
+										<ChevronRight
+											class="ml-auto size-4 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5"
+											aria-hidden="true"
+										/>
+									</Table.Cell>
+								</Table.Row>
+							{/each}
+						</Table.Body>
+					</Table.Root>
+				</div>
 			</div>
+
+			{#if history.current.nextCursor}
+				<div class="mt-3 flex flex-col items-center gap-2 border-t border-border pt-3">
+					{#if moreError}
+						<p class="text-center text-sm text-destructive" role="alert">{moreError}</p>
+					{/if}
+					<Button
+						variant="secondary"
+						class={cn(pill, 'h-10')}
+						onclick={showMore}
+						disabled={loadingMore || history.loading}
+					>
+						{loadingMore ? 'Loading…' : moreError ? 'Try again' : 'Show more exams'}
+					</Button>
+				</div>
+			{/if}
 		{/if}
 	</Panel>
 </div>
+
+<!-- Loading: grey rows shaped like the phone list and the table -->
+{#snippet skeleton()}
+	<div aria-busy="true">
+		<ul class="flex flex-col md:hidden" aria-hidden="true">
+			{#each [0, 1, 2, 3] as row (row)}
+				<li class="flex items-center gap-3 py-2.5">
+					<div class="h-9 w-[3.75rem] rounded-[50%] bg-muted motion-safe:animate-pulse"></div>
+					<div class="flex flex-1 flex-col gap-1.5">
+						<div class="h-4 w-48 max-w-[85%] rounded bg-muted motion-safe:animate-pulse"></div>
+						<div class="h-3 w-36 max-w-[65%] rounded bg-muted motion-safe:animate-pulse"></div>
+					</div>
+				</li>
+			{/each}
+		</ul>
+		<ul class="hidden flex-col md:flex" aria-hidden="true">
+			{#each [0, 1, 2, 3, 4] as row (row)}
+				<li class="flex items-center gap-4 border-b border-border py-3.5 last:border-0">
+					<div class="h-4 w-32 rounded bg-muted motion-safe:animate-pulse"></div>
+					<div class="h-4 w-16 rounded bg-muted motion-safe:animate-pulse"></div>
+					<div class="h-4 w-20 rounded bg-muted motion-safe:animate-pulse"></div>
+					<div class="ml-auto h-4 w-12 rounded bg-muted motion-safe:animate-pulse"></div>
+					<div class="hidden h-4 w-48 rounded bg-muted motion-safe:animate-pulse lg:block"></div>
+				</li>
+			{/each}
+		</ul>
+		<span class="sr-only" role="status">Loading your exams</span>
+	</div>
+{/snippet}
