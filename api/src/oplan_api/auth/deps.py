@@ -11,7 +11,7 @@ from datetime import timedelta
 from typing import Annotated
 
 from fastapi import Depends, Request
-from sqlalchemy import func
+from sqlalchemy import delete, func
 from sqlalchemy.dialects.postgresql import insert
 
 from oplan_api.auth.clerk import (
@@ -79,6 +79,12 @@ def current_user(session: Annotated[ClerkSession, Depends(clerk_session)], db: D
     insert is an upsert. A Clerk id whose account was just deleted is refused
     (its session tokens stay valid for about a minute), so a request from
     another open tab cannot re-create the row.
+
+    The tombstone is checked twice. The first check is the fast path. A request
+    that arrives while the deletion is still in flight passes it (the tombstone
+    is not committed yet), and its upsert waits on the row lock until the
+    deletion commits, then inserts a fresh row. The second check runs after the
+    upsert, so it sees the committed tombstone and removes that row again.
     """
     if db.get(DeletedUser, session.user_id) is not None:
         raise _unauthenticated()
@@ -93,6 +99,10 @@ def current_user(session: Annotated[ClerkSession, Depends(clerk_session)], db: D
     )
     db.execute(stmt)
     db.commit()
+    if db.get(DeletedUser, session.user_id, populate_existing=True) is not None:
+        db.execute(delete(User).where(User.clerk_id == session.user_id))
+        db.commit()
+        raise _unauthenticated()
     user = db.get(User, session.user_id, populate_existing=True)
     if user is None:  # deleted between the upsert and the read
         raise _unauthenticated()
