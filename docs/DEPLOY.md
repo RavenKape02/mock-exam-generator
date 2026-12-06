@@ -136,8 +136,11 @@ the second database costs no uploads. Anything still to upload needs wrangler lo
 1. `heroku domains:add oplanaral.tech -a oplanaral` and
    `heroku domains:add www.oplanaral.tech -a oplanaral`. Note each DNS target
    (`*.herokudns.com`).
-2. In Cloudflare, take the domain off the old Workers static site (`web-app/wrangler.toml`,
-   Worker `oplan-aral`) if a route or custom domain points it there.
+2. In Cloudflare, delete the old Workers static site, Worker `oplan-aral` (Workers & Pages,
+   the Worker, Settings, Delete; or `wrangler delete --name oplan-aral`). Detaching the
+   domain is not enough: the Worker would keep serving the old prototype, with its sample
+   questions and figures, at its `workers.dev` address. Its config file is no longer in this
+   repo.
 3. Add `CNAME @ -> <apex target>` (Cloudflare flattens it at the apex) and
    `CNAME www -> <www target>`, both **DNS only** (grey cloud) for now.
 4. `heroku certs:auto:enable -a oplanaral`, then wait until `heroku certs:auto -a oplanaral`

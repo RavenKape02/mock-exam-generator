@@ -1,6 +1,6 @@
 # Backend plan
 
-Status: plan, written 2026-12-05. Nothing in this file is built yet.
+Status: plan, written 2026-12-05, and now built. Where this plan and the code differ, the code wins. Deploying: [DEPLOY.md](DEPLOY.md).
 
 This is the plan for the Oplan Aral backend: a FastAPI app in `api/`, next to `web-app/`. It covers the architecture, the database, how exams are built and graded, every endpoint, auth, the bank loader, the switch from mock data, deployment, testing, and an ordered list of small commits.
 
@@ -785,44 +785,9 @@ Run it with `--upload-figures` once against either database, since the bucket is
 
 ## 13. Deployment to Heroku
 
-**Container stack (Decision).** The build needs bun (SvelteKit) and Python. Doing that with buildpacks needs a community bun buildpack, root-level shim files and node_modules cleanup to stay under the slug limit. One Dockerfile is simpler, matches local dev, and also makes Heroku's Python version list irrelevant. With `heroku.yml`, the `run` section takes the place of a Procfile.
+**Container stack (Decision).** The build needs bun (SvelteKit) and Python. Doing that with buildpacks needs a community bun buildpack, root-level shim files and node_modules cleanup to stay under the slug limit. One Dockerfile is simpler, matches local dev, and also makes Heroku's Python version list irrelevant. With `heroku.yml` and no `run` section, the Dockerfile's `CMD` takes the place of a Procfile.
 
-`Dockerfile` (repo root):
-
-```dockerfile
-FROM oven/bun:1.3 AS web
-WORKDIR /web
-COPY web-app/package.json web-app/bun.lock ./
-RUN bun install --frozen-lockfile
-COPY web-app/ ./
-RUN bun run build
-
-FROM python:3.14-slim AS api
-COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /usr/local/bin/uv
-ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PYTHONUNBUFFERED=1
-WORKDIR /app
-COPY api/pyproject.toml api/uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
-COPY api/ ./
-RUN uv sync --frozen --no-dev
-COPY --from=web /web/build /app/static
-ENV PATH="/app/.venv/bin:$PATH" STATIC_DIR=/app/static
-CMD uvicorn oplan_api.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers ${WEB_CONCURRENCY:-2} --proxy-headers --forwarded-allow-ips="*"
-```
-
-`heroku.yml`:
-
-```yaml
-build:
-  docker:
-    web: Dockerfile
-release:
-  image: web
-  command:
-    - alembic upgrade head
-run:
-  web: uvicorn oplan_api.main:app --host 0.0.0.0 --port $PORT --workers ${WEB_CONCURRENCY:-2} --proxy-headers --forwarded-allow-ips=*
-```
+The real files are the source of truth: `Dockerfile` (repo root; bun builds `web-app/`, uv installs `api/`, uvicorn starts the app with the factory form `oplan_api.main:create_app --factory`, because `main.py` has no module-level `app`) and `heroku.yml` (build, plus the release phase `alembic upgrade head`; no `run` section, so the Dockerfile's `CMD` is the one start command). Earlier drafts of both lived here and were wrong; do not copy them from history.
 
 `.dockerignore` keeps out: `Question Bank PDF/`, `*.zip`, `.env`, `.env.*`, `**/node_modules`, `web-app/build`, `web-app/.svelte-kit`, `**/.venv`, `**/__pycache__`, `.claude/`, `.serena/`, `.playwright-mcp/`, `.clerk/`, `design/`, `docs/`, `tools/`. No bank file can reach the image, because the bank lives outside the repo and the build context is the repo.
 
@@ -833,31 +798,9 @@ run:
 4. `/app`, `/app/*`, `/admin`, `/admin/*` serve `200.html` (the SPA fallback) with **status 200**, so reloads and deep links to real exam ids work.
 5. Anything else serves `200.html` with status 404, and the client router shows the app's error page.
 
-Paths are resolved and must stay inside `STATIC_DIR`, to block traversal. Unknown `/api/*` paths return the JSON 404. The site is the router's default app, so it only sees requests no API route matched: a wrong method on an API route stays 405, and a non-GET request to a page is the JSON 404. Without `200.html` (or `index.html` for `/`) the miss is the JSON 404 too. Responses carry `X-Robots-Tag: noindex, nofollow` (the app stays out of search engines until the study ends), `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`. `GZipMiddleware` (minimum 1 KB) compresses JSON and HTML.
+Paths are resolved and must stay inside `STATIC_DIR`, to block traversal. Unknown `/api/*` paths return the JSON 404. The site is the router's default app, so it only sees requests no API route matched: a wrong method on an API route stays 405, and a non-GET request to a page is the JSON 404. Without `200.html` (or `index.html` for `/`) the miss is the JSON 404 too. Responses carry `X-Robots-Tag: noindex, nofollow` (the app stays out of search engines until the study ends), `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`, plus `Strict-Transport-Security` in production (`security_headers.py`). `GZipMiddleware` (minimum 1 KB) compresses JSON and HTML.
 
-**One-time setup (owner runs these; the agent never pushes):**
-
-```
-heroku create oplanaral --region us --stack container
-heroku addons:create heroku-postgresql:essential-0 -a oplanaral
-heroku ps:type web=basic -a oplanaral
-heroku config:set APP_ENV=production CLERK_PUBLISHABLE_KEY=... CLERK_SECRET_KEY=... \
-  CLERK_AUTHORIZED_PARTIES=https://oplanaral.tech,https://www.oplanaral.tech \
-  TURNSTILE_SITE_KEY=... <turnstile secret var>=... TURNSTILE_ALLOWED_HOSTNAMES=oplanaral.tech,www.oplanaral.tech \
-  FIGURES_BASE_URL=https://figures.oplanaral.tech ADMIN_CLERK_IDS=user_... -a oplanaral
-git push heroku feat/backend:main        # builds the image, runs the release phase, starts web
-```
-
-Then seed the database (section 12) and check `https://oplanaral.herokuapp.com/api/health`.
-
-**Custom domain:**
-1. `heroku domains:add oplanaral.tech` and `heroku domains:add www.oplanaral.tech`. Note each DNS target (`*.herokudns.com`).
-2. In Cloudflare, detach the domain from the current Workers site (`wrangler.toml`, `oplan-aral`) if it is attached.
-3. Add `CNAME @ → <target>` (Cloudflare flattens it at the apex) and `CNAME www → <target>`, both **DNS only** (grey cloud) at first.
-4. `heroku certs:auto:enable`, then wait for ACM to issue the certificates.
-5. Optionally switch both records to proxied, with SSL mode **Full (strict)**.
-6. `figures.oplanaral.tech` stays on R2.
-7. Pick one canonical host (apex suggested) and redirect `www` with a Cloudflare redirect rule.
+**One-time setup, custom domain and checks:** see [DEPLOY.md](DEPLOY.md), which the owner runs (the agent never pushes). It covers creating the app, the config vars, the first deploy (the dyno size is set after it, once a `web` process exists), reading the app's `herokuapp.com` host from `heroku apps:info` (new apps get a random suffix), seeding, the custom domain (the app redirects `http` and `www` itself), deleting the old Workers site, Clerk production and Turnstile.
 
 ---
 
@@ -1123,7 +1066,7 @@ The batch pipeline itself (the LLM calls) is a separate effort. Ingest only defi
 8. **Admin access** comes from `ADMIN_CLERK_IDS`. OK, or use a Clerk role claim?
 9. **Clerk production instance** (live key plus DNS records on `oplanaral.tech`) before RQ3 or public use?
 10. **Admin figure upload** needs an R2 API token (S3 keys) on Heroku. Create one, or keep figure changes in the loader?
-11. **Domain move.** The apex moves from the Cloudflare Workers site to Heroku. (`web-app/wrangler.toml`, the `deploy` script and `static/_headers` were removed in slice 14; the API sends the noindex and cache headers.) Apex or `www` as the canonical host?
+11. **Domain move.** The apex moves from the Cloudflare Workers site to Heroku, and the old `oplan-aral` Worker is deleted (DEPLOY.md section 5). (`web-app/wrangler.toml`, the `deploy` script and `static/_headers` were removed in slice 14; the API sends the noindex and cache headers.) The apex is the canonical host (`CANONICAL_HOST`).
 12. **Container stack** (`heroku.yml`) instead of a Procfile and buildpacks. OK?
 13. **Clerk bundle size** against the 100 KB per page budget. Use the CDN `clerk.browser.js` (about 86 KB gzipped), and does Clerk count toward the budget?
 14. **Account deletion** removes that account's research data. RQ3 test accounts should not be deleted until the analysis is done. Should the API block self-deletion for flagged test accounts?
