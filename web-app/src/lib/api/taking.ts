@@ -44,3 +44,19 @@ export interface Paper {
 export function getPaper(id: string, signal?: AbortSignal): Promise<Paper> {
 	return api<Paper>(`exams/${encodeURIComponent(id)}/paper`, { signal });
 }
+
+/**
+ * Save where the student is. With `keepalive` the request outlives the page, for saving when
+ * the tab is hidden or closed (fetch, since a beacon cannot send the session token).
+ */
+export function saveProgress(
+	id: string,
+	progress: Progress,
+	options: { keepalive?: boolean } = {}
+): Promise<void> {
+	return api<void>(`exams/${encodeURIComponent(id)}/progress`, {
+		method: 'PUT',
+		body: progress,
+		keepalive: options.keepalive
+	});
+}

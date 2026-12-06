@@ -1,8 +1,9 @@
 <script lang="ts">
 	// S3 Take exam, once its paper has loaded: focus layout, no app shell. The page around it
 	// loads the paper and shows the loading and error states.
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
@@ -18,7 +19,8 @@
 	import PassagePanel from '#lib/components/exam/PassagePanel.svelte';
 	import QuestionStem from '#lib/components/exam/QuestionStem.svelte';
 	import { toSections, type BubbleStatus, type ExamItem } from '#lib/components/exam/exam.js';
-	import type { Paper } from '#lib/api/taking.js';
+	import { ApiError } from '#lib/api/client.js';
+	import { saveProgress, type Paper, type Progress } from '#lib/api/taking.js';
 	import { examTitle } from '#lib/data/mock.js';
 	import type { SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
@@ -109,6 +111,137 @@
 		};
 	});
 
+	// ---- Saving ----------------------------------------------------------------------------
+	// Progress saves a moment after each change, every 30 s while the clock runs (for the time
+	// left), and when the tab is hidden or the student leaves. Nothing is graded until submit.
+	const SAVE_DELAY = 1500;
+	const RETRY_DELAY = 10_000;
+	let saveState = $state<'saved' | 'saving' | 'error'>('saved');
+	let saveTimer: ReturnType<typeof setTimeout> | undefined;
+	let saving: Promise<boolean> | null = null;
+	let saveAgain = false;
+	/** Set once the exam is submitted (or found closed elsewhere): no more saves. */
+	let closed = false;
+
+	/** Time left on the clock right now, including a clock that is running. */
+	const liveMs = () => Math.round(deadline ? Math.max(0, deadline - Date.now()) : msLeft);
+
+	function progressNow(): Progress {
+		return {
+			answers: Object.fromEntries(
+				Object.entries(answers).filter((entry): entry is [string, string] => !!entry[1])
+			),
+			flags: [...flags],
+			current,
+			startedSubjects: [...started],
+			timerOn,
+			msLeft: Math.min(liveMs(), examSeconds * 1000)
+		};
+	}
+
+	function scheduleSave(delay = SAVE_DELAY) {
+		clearTimeout(saveTimer);
+		saveTimer = setTimeout(() => saveNow(), delay);
+	}
+
+	/** Save now; resolves true once the latest progress is on the server. */
+	function saveNow(options: { keepalive?: boolean } = {}): Promise<boolean> {
+		clearTimeout(saveTimer);
+		if (closed) return Promise.resolve(true);
+		if (options.keepalive) {
+			// The page may be closing: send at once rather than wait behind a save in flight.
+			return saveProgress(examId, progressNow(), options).then(
+				() => true,
+				() => false
+			);
+		}
+		if (saving) {
+			saveAgain = true;
+			return saving;
+		}
+		saveState = 'saving';
+		saving = saveProgress(examId, progressNow(), options)
+			.then(() => {
+				saveState = 'saved';
+				return true;
+			})
+			.catch((error: unknown) => {
+				if (error instanceof ApiError && error.code === 'exam_done') {
+					// Submitted in another tab: its results are what is left to see.
+					closed = true;
+					goto(resolve(`app/exams/${examId}/results`), { replaceState: true });
+					return true;
+				}
+				if (error instanceof ApiError && error.code === 'exam_abandoned') {
+					closed = true;
+					location.reload();
+					return true;
+				}
+				saveState = 'error';
+				scheduleSave(RETRY_DELAY);
+				return false;
+			})
+			.finally(() => {
+				saving = null;
+				if (saveAgain) {
+					saveAgain = false;
+					saveNow();
+				}
+			});
+		return saving;
+	}
+
+	// Any change to the answers, flags, place or timer setting saves shortly after.
+	let firstRun = true;
+	$effect(() => {
+		void JSON.stringify(answers);
+		void [...flags, ...started];
+		void [current, timerOn];
+		if (firstRun) {
+			firstRun = false;
+			return;
+		}
+		untrack(() => scheduleSave());
+	});
+
+	$effect(() => {
+		if (!clockRunning) return;
+		const every = setInterval(() => saveNow(), 30_000);
+		return () => clearInterval(every);
+	});
+
+	function onvisibilitychange() {
+		syncClock();
+		// The tab is going to the background or closing: send what we have, even if it closes.
+		if (document.visibilityState === 'hidden') saveNow({ keepalive: true });
+	}
+
+	// Leaving by a link or the back button saves on the way out.
+	beforeNavigate(() => {
+		if (!closed) saveNow({ keepalive: true });
+	});
+	onDestroy(() => clearTimeout(saveTimer));
+
+	let leaving = $state(false);
+	let leaveFailed = $state(false);
+	const saveNote = $derived(
+		saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved yet' : 'Saved'
+	);
+
+	async function saveAndLeave() {
+		leaving = true;
+		leaveFailed = false;
+		// Wait out a save in flight, then save the latest.
+		while (saving) await saving;
+		if (await saveNow()) {
+			closed = true;
+			await goto(resolve('app'));
+		} else {
+			leaving = false;
+			leaveFailed = true;
+		}
+	}
+
 	// ---- Actions -------------------------------------------------------------------------
 	function go(index: number) {
 		if (index < 0 || index >= items.length || index === current) return;
@@ -174,8 +307,8 @@
 </script>
 
 <svelte:window {onkeydown} />
-<!-- Catch up at once when the tab comes back to the front -->
-<svelte:document onvisibilitychange={syncClock} />
+<!-- Catch up at once when the tab comes back to the front; save when it goes to the back -->
+<svelte:document {onvisibilitychange} />
 
 {#snippet submitButton(className: string)}
 	<Button
@@ -427,6 +560,8 @@
 					<h2 class="text-sm font-semibold">Answer sheet</h2>
 					<p class="text-xs text-muted-foreground tabular">
 						{answeredCount} of {items.length} answered{flags.size ? ` · ${flags.size} flagged` : ''}
+						·
+						<span class={cn(saveState === 'error' && 'text-destructive')}>{saveNote}</span>
 					</p>
 				</div>
 				{@render submitButton('h-10 px-4')}
@@ -478,7 +613,7 @@
 	title="Answer sheet"
 	description="{answeredCount} of {items.length} answered{flags.size
 		? ` · ${flags.size} flagged`
-		: ''}. Tap a number to go there."
+		: ''} · {saveNote}. Tap a number to go there."
 	class="gap-3 px-4 pt-5 lg:hidden"
 >
 	<div class="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pt-1">
@@ -511,11 +646,24 @@
 	title="Save and leave?"
 	description="Your answers and time left are saved. Continue this exam from your dashboard."
 >
+	{#if leaveFailed}
+		<p class="text-sm text-destructive" role="alert">
+			We couldn't save just now. Check your connection and try again, or leave anyway and lose the
+			last few changes.
+		</p>
+	{/if}
 	{#snippet actions()}
 		<Button variant="outline" class="h-11 rounded-full px-5" onclick={() => (leaveOpen = false)}>
 			Stay
 		</Button>
-		<Button class="h-11 rounded-full px-5" href={resolve('app')}>Leave</Button>
+		{#if leaveFailed}
+			<Button variant="outline" class="h-11 rounded-full px-5" href={resolve('app')}>
+				Leave anyway
+			</Button>
+		{/if}
+		<Button class="h-11 rounded-full px-5" onclick={saveAndLeave} disabled={leaving}>
+			{leaving ? 'Saving…' : leaveFailed ? 'Try again' : 'Leave'}
+		</Button>
 	{/snippet}
 </Modal>
 
