@@ -1,10 +1,12 @@
 <script lang="ts">
 	// S3 Take exam: loads the exam's paper, then hands it to TakeExam. A submitted exam goes to
-	// its results; a missing or discarded one gets its own message.
+	// its results; a missing or discarded one gets its own message, and so does an exam that was
+	// continued in another tab or on another device after this page loaded it.
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import ArchiveX from '@lucide/svelte/icons/archive-x';
+	import MonitorSmartphone from '@lucide/svelte/icons/monitor-smartphone';
 	import Logo from '#lib/components/brand/Logo.svelte';
 	import LoadError from '#lib/components/common/LoadError.svelte';
 	import * as Empty from '#lib/components/ui/empty/index.js';
@@ -18,6 +20,13 @@
 	const examId = $derived(page.params.id ?? '');
 	const paper = resource((signal) => getPaper(examId, signal));
 	const code = $derived(paper.error instanceof ApiError ? paper.error.code : '');
+	/** Set when TakeExam finds another tab or device saved after it loaded; cleared to reload. */
+	let stale = $state(false);
+
+	function continueHere() {
+		stale = false;
+		paper.retry();
+	}
 
 	// Already submitted (another tab, or the back button after submitting): show its results.
 	$effect(() => {
@@ -36,9 +45,28 @@
 	/>
 </svelte:head>
 
-{#if paper.current && !paper.loading}
+{#if stale}
+	<main class={shell}>
+		<Empty.Root class="card-surface mt-3 py-16">
+			<Empty.Header>
+				<Empty.Media variant="icon"><MonitorSmartphone /></Empty.Media>
+				<Empty.Title><h1>This exam is open somewhere else</h1></Empty.Title>
+				<Empty.Description>
+					You continued it in another tab or on another device, so this page stopped saving.
+					Continue here to pick up from the latest save.
+				</Empty.Description>
+			</Empty.Header>
+			<Empty.Content class="flex-row flex-wrap justify-center gap-2">
+				<Button onclick={continueHere} class="h-11 rounded-full px-5">Continue here</Button>
+				<Button href={resolve('app')} variant="ghost" class="h-11 rounded-full px-5">
+					Go to your dashboard
+				</Button>
+			</Empty.Content>
+		</Empty.Root>
+	</main>
+{:else if paper.current && !paper.loading}
 	{#key paper.current.record.id}
-		<TakeExam paper={paper.current} />
+		<TakeExam paper={paper.current} onstale={() => (stale = true)} />
 	{/key}
 {:else if paper.error && code === 'exam_abandoned'}
 	<main class={shell}>

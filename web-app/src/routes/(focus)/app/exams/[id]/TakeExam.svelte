@@ -3,7 +3,7 @@
 	// loads the paper and shows the loading and error states.
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { onDestroy, untrack } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
@@ -29,13 +29,15 @@
 	interface Props {
 		/** The loaded paper. Read once: the page renders a fresh component for another exam. */
 		paper: Paper;
+		/** Another tab or device saved this exam after this page loaded it: this page stops. */
+		onstale?: () => void;
 	}
 
-	let { paper }: Props = $props();
+	let { paper, onstale }: Props = $props();
 
 	// ---- The exam (fixed for this visit) -------------------------------------------------
 	// The page keys this component by exam id, so the paper never changes underneath it.
-	const { record, progress: saved, ...data } = untrack(() => paper);
+	const { record, progress: saved, progressRev, ...data } = untrack(() => paper);
 	const examId = record.id;
 	const sections = toSections(record.level, data.sections, data.passages);
 	const items = sections.flatMap((s) => s.items);
@@ -123,6 +125,21 @@
 	let saveAgain = false;
 	/** Set once the exam is submitted (or found closed elsewhere): no more saves. */
 	let closed = false;
+	// Every save says which page sent it, so the server can skip a late older save from this
+	// page and refuse saves from a page another tab or device has overtaken.
+	const tab =
+		typeof crypto.randomUUID === 'function'
+			? crypto.randomUUID()
+			: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+	let seq = 0;
+	const writer = () => ({ tab, seq: ++seq, baseRev: progressRev });
+
+	/** This page was overtaken by another tab or device: stop, and let the page say so. */
+	function goStale() {
+		closed = true;
+		clearTimeout(saveTimer);
+		onstale?.();
+	}
 
 	/** Time left on the clock right now, including a clock that is running. */
 	const liveMs = () => Math.round(deadline ? Math.max(0, deadline - Date.now()) : msLeft);
@@ -151,9 +168,12 @@
 		if (closed) return Promise.resolve(true);
 		if (options.keepalive) {
 			// The page may be closing: send at once rather than wait behind a save in flight.
-			return saveProgress(examId, progressNow(), options).then(
+			return saveProgress(examId, { ...progressNow(), ...writer() }, options).then(
 				() => true,
-				() => false
+				(error: unknown) => {
+					if (error instanceof ApiError && error.code === 'progress_stale') goStale();
+					return false;
+				}
 			);
 		}
 		if (saving) {
@@ -161,7 +181,7 @@
 			return saving;
 		}
 		saveState = 'saving';
-		saving = saveProgress(examId, progressNow(), options)
+		saving = saveProgress(examId, { ...progressNow(), ...writer() }, options)
 			.then(() => {
 				saveState = 'saved';
 				return true;
@@ -177,6 +197,10 @@
 					closed = true;
 					location.reload();
 					return true;
+				}
+				if (error instanceof ApiError && error.code === 'progress_stale') {
+					goStale();
+					return false;
 				}
 				saveState = 'error';
 				scheduleSave(RETRY_DELAY);
@@ -222,6 +246,11 @@
 		if (!closed) saveNow({ keepalive: true });
 	});
 	onDestroy(() => clearTimeout(saveTimer));
+	// A page opening an exam that was saved before claims it at once, so a tab or device left
+	// open elsewhere stops at its next save instead of overwriting what is done here.
+	onMount(() => {
+		if (progressRev > 0) saveNow();
+	});
 
 	let leaving = $state(false);
 	let leaveFailed = $state(false);
@@ -261,7 +290,9 @@
 			await submitExam(examId, {
 				answers: final,
 				msLeft: timerOn ? Math.min(liveMs(), examSeconds * 1000) : null,
-				reason
+				reason,
+				tab,
+				baseRev: progressRev
 			});
 			submitState = 'done';
 			// The dashboard and new exam page read the usage and latest result from here.
@@ -272,6 +303,12 @@
 		} catch (error) {
 			if (error instanceof ApiError && error.code === 'exam_abandoned') {
 				location.reload();
+				return;
+			}
+			if (error instanceof ApiError && error.code === 'progress_stale') {
+				// Another tab or device has newer answers: never grade this page's older ones.
+				submitState = 'idle';
+				goStale();
 				return;
 			}
 			closed = false;

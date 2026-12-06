@@ -39,6 +39,19 @@ export interface Paper {
 	/** Passages by id, sent once and referenced by each question's `passageId` */
 	passages: Record<string, Passage>;
 	progress: Progress;
+	/** How many progress saves the exam has had; sent back as `baseRev` */
+	progressRev: number;
+}
+
+/**
+ * Who sent a save, so the server can order them. `tab` is a random id per opened exam page,
+ * `seq` counts up with each save it sends, and `baseRev` is the `progressRev` it loaded. A save
+ * from a page that fell behind another tab or device is refused with `progress_stale`.
+ */
+export interface Writer {
+	tab: string;
+	seq: number;
+	baseRev: number;
 }
 
 export function getPaper(id: string, signal?: AbortSignal): Promise<Paper> {
@@ -51,7 +64,7 @@ export function getPaper(id: string, signal?: AbortSignal): Promise<Paper> {
  */
 export function saveProgress(
 	id: string,
-	progress: Progress,
+	progress: Progress & Writer,
 	options: { keepalive?: boolean } = {}
 ): Promise<void> {
 	return api<void>(`exams/${encodeURIComponent(id)}/progress`, {
@@ -68,6 +81,9 @@ export interface Submission {
 	msLeft: number | null;
 	/** `time-up` when the page submits by itself because the clock ran out */
 	reason: 'submit' | 'time-up';
+	/** As in `Writer`: a submit from a page that fell behind is refused with `progress_stale` */
+	tab?: string;
+	baseRev?: number;
 }
 
 /** Grade the exam. Repeating it is harmless: the server returns the same record. */
