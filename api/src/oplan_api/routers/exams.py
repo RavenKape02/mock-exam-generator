@@ -135,6 +135,7 @@ def verified_start(
             token=body.turnstile_token,
             remote_ip=client_ip(request.headers),
             allowed_hostnames=settings.turnstile_allowed_hostnames,
+            allow_test_keys=not settings.is_production,
         )
     except TurnstileError as exc:
         logger.info("turnstile check failed: %s", exc)

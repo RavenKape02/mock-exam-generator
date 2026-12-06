@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from oplan_api.config import Settings
 from oplan_api.models import Exam, ExamItem, ExamSection, Level, UsageDay, User
 from oplan_api.services.timeutil import local_day, utc_now
+from oplan_api.services.turnstile import TEST_TOKEN
 from tests.conftest import make_settings
 from tests.factories import (
     make_exam,
@@ -282,6 +283,40 @@ def test_a_server_without_a_turnstile_secret_refuses_every_start(
     assert response.json()["code"] == "turnstile_failed"
     assert siteverify.tokens == []
     assert db_session.scalar(select(func.count()).select_from(Exam)) == 0
+
+
+# Cloudflare's answer to its always-pass test secret: no real hostname or action.
+TEST_ANSWER = {"success": True, "hostname": "example.com", "action": ""}
+
+
+def test_the_dummy_test_token_starts_an_exam_outside_production(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, siteverify: Siteverify
+) -> None:
+    add_bank(db_session, per_topic=5)
+    siteverify.body = TEST_ANSWER
+
+    response = start(auth_client, tokens, turnstileToken=TEST_TOKEN)
+
+    assert response.status_code == 201
+    assert siteverify.tokens == [TEST_TOKEN]
+
+
+def test_the_dummy_test_token_is_refused_in_production(
+    auth_app: FastAPI,
+    auth_client: TestClient,
+    tokens: TokenFactory,
+    db_session: Session,
+    siteverify: Siteverify,
+) -> None:
+    add_bank(db_session, per_topic=5)
+    auth_app.state.settings = auth_app.state.settings.model_copy(update={"app_env": "production"})
+    siteverify.body = TEST_ANSWER
+
+    response = start(auth_client, tokens, sub="user_bot4", turnstileToken=TEST_TOKEN)
+
+    assert response.status_code == 403
+    assert response.json()["code"] == "turnstile_failed"
+    assert db_session.get(User, "user_bot4") is None
 
 
 def test_a_closed_level_is_422(

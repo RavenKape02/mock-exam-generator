@@ -88,6 +88,14 @@ database work. It accepts only tokens made for the `start-exam` action on a host
 in `TURNSTILE_ALLOWED_HOSTNAMES`; when a check fails, the API logs the reason
 (never the token) at `info` level.
 
+Outside production (`APP_ENV` is not `production`), the API also accepts
+Cloudflare's [test keys](https://developers.cloudflare.com/turnstile/troubleshooting/testing/):
+the web app's dev server renders the widget with the always-pass test site key
+(the real one may not allow `localhost`), and the API confirms the dummy token
+it hands out with the always-pass test secret, skipping the hostname and action
+checks that a test answer cannot pass. In production the dummy token goes to the
+real secret like any other token and is refused.
+
 ## Tests and lint
 
 Database tests need the compose Postgres running. They use `oplan_test` (or
