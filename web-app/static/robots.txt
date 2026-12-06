@@ -1,3 +1,6 @@
-# Prototype: keep it out of search results (the link still works for anyone who has it)
+# Oplan Aral is a study tool shared by link, not a public site. Every page carries
+# <meta name="robots" content="noindex, nofollow"> and the server sends X-Robots-Tag: noindex,
+# nofollow. Pages stay crawlable on purpose: a crawler blocked here never sees noindex and can
+# still list a linked URL. The API has nothing to index.
 User-agent: *
-Disallow: /
+Disallow: /api/
