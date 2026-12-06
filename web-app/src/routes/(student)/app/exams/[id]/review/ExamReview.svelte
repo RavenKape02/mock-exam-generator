@@ -8,6 +8,8 @@
 	import X from '@lucide/svelte/icons/x';
 	import Minus from '@lucide/svelte/icons/minus';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
+	import MessageSquareWarning from '@lucide/svelte/icons/message-square-warning';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import Segmented from '#lib/components/common/Segmented.svelte';
 	import ScoreRing from '#lib/components/data-viz/ScoreRing.svelte';
@@ -27,6 +29,8 @@
 		type ExamItem
 	} from '#lib/components/exam/exam.js';
 	import type { Review } from '#lib/api/results.js';
+	import type { MyReport } from '#lib/api/reports.js';
+	import type ReportDialogComponent from './ReportDialog.svelte';
 	import { examScore, examTitle } from '#lib/data/exams.js';
 	import type { Question, SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
@@ -132,6 +136,54 @@
 		document
 			.getElementById(`q-${target.question.id}`)
 			?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+	}
+
+	// ---- Reporting a question ----------------------------------------------------------------
+	/** Your open report per question id (a question shows "Reported" while one is open). */
+	let reports = $state<Record<string, MyReport>>(
+		Object.fromEntries(
+			data.sections.flatMap((s) =>
+				s.items.flatMap((i) => (i.report ? [[i.question.id, i.report] as const] : []))
+			)
+		)
+	);
+	/** The dialog's code, fetched the first time a student opens it. */
+	let ReportDialog = $state<typeof ReportDialogComponent | null>(null);
+	let reporting = $state<{ item: ExamItem<Question>; session: number } | null>(null);
+	let reportOpen = $state(false);
+	let sessions = 0;
+	let trigger: HTMLButtonElement | null = null;
+	/** The question just reported, to thank the student on its card */
+	let thanked = $state<string | null>(null);
+	/** Read out politely by screen readers */
+	let announcement = $state('');
+
+	async function openReport(item: ExamItem<Question>, event: MouseEvent) {
+		trigger = event.currentTarget as HTMLButtonElement;
+		announcement = '';
+		if (!ReportDialog) {
+			try {
+				ReportDialog = (await import('./ReportDialog.svelte')).default;
+			} catch {
+				announcement = 'We could not open the report form. Check your connection, then try again.';
+				return;
+			}
+		}
+		reporting = { item, session: ++sessions };
+		reportOpen = true;
+	}
+
+	function setReportOpen(value: boolean) {
+		reportOpen = value;
+		// The browser puts focus back where it was when the dialog opened, but Safari does not
+		// focus a button on click, so put it back on the card's button once the dialog is closed.
+		if (!value) requestAnimationFrame(() => trigger?.focus({ preventScroll: true }));
+	}
+
+	function saved(item: ExamItem<Question>, report: MyReport) {
+		reports[item.question.id] = report;
+		thanked = item.question.id;
+		announcement = "Thanks. We'll check this question.";
 	}
 
 	const LABELS: Record<Result, string> = {
@@ -293,6 +345,33 @@
 						<p class="text-sm text-muted-foreground">No explanation yet.</p>
 					{/if}
 				</section>
+
+				<footer class="-my-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+					<Button
+						variant="ghost"
+						aria-haspopup="dialog"
+						class={cn(
+							'-ml-3 h-11 rounded-full px-3 text-[13px] font-medium',
+							reports[item.question.id]
+								? 'text-foreground'
+								: 'text-muted-foreground hover:text-foreground'
+						)}
+						onclick={(event) => openReport(item, event)}
+					>
+						{#if reports[item.question.id]}
+							<CircleCheck data-icon="inline-start" class="text-success" />
+							Reported<span class="sr-only">: change your report on question {item.n}</span>
+						{:else}
+							<MessageSquareWarning data-icon="inline-start" />
+							Report a problem<span class="sr-only"> with question {item.n}</span>
+						{/if}
+					</Button>
+					{#if thanked === item.question.id && reports[item.question.id]}
+						<p class="text-[13px] text-muted-foreground" aria-hidden="true">
+							Thanks. We'll check this question.
+						</p>
+					{/if}
+				</footer>
 			</article>
 		{:else}
 			<Empty.Root class="card-surface border-0 py-12">
@@ -333,6 +412,20 @@
 		</div>
 	</aside>
 </div>
+
+<p class="sr-only" role="status">{announcement}</p>
+
+{#if ReportDialog && reporting}
+	{#key reporting.session}
+		{@const item = reporting.item}
+		<ReportDialog
+			bind:open={() => reportOpen, setReportOpen}
+			{examId}
+			item={{ index: item.index, n: item.n, report: reports[item.question.id] ?? null }}
+			onsaved={(report) => saved(item, report)}
+		/>
+	{/key}
+{/if}
 
 <!-- Phones and tablets: the answer sheet as a bottom sheet -->
 <Modal
