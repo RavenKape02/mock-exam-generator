@@ -25,8 +25,10 @@ an issue or a commit message (the GitHub repo is public).
 ```sh
 heroku create oplanaral --region us --stack container
 heroku addons:create heroku-postgresql:essential-0 -a oplanaral
-heroku ps:type web=basic -a oplanaral
 ```
+
+The dyno size is set after the first deploy (section 3): until then the app has no `web`
+process type, so `heroku ps:type` has nothing to change.
 
 ## 2. Config vars
 
@@ -67,17 +69,25 @@ git push heroku feat/backend:main
 Heroku builds the image, runs the release phase (`alembic upgrade head`), then starts the
 web dyno. A failed migration fails the release, and the old release keeps serving.
 
+After the first deploy only, put the web dyno on Basic:
+
+```sh
+heroku ps:type web=basic -a oplanaral
+```
+
 Check it:
 
 ```sh
 heroku releases -a oplanaral                 # the newest release should say "Deploy"
 heroku logs --tail -a oplanaral
-curl https://oplanaral.herokuapp.com/api/health   # {"status":"ok","db":"ok",...}
+heroku apps:info -a oplanaral                # "Web URL": oplanaral-<suffix>.herokuapp.com
+curl https://<web url host>/api/health       # {"status":"ok","db":"ok",...}
 ```
 
-Until the custom domain is live, only the health check and the static pages are worth
-testing on `oplanaral.herokuapp.com`: Clerk production and Turnstile accept
-`oplanaral.tech` only.
+New Heroku apps get a random suffix in their `herokuapp.com` host, so read it from
+`heroku apps:info` rather than guessing `oplanaral.herokuapp.com`. Until the custom domain
+is live, only the health check and the static pages are worth testing there: Clerk
+production and Turnstile accept `oplanaral.tech` only.
 
 Roll back with `heroku releases:rollback -a oplanaral`. A rollback does not undo
 migrations; write a new migration instead.
