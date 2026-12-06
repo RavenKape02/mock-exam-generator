@@ -75,8 +75,8 @@
 		<h2 id="practice-only-h">Practice, not a promise</h2>
 		<p>
 			The questions are for practice. Some come from a hand-checked question bank; others may be
-			written by an AI model and checked by a second AI model. They are not the questions of any
-			real exam, and they may contain mistakes, including wrong answer keys or explanations.
+			written by an AI model and checked by a second AI model. No exam's organisers have checked or
+			approved them, and they may contain mistakes, including wrong answer keys or explanations.
 		</p>
 		<p>
 			Your mock scores show how you did on these practice questions only. They do not predict or
@@ -94,7 +94,8 @@
 			<li>You need an account to take exams. Make one for yourself only.</li>
 			<li>Keep your password to yourself. You are responsible for what happens in your account.</li>
 			<li>
-				If you are under 18, please read these terms with a parent or guardian before you sign up.
+				If you are under 18, ask a parent or guardian for permission before you sign up, and read
+				these terms with them.
 			</li>
 			<li>
 				You can delete your account at any time in <a href={resolve('app/settings')}>Settings</a>.
@@ -126,7 +127,7 @@
 	<section id="questions-and-content" tabindex="-1" aria-labelledby="questions-and-content-h">
 		<h2 id="questions-and-content-h">The questions and other content</h2>
 		<p>
-			The questions, passages, figures and explanations come from several sources, and some remain
+			The questions, passages, pictures and explanations come from several sources, and some remain
 			the work of their original authors. We do not have the right to let anyone else copy or
 			republish them.
 		</p>
@@ -172,8 +173,8 @@
 	<section id="privacy" tabindex="-1" aria-labelledby="privacy-h">
 		<h2 id="privacy-h">Your privacy</h2>
 		<p>
-			The <a href={resolve('privacy')}>privacy policy</a> explains what we collect, why, and how to delete
-			it.
+			The <a href={resolve('privacy')}>privacy policy</a> explains what we collect, why, how the research
+			study uses it, and how to delete it.
 		</p>
 	</section>
 

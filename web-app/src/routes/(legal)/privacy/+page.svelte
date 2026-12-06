@@ -1,7 +1,9 @@
 <!--
 	Privacy policy. Every statement here is checked against the code (api/src/oplan_api models,
 	routers/me.py, services/turnstile.py, security_headers.py; web-app lib/state for browser
-	storage). Change the copy when the code changes what is collected, kept or deleted.
+	storage). Change the copy when the code changes what is collected, kept or deleted. The
+	research section, the study-end deletion and the parent-permission wording are commitments the
+	researcher makes, not code facts: keep them in step with the study's ethics approval.
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
@@ -15,6 +17,7 @@
 		{ id: 'your-browser', title: 'What stays in your browser' },
 		{ id: 'checks-and-logs', title: 'Bot checks, pictures and logs' },
 		{ id: 'how-we-use-it', title: 'How we use your data' },
+		{ id: 'research', title: 'Use in the research study' },
 		{ id: 'who-sees-it', title: 'Who can see it' },
 		{ id: 'keeping-and-deleting', title: 'How long we keep it, and deleting it' },
 		{ id: 'children', title: 'Children and teens' },
@@ -53,6 +56,10 @@
 				Our own database knows you only by a random account code. It stores your exams, answers,
 				scores and settings so the app can grade you and pick your next questions.
 			</li>
+			<li>
+				Oplan Aral is part of a research study. The study uses totals, such as how many people
+				signed up, and the exams of people who agreed to take part in it.
+			</li>
 			<li>No ads, no selling your data, and no analytics or tracking tools.</li>
 			<li>You can delete your account and your exam history at any time in Settings.</li>
 			<li>Questions? Email <a href="mailto:{EMAIL}">{EMAIL}</a>.</li>
@@ -69,8 +76,10 @@
 			of Science and Technology (DOST).
 		</p>
 		<p>
-			In this policy, “we” means that student researcher, who decides how the app's data is used.
-			The Data Privacy Act of 2012 (Republic Act No. 10173) applies.
+			In this policy, “we” means that student researcher, who decides how the app's data is used and
+			is responsible for it (the personal information controller). You can reach the researcher at <a
+				href="mailto:{EMAIL}">{EMAIL}</a
+			>. The Data Privacy Act of 2012 (Republic Act No. 10173) applies.
 		</p>
 	</section>
 
@@ -85,6 +94,10 @@
 				Clerk
 			</li>
 			<li>what Clerk needs to keep you signed in, such as your sign-in sessions</li>
+			<li>
+				for each sign-in: the IP address, the browser and device, and a rough location worked out
+				from the IP address
+			</li>
 		</ul>
 		<p>
 			Clerk also sends the emails that come with signing in, such as verification codes. Our server
@@ -112,7 +125,9 @@
 				<strong>Your exams:</strong> for each exam you start, the level, whether it covers every subject
 				or one, how many questions it has, whether the timer is on, which questions it holds and in what
 				order, and when it started and ended. While you take it, the app saves your answers, the questions
-				you flagged, the question you are on, the time left and the subjects you have opened.
+				you flagged, the question you are on, the time left, the subjects you have opened and when it
+				last saved. It also keeps whether you finished the exam, ran out of time or abandoned it. Abandoned
+				exams are kept too.
 			</li>
 			<li>
 				<strong>Your results:</strong> each graded answer (what you picked, the right answer, and whether
@@ -128,7 +143,7 @@
 			</li>
 			<li>
 				<strong>A test-account mark:</strong> whether the researcher has marked the account as one made
-				for testing the app.
+				for the study or for testing the app.
 			</li>
 		</ul>
 		<p>
@@ -157,16 +172,17 @@
 
 	<section id="checks-and-logs" tabindex="-1" aria-labelledby="checks-and-logs-h">
 		<h2 id="checks-and-logs-h">Bot checks, pictures and logs</h2>
-		<h3>The check before an exam</h3>
+		<h3>The checks at sign-up and before an exam</h3>
 		<p>
-			Before an exam starts, Cloudflare Turnstile checks that a person, not a bot, is starting it.
-			The check runs in your browser, and Cloudflare may look at details of your browser and device
-			to do it. Our server then sends the check's one-time code and your IP address to Cloudflare to
-			confirm the result. We do not store or log that code.
+			When you sign up, Clerk runs a bot check that uses Cloudflare Turnstile. Before an exam
+			starts, Cloudflare Turnstile checks again that a person, not a bot, is starting it. Each check
+			runs in your browser, and Cloudflare may look at details of your browser and device to do it.
+			For the check before an exam, our server sends the check's one-time code and your IP address
+			to Cloudflare to confirm the result. We do not store or log that code.
 		</p>
 		<h3>Pictures in questions</h3>
 		<p>
-			Figures in questions load from figures.oplanaral.tech, which Cloudflare stores and serves.
+			Pictures in questions load from figures.oplanaral.tech, which Cloudflare stores and serves.
 			Like any website, it receives your IP address and browser details when your browser asks for a
 			picture. Clerk's sign-in code loads from Clerk's servers in the same way.
 		</p>
@@ -180,7 +196,7 @@
 
 	<section id="how-we-use-it" tabindex="-1" aria-labelledby="how-we-use-it-h">
 		<h2 id="how-we-use-it-h">How we use your data</h2>
-		<p>We use it only to run the app:</p>
+		<p>We use it to run the app:</p>
 		<ul>
 			<li>to make your account and let you log in</li>
 			<li>
@@ -194,6 +210,15 @@
 			</li>
 			<li>to find and fix problems</li>
 		</ul>
+		<p>
+			We also use it for the research study described in the
+			<a href="#research">next section</a>.
+		</p>
+		<p>
+			We may do this because you agree to it when you make an account, and because we need this data
+			to give you the service you signed up for. You can take back your agreement at any time by
+			deleting your account.
+		</p>
 		<p>We do not:</p>
 		<ul>
 			<li>show ads</li>
@@ -204,15 +229,46 @@
 		</ul>
 	</section>
 
+	<section id="research" tabindex="-1" aria-labelledby="research-h">
+		<h2 id="research-h">Use in the research study</h2>
+		<p>
+			Oplan Aral is part of a student research study at the University of the Philippines. The study
+			uses:
+		</p>
+		<ul>
+			<li>
+				site-wide totals, such as how many accounts signed up, how many were active and how many
+				exams were taken each week
+			</li>
+			<li>
+				for people who agreed to take part in the study: their exams, answers and scores in the
+				accounts made for the study, and the questions they report as wrong or unclear
+			</li>
+		</ul>
+		<p>
+			People who take part are asked separately and told what the study involves before they agree.
+			The study reports only totals and examples of questions. It never names you or shows your
+			email address or account code.
+		</p>
+		<p>
+			If you delete your account, its data is deleted and is not used in any later analysis. Totals
+			worked out before you deleted it stay as they are.
+		</p>
+	</section>
+
 	<section id="who-sees-it" tabindex="-1" aria-labelledby="who-sees-it-h">
 		<h2 id="who-sees-it-h">Who can see it</h2>
 		<h3>The researcher</h3>
 		<p>
 			Only the student researcher can open the app's admin pages. They show each account's Clerk
 			code, when it was made, when it was last active, how many exams it has finished and whether it
-			is a test account, plus totals such as sign-ups. The researcher can also open any exam to
-			check its questions, and can see accounts, including their email addresses, in Clerk's
-			dashboard.
+			is a test account, plus totals such as sign-ups. The researcher can also open any exam, with
+			its questions, the account code it belongs to and its scores.
+		</p>
+		<p>
+			As the person running the server, the researcher can also see everything in the database. In
+			Clerk's dashboard, the researcher can see each account's email address, how it signs in and
+			its recent sign-ins.
 		</p>
 		<h3>Services that run parts of the app</h3>
 		<ul>
@@ -241,7 +297,16 @@
 
 	<section id="keeping-and-deleting" tabindex="-1" aria-labelledby="keeping-and-deleting-h">
 		<h2 id="keeping-and-deleting-h">How long we keep it, and deleting it</h2>
-		<p>We keep your data for as long as your account exists.</p>
+		<p>
+			We keep your data for as long as your account exists. We do not delete accounts for being
+			inactive.
+		</p>
+		<h3>When the study ends</h3>
+		<p>
+			If Oplan Aral shuts down, for example when the study ends, we will delete every account, in
+			our database and at Clerk, within 90 days of shutting it down. Totals already worked out for
+			the study stay, but they cannot be traced back to you.
+		</p>
 		<h3>Deleting your account</h3>
 		<p>
 			Go to <a href={resolve('app/settings')}>Settings</a>, choose <strong>Delete account</strong>
@@ -293,9 +358,9 @@
 			age, school or contact details beyond an email address.
 		</p>
 		<p>
-			If you are under 18, please read this policy with a parent or guardian. A parent or guardian
-			can email <a href="mailto:{EMAIL}">{EMAIL}</a> to ask what we hold about their child's account,
-			or to have it deleted.
+			If you are under 18, ask a parent or guardian for permission before you sign up, and read this
+			policy with them. A parent or guardian can email <a href="mailto:{EMAIL}">{EMAIL}</a> to ask what
+			we hold about their child's account, or to have it deleted.
 		</p>
 	</section>
 
