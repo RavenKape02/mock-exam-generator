@@ -1,9 +1,10 @@
 <script lang="ts">
 	// The "Report a problem" form for one review question. The review page loads this component
 	// only when a student first opens it, so the page itself ships none of it.
-	import { onDestroy, untrack } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import Modal from '#lib/components/common/Modal.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Field from '#lib/components/ui/field/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { ApiError } from '#lib/api/client.js';
 	import { NOTE_MAX, reportItem, type MyReport, type ReportReason } from '#lib/api/reports.js';
@@ -31,10 +32,9 @@
 	let error = $state('');
 	let missingReason = $state(false);
 	/** The reason radios, to move focus to when none is picked */
-	let reasons: HTMLFieldSetElement | null = null;
-	const keepReasons = (el: HTMLFieldSetElement) => {
-		reasons = el;
-	};
+	let reasons = $state<HTMLFieldSetElement | null>(null);
+	/** Send report, to put focus back on ("Try again") when sending fails */
+	let sendButton = $state<HTMLButtonElement | null>(null);
 
 	const left = $derived(NOTE_MAX - note.length);
 	// The count is read out only near the limit, once typing pauses, so a screen reader is not
@@ -81,6 +81,11 @@
 			open = false;
 		} catch (cause) {
 			error = failure(cause);
+			pending = false;
+			// Sending disabled the radios and the note, so focus may have dropped out of the
+			// dialog (Enter on a radio sends too). Put it on "Try again".
+			await tick();
+			sendButton?.focus();
 		} finally {
 			pending = false;
 		}
@@ -94,12 +99,13 @@
 	description="Question {item.n}. Tell us what looks wrong and we'll check it."
 >
 	<form id="{id}-form" class="flex flex-col gap-5" onsubmit={submit} novalidate>
-		<fieldset
-			{@attach keepReasons}
-			class="flex flex-col gap-2"
+		<Field.Set
+			bind:ref={reasons}
+			class="gap-2"
+			data-invalid={missingReason || undefined}
 			aria-describedby={missingReason ? `${id}-missing` : undefined}
 		>
-			<legend class="mb-2 text-sm font-medium">What is wrong?</legend>
+			<Field.Legend variant="label" class="mb-2">What is wrong?</Field.Legend>
 			{#each REPORT_REASONS as value (value)}
 				<label
 					class={cn(
@@ -122,14 +128,12 @@
 				</label>
 			{/each}
 			{#if missingReason}
-				<p id="{id}-missing" class="text-sm text-destructive" role="alert">
-					Pick what is wrong with the question.
-				</p>
+				<Field.Error id="{id}-missing">Pick what is wrong with the question.</Field.Error>
 			{/if}
-		</fieldset>
+		</Field.Set>
 
-		<div class="flex flex-col gap-2">
-			<label for="{id}-note" class="text-sm font-medium">Anything else? (optional)</label>
+		<Field.Field>
+			<Field.Label for="{id}-note">Anything else? (optional)</Field.Label>
 			<Textarea
 				id="{id}-note"
 				name="note"
@@ -142,14 +146,22 @@
 				placeholder="For example, which option you think is right and why."
 				class="min-h-24 rounded-xl px-3.5 py-2.5 text-base"
 			/>
-			<div class="flex items-start justify-between gap-3 text-xs text-muted-foreground">
-				<p id="{id}-hint">Please don't write your name or other personal details here.</p>
-				<p id="{id}-count" class={cn('flex-none tabular', left <= 50 && 'text-warning')}>
+			<div class="flex items-start justify-between gap-3">
+				<Field.Description id="{id}-hint" class="text-xs nth-last-2:mt-0">
+					Please don't write your name or other personal details here.
+				</Field.Description>
+				<p
+					id="{id}-count"
+					class={cn(
+						'flex-none text-xs text-muted-foreground tabular',
+						left <= 50 && 'text-warning'
+					)}
+				>
 					{note.length}/{NOTE_MAX}
 				</p>
 			</div>
 			<span class="sr-only" aria-live="polite">{countMessage}</span>
-		</div>
+		</Field.Field>
 
 		{#if error}
 			<p class="rounded-xl bg-danger-soft px-3.5 py-2.5 text-sm text-danger" role="alert">
@@ -168,7 +180,14 @@
 		>
 			Cancel
 		</Button>
-		<Button type="submit" form="{id}-form" class="h-11 rounded-full px-5" disabled={pending}>
+		<!-- aria-disabled, not disabled, while sending: a disabled button drops keyboard focus -->
+		<Button
+			bind:ref={sendButton}
+			type="submit"
+			form="{id}-form"
+			class="h-11 rounded-full px-5 aria-disabled:opacity-50"
+			aria-disabled={pending || undefined}
+		>
 			{pending ? 'Sending…' : error ? 'Try again' : 'Send report'}
 		</Button>
 	{/snippet}
@@ -192,7 +211,10 @@
 	.radio:checked {
 		border: 5.5px solid var(--primary);
 	}
+	/* The option row draws the focus ring; a transparent outline stays for forced-colors mode,
+	   which drops the row's box-shadow ring and paints outlines in the system colour. */
 	.radio:focus-visible {
-		outline: none;
+		outline: 2px solid transparent;
+		outline-offset: 2px;
 	}
 </style>
