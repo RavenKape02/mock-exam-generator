@@ -1,7 +1,0 @@
-# Cloudflare headers. The prototype is shared by link only, so search engines skip it.
-/*
-  X-Robots-Tag: noindex
-
-# Built files have a hash in their name, so browsers can keep them forever.
-/_app/immutable/*
-  Cache-Control: public, max-age=31536000, immutable
