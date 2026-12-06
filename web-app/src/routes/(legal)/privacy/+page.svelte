@@ -2,7 +2,7 @@
 	Privacy policy. Every statement here is checked against the code (api/src/oplan_api models,
 	routers/me.py, services/turnstile.py, security_headers.py; web-app lib/state for browser
 	storage). Change the copy when the code changes what is collected, kept or deleted. The
-	research section, the study-end deletion and the parent-permission wording are commitments the
+	research section and the study's parent-consent wording are commitments the
 	researcher makes, not code facts: keep them in step with the study's ethics approval.
 -->
 <script lang="ts">
@@ -247,6 +247,7 @@
 		</ul>
 		<p>
 			People who take part are asked separately and told what the study involves before they agree.
+			If you are under 18, a parent or guardian must also agree before you take part in the study.
 			The study reports only totals and examples of questions. It never names you or shows your
 			email address or account code.
 		</p>
@@ -301,12 +302,6 @@
 			We keep your data for as long as your account exists. We do not delete accounts for being
 			inactive.
 		</p>
-		<h3>When the study ends</h3>
-		<p>
-			If Oplan Aral shuts down, for example when the study ends, we will delete every account, in
-			our database and at Clerk, within 90 days of shutting it down. Totals already worked out for
-			the study stay, but they cannot be traced back to you.
-		</p>
 		<h3>Deleting your account</h3>
 		<p>
 			Go to <a href={resolve('app/settings')}>Settings</a>, choose <strong>Delete account</strong>
@@ -358,9 +353,8 @@
 			age, school or contact details beyond an email address.
 		</p>
 		<p>
-			If you are under 18, ask a parent or guardian for permission before you sign up, and read this
-			policy with them. A parent or guardian can email <a href="mailto:{EMAIL}">{EMAIL}</a> to ask what
-			we hold about their child's account, or to have it deleted.
+			A parent or guardian can email <a href="mailto:{EMAIL}">{EMAIL}</a> to ask what we hold about their
+			child's account, or to have it deleted.
 		</p>
 	</section>
 

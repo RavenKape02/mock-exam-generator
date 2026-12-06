@@ -94,10 +94,6 @@
 			<li>You need an account to take exams. Make one for yourself only.</li>
 			<li>Keep your password to yourself. You are responsible for what happens in your account.</li>
 			<li>
-				If you are under 18, ask a parent or guardian for permission before you sign up, and read
-				these terms with them.
-			</li>
-			<li>
 				You can delete your account at any time in <a href={resolve('app/settings')}>Settings</a>.
 			</li>
 		</ul>

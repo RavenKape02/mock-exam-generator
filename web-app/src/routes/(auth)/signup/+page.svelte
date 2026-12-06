@@ -27,7 +27,7 @@
 		and the
 		<a href={resolve('privacy')} class="font-medium text-foreground underline underline-offset-4"
 			>privacy policy</a
-		>. If you are under 18, ask a parent or guardian for permission first.
+		>.
 	</p>
 
 	<p class="text-sm leading-relaxed text-pretty text-muted-foreground">
