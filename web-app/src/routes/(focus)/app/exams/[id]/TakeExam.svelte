@@ -3,7 +3,7 @@
 	// loads the paper and shows the loading and error states.
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { onDestroy, onMount, untrack } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
@@ -372,8 +372,12 @@
 	}
 
 	function next() {
-		if (onIntro) started.add(item.subject);
-		else go(current + 1);
+		if (onIntro) {
+			started.add(item.subject);
+			// The intro (and its Start button) goes away: put focus on the question instead of
+			// dropping it to the page, so the keys work at once.
+			focusCard();
+		} else go(current + 1);
 	}
 
 	function choose(letter: string) {
@@ -394,25 +398,46 @@
 	const status = (i: ExamItem): BubbleStatus => (answers[i.question.id] ? 'answered' : 'blank');
 	const isFlagged = (i: ExamItem) => flags.has(i.question.id);
 
-	// Keys: 1–4 or A–D choose, N / → next, P / ← back, F flag.
+	/** The question card: single-letter keys only act while focus is inside it. */
+	let card = $state<HTMLElement>();
+
+	/** After the card re-renders, put focus on an option (by label) or on the card itself. */
+	async function focusCard(label?: string) {
+		await tick();
+		const option = label ? card?.querySelector<HTMLInputElement>(`input[value="${label}"]`) : null;
+		(option ?? card)?.focus({ preventScroll: true });
+	}
+
+	// Keys: 1–5 or A–E choose, N next, P back, F flag, only while focus is inside the question
+	// card, so a stray key press or speech input elsewhere cannot change an answer (WCAG 2.1.4).
+	// → and ← (not character keys) move between questions from anywhere.
 	function onkeydown(event: KeyboardEvent) {
 		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
 		if (submitOpen || leaveOpen || timeUp || sheetOpen || onIntro) return;
 		const target = event.target as HTMLElement;
 		if (target.closest('textarea, select, [contenteditable], [role="menu"]')) return;
+		const inCard = !!card?.contains(target);
 		const inRadios =
 			(target instanceof HTMLInputElement && target.type === 'radio') ||
 			!!target.closest('[role="radiogroup"]');
 		const key = event.key.toLowerCase();
 		const letters = item.question.options.map((o) => o.label);
-		const pick = /^[1-9]$/.test(key)
-			? letters[Number(key) - 1]
-			: letters.find((l) => l.toLowerCase() === key);
+		const pick = !inCard
+			? undefined
+			: /^[1-9]$/.test(key)
+				? letters[Number(key) - 1]
+				: letters.find((l) => l.toLowerCase() === key);
 
-		if (pick) choose(pick);
-		else if (key === 'n' || (key === 'arrowright' && !inRadios)) go(current + 1);
-		else if (key === 'p' || (key === 'arrowleft' && !inRadios)) go(current - 1);
-		else if (key === 'f') toggleFlag();
+		if (pick) {
+			choose(pick);
+			focusCard(pick);
+		} else if ((key === 'n' && inCard) || (key === 'arrowright' && !inRadios)) {
+			go(current + 1);
+			if (inCard) focusCard();
+		} else if ((key === 'p' && inCard) || (key === 'arrowleft' && !inRadios)) {
+			go(current - 1);
+			if (inCard) focusCard();
+		} else if (key === 'f' && inCard) toggleFlag();
 		else return;
 		event.preventDefault();
 	}
@@ -533,7 +558,8 @@
 									: 'No time limit. Take the time you need.'}
 							</li>
 							<li class="hidden pointer-fine:list-item">
-								Keys: 1–4 or A–D choose, N next, P back, F flag.
+								Keys, while a question has focus: number or letter keys choose, N next, P back, F
+								flag.
 							</li>
 						</ul>
 					</div>
@@ -574,9 +600,12 @@
 						</section>
 					{/if}
 
+					<!-- Focusable (not in the tab order) so focus can rest on it between questions -->
 					<section
+						bind:this={card}
+						tabindex="-1"
 						class={cn(
-							'card-surface flex flex-col lg:h-full lg:min-h-0',
+							'card-surface flex flex-col outline-none lg:h-full lg:min-h-0',
 							item.passage && view !== 'question' && 'max-md:hidden'
 						)}
 						aria-labelledby="q-stem"
@@ -647,7 +676,7 @@
 								<ArrowLeft data-icon="inline-start" /> Back
 							</Button>
 							<p class="mx-auto hidden text-xs text-muted-foreground xl:block">
-								Keys: 1–4 choose · N next · P back · F flag
+								Keys: 1–{item.question.options.length} choose · N next · P back · F flag
 							</p>
 							<Button
 								class="ml-auto h-11 rounded-full px-5"
