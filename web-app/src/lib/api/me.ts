@@ -23,3 +23,16 @@ export interface Me {
 export function getMe(signal?: AbortSignal): Promise<Me> {
 	return api<Me>('me', { signal });
 }
+
+/** Change one or both settings; the answer is the settings as saved. */
+export function updateSettings(changes: Partial<UserSettings>): Promise<UserSettings> {
+	return api<UserSettings>('me/settings', { method: 'PATCH', body: changes });
+}
+
+/**
+ * Delete the account here and at Clerk. Nothing is deleted if Clerk fails (502 `clerk_failed`),
+ * so the student can try again.
+ */
+export function deleteAccount(): Promise<void> {
+	return api<void>('me', { method: 'DELETE', body: { confirm: 'DELETE' } });
+}

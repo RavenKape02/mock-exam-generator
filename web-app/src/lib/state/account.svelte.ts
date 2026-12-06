@@ -1,6 +1,6 @@
 // The signed-in user for this page visit: their email from Clerk and GET /api/me from the API.
 // Loaded once and shared, so the account menu, New exam and Settings make one /me call between
-// them. Pages that change the user (Settings, a new exam) call `refreshMe()`.
+// them. Pages that change the user call `setMe()` (Settings) or `refreshMe()` (a new exam).
 
 import { getMe, type Me } from '#lib/api/me.js';
 
@@ -27,7 +27,13 @@ export function loadMe(): Promise<Me> {
 	return loading;
 }
 
-/** Fetch /me again, for example after the settings or today's usage changed. */
+/** Use `me` from now on, for example with settings a save sent back, without another fetch. */
+export function setMe(me: Me): void {
+	account.me = me;
+	loading = Promise.resolve(me);
+}
+
+/** Fetch /me again, for example after today's usage changed. */
 export function refreshMe(): Promise<Me> {
 	loading = undefined;
 	return loadMe();

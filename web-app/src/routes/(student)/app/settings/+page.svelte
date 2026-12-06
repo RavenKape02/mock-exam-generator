@@ -1,9 +1,10 @@
 <script lang="ts">
-	// S8 Settings and D4 Delete account. Settings write straight to the prototype state, so New exam
-	// (S2) picks up the default count and timer. Delete goes to the landing page.
-	import { goto } from '$app/navigation';
+	// S8 Settings and D4 Delete account. Settings save to the API as soon as they change, so New
+	// exam (S2) picks up the default count and timer. Delete removes the account, logs out and
+	// goes to the landing page.
 	import { resolve } from '$app/paths';
 	import Trash from '@lucide/svelte/icons/trash-2';
+	import LoadError from '#lib/components/common/LoadError.svelte';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import Segmented from '#lib/components/common/Segmented.svelte';
 	import Modal from '#lib/components/common/Modal.svelte';
@@ -13,26 +14,94 @@
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import Panel from '#lib/components/student/Panel.svelte';
 	import { pill } from '#lib/components/student/styles.js';
-	import { QUESTION_COUNTS, exams, student } from '#lib/data/mock.js';
+	import { getClerk } from '#lib/auth/clerk.js';
+	import { ApiError } from '#lib/api/client.js';
+	import { deleteAccount, updateSettings, type UserSettings } from '#lib/api/me.js';
+	import { resource } from '#lib/api/resource.svelte.js';
+	import { QUESTION_COUNTS } from '#lib/data/mock.js';
+	import { account, loadMe, setMe } from '#lib/state/account.svelte.js';
 	import { prototype } from '#lib/state/prototype.svelte.js';
 	import { cn } from '#lib/utils.js';
 
 	const CONFIRM_WORD = 'DELETE';
-	const examCount = exams.length;
 
+	const me = resource(() => loadMe());
+	const settings = $derived(account.me?.settings);
+	const examCount = $derived(account.me?.examCount);
+
+	const failure = (error: unknown) =>
+		error instanceof ApiError
+			? error.message
+			: 'Something went wrong. Check your connection, then try again.';
+
+	// ---- Settings: shown at once, saved in the background, put back if the save fails ----
+	let saveState = $state<'idle' | 'saving' | 'saved' | 'error'>('idle');
+	let saveError = $state('');
+	let saveCount = 0;
+
+	async function save(changes: Partial<UserSettings>) {
+		const current = account.me;
+		if (!current) return;
+		const before = current.settings;
+		const ticket = ++saveCount;
+		setMe({ ...current, settings: { ...before, ...changes } });
+		saveState = 'saving';
+		try {
+			const saved = await updateSettings(changes);
+			if (ticket !== saveCount || !account.me) return; // a later change is on its way
+			setMe({ ...account.me, settings: saved });
+			saveState = 'saved';
+		} catch (error) {
+			if (!account.me) return;
+			// Put back only what this save changed; a later change may have saved since.
+			const undo = Object.fromEntries(
+				Object.keys(changes).map((k) => [k, before[k as keyof UserSettings]])
+			);
+			setMe({ ...account.me, settings: { ...account.me.settings, ...undo } });
+			if (ticket === saveCount) {
+				saveState = 'error';
+				saveError = failure(error);
+			}
+		}
+	}
+
+	// ---- Delete account ----
 	let deleteOpen = $state(false);
 	let confirmText = $state('');
+	let deleting = $state(false);
+	let deleteError = $state('');
 	const confirmed = $derived(confirmText.trim() === CONFIRM_WORD);
 
 	function askToDelete() {
 		confirmText = '';
+		deleteError = '';
 		deleteOpen = true;
 	}
 
-	function deleteAccount() {
-		deleteOpen = false;
-		goto(resolve(''));
+	async function removeAccount() {
+		deleting = true;
+		deleteError = '';
+		try {
+			await deleteAccount();
+		} catch (error) {
+			deleting = false;
+			deleteError = failure(error);
+			return;
+		}
+		try {
+			// The Clerk user is gone already; this clears the session in this browser.
+			await (await getClerk()).signOut();
+		} catch {
+			// Nothing to sign out of: carry on to the landing page.
+		}
+		location.assign(resolve(''));
 	}
+
+	const examsText = $derived(
+		examCount === undefined
+			? 'all your exams'
+			: `your ${examCount} exam${examCount === 1 ? '' : 's'}`
+	);
 </script>
 
 <svelte:head>
@@ -44,36 +113,77 @@
 <div class="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-12">
 	<!-- Exam defaults -->
 	<Panel title="Exam defaults" i={1} class="md:col-span-2 lg:col-span-7">
-		<Field.Group class="gap-6">
-			<Field.Set>
-				<Field.Legend variant="label">Questions per subject</Field.Legend>
-				<Field.Description>
-					New exams start with this many. You can still change it for each exam.
-				</Field.Description>
-				<Segmented
-					label="Default questions per subject"
-					bind:value={() => prototype.defaultCount, (v) => (prototype.defaultCount = v)}
-					stretch
-					class="max-w-md"
-					options={QUESTION_COUNTS.map((n) => ({ value: n, label: String(n) }))}
-				/>
-			</Field.Set>
-			<Field.Separator />
-			<Field.Field orientation="horizontal">
-				<Field.Content>
-					<Field.Label for="timer-default" id="timer-default-label">Timer on by default</Field.Label
-					>
+		{#snippet action()}
+			<span class="text-xs text-muted-foreground" role="status">
+				{saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : ''}
+			</span>
+		{/snippet}
+		{#if me.error && !settings}
+			<LoadError
+				class="py-8 shadow-none"
+				error={me.error}
+				title="We could not load your settings"
+				onretry={me.retry}
+			/>
+		{:else if !settings}
+			<!-- Loading: the two settings in grey -->
+			<div class="flex flex-col gap-6" aria-busy="true">
+				<div class="flex flex-col gap-2" aria-hidden="true">
+					<div class="h-4 w-40 rounded bg-muted motion-safe:animate-pulse"></div>
+					<div class="h-4 w-72 max-w-[90%] rounded bg-muted motion-safe:animate-pulse"></div>
+					<div class="h-11 w-full max-w-md rounded-full bg-muted motion-safe:animate-pulse"></div>
+				</div>
+				<div
+					class="flex items-center justify-between gap-4 border-t border-border pt-6"
+					aria-hidden="true"
+				>
+					<div class="flex flex-1 flex-col gap-2">
+						<div class="h-4 w-36 rounded bg-muted motion-safe:animate-pulse"></div>
+						<div class="h-4 w-64 max-w-[90%] rounded bg-muted motion-safe:animate-pulse"></div>
+					</div>
+					<div class="h-5 w-9 rounded-full bg-muted motion-safe:animate-pulse"></div>
+				</div>
+				<span class="sr-only" role="status">Loading your settings</span>
+			</div>
+		{:else}
+			{#if saveState === 'error'}
+				<p class="mb-4 text-sm text-destructive" role="alert">
+					{saveError} Your change was not saved.
+				</p>
+			{/if}
+			<Field.Group class="gap-6">
+				<Field.Set>
+					<Field.Legend variant="label">Questions per subject</Field.Legend>
 					<Field.Description>
-						New exams start timed. You can turn the timer off when you set up an exam or during it.
+						New exams start with this many. You can still change it for each exam.
 					</Field.Description>
-				</Field.Content>
-				<Switch
-					id="timer-default"
-					aria-labelledby="timer-default-label"
-					bind:checked={() => prototype.timerOnByDefault, (v) => (prototype.timerOnByDefault = v)}
-				/>
-			</Field.Field>
-		</Field.Group>
+					<Segmented
+						label="Default questions per subject"
+						bind:value={() => settings.defaultCount, (v) => save({ defaultCount: v })}
+						stretch
+						class="max-w-md"
+						options={QUESTION_COUNTS.map((n) => ({ value: n, label: String(n) }))}
+					/>
+				</Field.Set>
+				<Field.Separator />
+				<Field.Field orientation="horizontal">
+					<Field.Content>
+						<Field.Label for="timer-default" id="timer-default-label"
+							>Timer on by default</Field.Label
+						>
+						<Field.Description>
+							New exams start timed. You can turn the timer off when you set up an exam or during
+							it.
+						</Field.Description>
+					</Field.Content>
+					<Switch
+						id="timer-default"
+						aria-labelledby="timer-default-label"
+						bind:checked={() => settings.timerOnByDefault, (v) => save({ timerOnByDefault: v })}
+					/>
+				</Field.Field>
+			</Field.Group>
+		{/if}
 	</Panel>
 
 	<!-- Appearance -->
@@ -98,7 +208,11 @@
 	<Panel title="Account" i={3} class="lg:col-span-7">
 		<Field.Field>
 			<Field.Label for="email">Email</Field.Label>
-			<Input id="email" type="email" value={student.email} readonly class="h-11 bg-muted" />
+			{#if account.email}
+				<Input id="email" type="email" value={account.email} readonly class="h-11 bg-muted" />
+			{:else}
+				<div class="h-11 rounded-lg bg-muted motion-safe:animate-pulse" aria-busy="true"></div>
+			{/if}
 			<Field.Description>You log in with this email.</Field.Description>
 		</Field.Field>
 	</Panel>
@@ -106,7 +220,7 @@
 	<!-- Delete account -->
 	<Panel title="Delete account" i={4} class="md:col-span-2 lg:col-span-5">
 		<p class="text-sm leading-relaxed text-muted-foreground">
-			This removes your account, your {examCount} exams and every score. It can't be undone.
+			This removes your account, {examsText} and every score. It can't be undone.
 		</p>
 		<Button variant="destructive" class={cn(pill, 'mt-4 self-start')} onclick={askToDelete}>
 			<Trash data-icon="inline-start" />
@@ -118,8 +232,9 @@
 <!-- D4: centred from 640px; on phones it slides up from the bottom. -->
 <Modal
 	bind:open={deleteOpen}
+	dismissable={!deleting}
 	title="Delete your account?"
-	description="Your account, all {examCount} exams and every score will be deleted for good. You can't undo this."
+	description="Your account, {examsText} and every score will be deleted for good. You can't undo this."
 >
 	<Field.Field>
 		<Field.Label for="confirm-delete">Type {CONFIRM_WORD} to confirm</Field.Label>
@@ -130,12 +245,23 @@
 			autocapitalize="characters"
 			spellcheck={false}
 			class="h-11"
+			disabled={deleting}
 		/>
 	</Field.Field>
+	{#if deleteError}
+		<p class="text-sm text-destructive" role="alert">{deleteError}</p>
+	{/if}
 	{#snippet actions()}
-		<Button variant="outline" class={pill} onclick={() => (deleteOpen = false)}>Cancel</Button>
-		<Button variant="destructive" class={pill} disabled={!confirmed} onclick={deleteAccount}>
-			Delete account
+		<Button variant="outline" class={pill} onclick={() => (deleteOpen = false)} disabled={deleting}>
+			Cancel
+		</Button>
+		<Button
+			variant="destructive"
+			class={pill}
+			disabled={!confirmed || deleting}
+			onclick={removeAccount}
+		>
+			{deleting ? 'Deleting…' : deleteError ? 'Try again' : 'Delete account'}
 		</Button>
 	{/snippet}
 </Modal>
