@@ -30,6 +30,17 @@ const sharedChunks = {
 		`_app/immutable/assets/${names[0]?.startsWith('shared~') ? 'shared' : '[name]'}.[hash][extname]`,
 	codeSplitting: {
 		groups: [
+			// SvelteKit's start script runs before the page hands it its settings (`init` stores them),
+			// and imports the rest of the runtime only after that. So nothing it imports as it loads may
+			// read those settings as it loads ($app/env's `version`, $app/paths): its only two imports
+			// get a chunk of their own, ahead of the shared group, which can then never put such a
+			// module in a chunk that start loads. (When it did, `version` was undefined and the error
+			// page reloaded itself without end.)
+			{
+				name: 'kit-start',
+				test: /[\\/]@sveltejs[\\/]kit[\\/]src[\\/]runtime[\\/]client[\\/]payload\.js$|vite[\\/]preload-helper/,
+				priority: 1
+			},
 			{
 				name: 'shared',
 				minShareCount: 2,
