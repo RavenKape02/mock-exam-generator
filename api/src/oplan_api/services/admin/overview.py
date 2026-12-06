@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from oplan_api.config import Settings
 from oplan_api.models import Exam, Fallback, Level, Question, Subject, User
 from oplan_api.schemas.admin.overview import LevelCounts, Overview, StudentStats
+from oplan_api.services.admin.reports import open_report_count
 from oplan_api.services.admin.runs import latest_run, runs_done
 from oplan_api.services.timeutil import local_day, utc_now
 
@@ -82,4 +83,5 @@ def load_overview(session: Session, settings: Settings) -> Overview:
         runs_planned=settings.runs_planned,
         runs_done=runs_done(session),
         latest_run=latest_run(session, settings.tz),
+        open_reports=open_report_count(session),
     )

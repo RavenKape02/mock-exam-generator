@@ -31,6 +31,7 @@ class Overview(ApiModel):
     (active generated questions plus active bank questions recorded as
     fallbacks). Both list every subject of every level, with 0 when empty.
     ``runsDone`` counts finished runs that count for the experiment.
+    ``openReports`` counts students' question reports nobody has closed yet.
     """
 
     bank_counts: LevelCounts
@@ -39,3 +40,4 @@ class Overview(ApiModel):
     runs_planned: int
     runs_done: int
     latest_run: RunSummary | None
+    open_reports: int
