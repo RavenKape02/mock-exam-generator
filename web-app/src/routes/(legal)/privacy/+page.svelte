@@ -1,6 +1,6 @@
 <!--
 	Privacy policy. Every statement here is checked against the code (api/src/oplan_api models,
-	routers/me.py, services/turnstile.py, security_headers.py; web-app lib/state for browser
+	routers/me.py, routers/reports.py, services/turnstile.py, security_headers.py; web-app lib/state for browser
 	storage). Change the copy when the code changes what is collected, kept or deleted. The
 	research section and the study's parent-consent wording are commitments the
 	researcher makes, not code facts: keep them in step with the study's ethics approval.
@@ -54,7 +54,8 @@
 			</li>
 			<li>
 				Our own database knows you only by a random account code. It stores your exams, answers,
-				scores and settings so the app can grade you and pick your next questions.
+				scores and settings so the app can grade you and pick your next questions, and any questions
+				you report so we can fix them.
 			</li>
 			<li>
 				Oplan Aral is part of a research study. Using the app does not sign you up for it. The study
@@ -142,6 +143,13 @@
 				for the daily limit.
 			</li>
 			<li>
+				<strong>Questions you report:</strong> when you use “Report a problem” on an answer review, which
+				question you reported and which of your exams it came from, the reason you picked, the note you
+				wrote (if any) and when you sent it. If you report the same question again, we change your earlier
+				report instead of adding a new one. Please don't put your name or other personal details in the
+				note.
+			</li>
+			<li>
 				<strong>A test-account mark:</strong> whether the researcher has marked the account as one made
 				for the study or for testing the app.
 			</li>
@@ -205,6 +213,7 @@
 			</li>
 			<li>to save your place during an exam, grade it, and show your results and progress</li>
 			<li>to apply the daily question limit and the one-exam-at-a-time rule</li>
+			<li>to check and fix questions that students report as wrong or unclear</li>
 			<li>
 				to keep out bots and abuse, with the bot check and limits on how fast requests come in
 			</li>
@@ -248,7 +257,8 @@
 		</ul>
 		<p>
 			Everyone else simply uses Oplan Aral as a study tool. You are not asked to do anything for the
-			study, and only the site-wide totals include you. People in the invited group are asked
+			study, and only the site-wide totals include you. If you report a question, the report is used
+			to fix that question, not as study data about you. People in the invited group are asked
 			outside the app, and told what the study involves before they agree. If someone in that group
 			is under 18, a parent or guardian must also agree. The study reports only totals and examples
 			of questions. It never names you or shows your email address or account code.
@@ -266,7 +276,8 @@
 			Only the student researcher can open the app's admin pages. They show each account's Clerk
 			code, when it was made, when it was last active, how many exams it has finished and whether it
 			is a test account, plus totals such as sign-ups. The researcher can also open any exam, with
-			its questions, the account code it belongs to and its scores.
+			its questions, the account code it belongs to and its scores. The reports page shows each
+			reported question with the reason and note, but not which account sent it.
 		</p>
 		<p>
 			As the person running the server, the researcher can also see everything in the database. In
@@ -304,6 +315,11 @@
 			We keep your data for as long as your account exists. We do not delete accounts for being
 			inactive.
 		</p>
+		<p>
+			A question report stays open until the researcher checks it. After it is resolved or
+			dismissed, we keep it, with what was done about it, as a record of how the question was fixed,
+			until you delete your account.
+		</p>
 		<h3>Deleting your account</h3>
 		<p>
 			Go to <a href={resolve('app/settings')}>Settings</a>, choose <strong>Delete account</strong>
@@ -312,7 +328,7 @@
 		<ul>
 			<li>
 				deletes your account from our database, and with it every exam, saved answer, score, topic
-				result, seen-question record and daily count
+				result, seen-question record, question report and daily count
 			</li>
 			<li>
 				asks Clerk to delete your Clerk account, with your email, password and any Google sign-in
