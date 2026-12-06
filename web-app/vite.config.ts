@@ -18,6 +18,28 @@ const clerkJsVersion = (
 	) as { version: string }
 ).version;
 
+// SvelteKit splits the browser build per page, which leaves dozens of 1 to 2 KB shared chunks that
+// a page then fetches one by one (about fifty for the dashboard). Modules shared by the same set of
+// pages go into one chunk instead, and sets under 4 KB join their nearest neighbour: a page loads
+// about thirty files, with no more code than before. Only the browser build: the server build is
+// just for prerendering.
+const sharedChunks = {
+	// The CSS of a shared chunk is named after every page that shares it ("shared~nodes/1~..."),
+	// which would nest folders; it is called "shared" instead.
+	assetFileNames: ({ names }: { names: string[] }) =>
+		`_app/immutable/assets/${names[0]?.startsWith('shared~') ? 'shared' : '[name]'}.[hash][extname]`,
+	codeSplitting: {
+		groups: [
+			{
+				name: 'shared',
+				minShareCount: 2,
+				entriesAware: true,
+				entriesAwareMergeThreshold: 4 * 1024
+			}
+		]
+	}
+};
+
 export default defineConfig({
 	plugins: [
 		enhancedImages(),
@@ -34,6 +56,7 @@ export default defineConfig({
 		})
 	],
 	define: { __CLERK_JS_VERSION__: JSON.stringify(clerkJsVersion) },
+	environments: { client: { build: { rolldownOptions: { output: sharedChunks } } } },
 	server: { proxy: apiProxy },
 	preview: { proxy: apiProxy }
 });
