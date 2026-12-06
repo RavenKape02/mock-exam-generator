@@ -124,6 +124,7 @@
 		class="mt-3"
 		error={detail.error}
 		title="We could not load this question"
+		heading
 		notFound={{
 			title: 'Question not found',
 			description: `No question has the ID “${params.id}”.`

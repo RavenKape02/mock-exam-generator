@@ -41,11 +41,11 @@
 		<TakeExam paper={paper.current} />
 	{/key}
 {:else if paper.error && code === 'exam_abandoned'}
-	<div class={shell}>
+	<main class={shell}>
 		<Empty.Root class="card-surface mt-3 py-16">
 			<Empty.Header>
 				<Empty.Media variant="icon"><ArchiveX /></Empty.Media>
-				<Empty.Title>This exam was discarded</Empty.Title>
+				<Empty.Title><h1>This exam was discarded</h1></Empty.Title>
 				<Empty.Description>
 					A discarded exam cannot be continued. Start a new one when you are ready.
 				</Empty.Description>
@@ -59,13 +59,14 @@
 				</Button>
 			</Empty.Content>
 		</Empty.Root>
-	</div>
+	</main>
 {:else if paper.error && code !== 'exam_done'}
-	<div class={shell}>
+	<main class={shell}>
 		<LoadError
 			class="mt-3"
 			error={paper.error}
 			title="We could not open this exam"
+			heading
 			notFound={{
 				title: 'We could not find that exam',
 				description: 'The link may be wrong, or the exam belongs to another account.'
@@ -78,10 +79,11 @@
 				</Button>
 			{/snippet}
 		</LoadError>
-	</div>
+	</main>
 {:else}
 	<!-- Loading: the exam's own layout (top bar, question card, answer sheet) in grey -->
-	<div class="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden" aria-busy="true">
+	<main class="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden" aria-busy="true">
+		<h1 class="sr-only">Mock exam</h1>
 		<div
 			class="mx-auto flex h-16 w-full max-w-[1440px] flex-none items-center gap-2.5 px-4 pt-[env(safe-area-inset-top)] lg:px-6"
 			aria-hidden="true"
@@ -120,5 +122,5 @@
 			</div>
 		</div>
 		<span class="sr-only" role="status">Loading your exam</span>
-	</div>
+	</main>
 {/if}

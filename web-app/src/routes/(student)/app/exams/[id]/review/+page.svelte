@@ -30,7 +30,7 @@
 	<Empty.Root class="card-surface py-16">
 		<Empty.Header>
 			<Empty.Media variant="icon"><Hourglass /></Empty.Media>
-			<Empty.Title>Submit this exam to see the answers</Empty.Title>
+			<Empty.Title><h1>Submit this exam to see the answers</h1></Empty.Title>
 			<Empty.Description>
 				The answers and explanations open once the exam is submitted, so they never give away a
 				question you are still working on.
@@ -47,7 +47,7 @@
 	<Empty.Root class="card-surface py-16">
 		<Empty.Header>
 			<Empty.Media variant="icon"><ArchiveX /></Empty.Media>
-			<Empty.Title>This exam was discarded</Empty.Title>
+			<Empty.Title><h1>This exam was discarded</h1></Empty.Title>
 			<Empty.Description>A discarded exam has no answers to review.</Empty.Description>
 		</Empty.Header>
 		<Empty.Content>
@@ -58,6 +58,7 @@
 	<LoadError
 		error={review.error}
 		title="We could not load the answers"
+		heading
 		notFound={{
 			title: 'We could not find that exam',
 			description: 'The link may be wrong, or the exam belongs to another account.'

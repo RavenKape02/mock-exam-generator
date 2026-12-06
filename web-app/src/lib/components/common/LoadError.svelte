@@ -18,10 +18,20 @@
 		onretry: () => void;
 		/** Extra actions, e.g. a link back */
 		actions?: Snippet;
+		/** Make the title the page's h1, when this message is all the page shows */
+		heading?: boolean;
 		class?: string;
 	}
 
-	let { error, title, notFound, onretry, actions, class: className }: Props = $props();
+	let {
+		error,
+		title,
+		notFound,
+		onretry,
+		actions,
+		heading = false,
+		class: className
+	}: Props = $props();
 
 	const missing = $derived(
 		notFound !== undefined && error instanceof ApiError && error.status === 404
@@ -38,7 +48,13 @@
 		<Empty.Media variant="icon">
 			{#if missing}<SearchX />{:else}<CloudOff />{/if}
 		</Empty.Media>
-		<Empty.Title>{missing ? notFound?.title : title}</Empty.Title>
+		<Empty.Title>
+			{#if heading}
+				<h1>{missing ? notFound?.title : title}</h1>
+			{:else}
+				{missing ? notFound?.title : title}
+			{/if}
+		</Empty.Title>
 		<Empty.Description>{missing ? notFound?.description : message}</Empty.Description>
 	</Empty.Header>
 	<Empty.Content class="flex-row flex-wrap justify-center gap-2">

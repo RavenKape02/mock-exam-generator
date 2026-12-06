@@ -372,8 +372,6 @@
 {/snippet}
 
 <div class="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
-	<h1 class="sr-only">{title}</h1>
-
 	<!-- Top bar: exam name, subjects, clock -->
 	<header
 		class="sticky top-0 z-30 flex-none bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-md"
@@ -422,6 +420,8 @@
 		class="mx-auto grid w-full max-w-[1440px] flex-1 gap-4 px-4 pt-2 pb-[calc(5.75rem+env(safe-area-inset-bottom))] lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_19rem] lg:grid-rows-[minmax(0,1fr)] lg:px-6 lg:pb-5"
 	>
 		<main class="min-w-0 lg:min-h-0">
+			<!-- Inside main, so screen readers find it in a landmark -->
+			<h1 class="sr-only">{title}</h1>
 			{#if onIntro}
 				{@const done = section.items.filter((i) => answers[i.question.id]).length}
 				<!-- Subject intro: the clock waits until Start. Below laptop width on a short screen
@@ -430,7 +430,7 @@
 				     scrolls inside its card when the window is short. -->
 				<section
 					class="intro reveal card-surface flex flex-col items-start gap-6 p-6 sm:p-8 lg:h-full lg:justify-center lg:overflow-y-auto lg:px-12"
-					aria-labelledby="intro-title"
+					aria-label="{section.name}: before you start"
 				>
 					<h2
 						id="intro-title"

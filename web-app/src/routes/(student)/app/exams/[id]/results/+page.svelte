@@ -27,6 +27,7 @@
 	<LoadError
 		error={exam.error}
 		title="We could not load these results"
+		heading
 		notFound={{
 			title: 'We could not find that exam',
 			description:
@@ -75,7 +76,7 @@
 	<Empty.Root class="card-surface py-16">
 		<Empty.Header>
 			<Empty.Media variant="icon"><Hourglass /></Empty.Media>
-			<Empty.Title>This exam is not finished yet</Empty.Title>
+			<Empty.Title><h1>This exam is not finished yet</h1></Empty.Title>
 			<Empty.Description>
 				Results show up once you submit it. You answered {shown.answered ?? 0} of
 				{shown.questionCount} questions so far.

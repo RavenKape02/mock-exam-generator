@@ -57,6 +57,7 @@
 		class="mt-3"
 		error={detail.error}
 		title="We could not load this run"
+		heading
 		notFound={{ title: 'Run not found', description: `No run has the ID “${params.id}”.` }}
 		onretry={detail.retry}
 	>
