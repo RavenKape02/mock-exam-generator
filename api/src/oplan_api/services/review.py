@@ -27,6 +27,7 @@ from oplan_api.schemas.paper import OptionOut, PassageOut
 from oplan_api.schemas.review import Review, ReviewItem, ReviewQuestion, ReviewSection
 from oplan_api.services.figures import figure_ref
 from oplan_api.services.records import exam_record
+from oplan_api.services.reports import open_reports_for
 
 
 def _question(
@@ -48,7 +49,10 @@ def _question(
 
 
 def load_review(session: Session, exam: Exam, settings: Settings) -> Review:
-    """Build the review of a done ``exam`` (record, sections, items with answers, passages)."""
+    """Build the review of a done ``exam`` (record, sections, items with answers, passages).
+
+    Each item also carries the exam owner's open report on its question, if any.
+    """
     sections = session.execute(
         select(ExamSection.position, Subject.slug)
         .join(Subject, Subject.id == ExamSection.subject_id)
@@ -69,6 +73,7 @@ def load_review(session: Session, exam: Exam, settings: Settings) -> Review:
         .order_by(ExamItem.position)
     ).all()
 
+    reports = open_reports_for(session, exam.user_id, [row[1].id for row in rows])
     items: dict[int, list[ReviewItem]] = defaultdict(list)
     passage_ids: set[str] = set()
     for item, question, topic, subject, figure, answer in rows:
@@ -82,6 +87,7 @@ def load_review(session: Session, exam: Exam, settings: Settings) -> Review:
                 question=_question(question, topic, figure, answer.key, settings.figures_base_url),
                 chosen=answer.chosen,
                 correct=answer.is_correct,
+                report=reports.get(question.id),
             )
         )
     passages = (

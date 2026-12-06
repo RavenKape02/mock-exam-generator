@@ -10,6 +10,7 @@ from oplan_api.schemas.base import ApiModel
 from oplan_api.schemas.exam_record import ExamRecord
 from oplan_api.schemas.exams import SubjectSlug
 from oplan_api.schemas.paper import PaperQuestion, PassageOut
+from oplan_api.schemas.reports import MyReport
 
 
 class ReviewQuestion(PaperQuestion):
@@ -24,7 +25,11 @@ class ReviewQuestion(PaperQuestion):
 
 
 class ReviewItem(ApiModel):
-    """One numbered question, the label chosen (null when blank) and whether it was right."""
+    """One numbered question, the label chosen (null when blank) and whether it was right.
+
+    ``report`` is the student's open report on this question (made from this
+    exam or another one), or null, so the page can show "Reported".
+    """
 
     index: int
     n: int
@@ -32,6 +37,7 @@ class ReviewItem(ApiModel):
     question: ReviewQuestion
     chosen: str | None
     correct: bool
+    report: MyReport | None
 
 
 class ReviewSection(ApiModel):
