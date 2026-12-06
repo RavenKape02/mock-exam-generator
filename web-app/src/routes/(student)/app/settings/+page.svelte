@@ -22,6 +22,9 @@
 	import { account, loadMe, setMe } from '#lib/state/account.svelte.js';
 	import { theme } from '#lib/state/theme.svelte.js';
 	import { cn } from '#lib/utils.js';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 
 	const CONFIRM_WORD = 'DELETE';
 
@@ -108,7 +111,7 @@
 	<title>Settings · Oplan Aral</title>
 </svelte:head>
 
-<PageHeader title="Settings" description="Changes save as soon as you make them." />
+<PageHeader title={data.head.title} description={data.head.description} />
 
 <div class="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-12">
 	<!-- Exam defaults -->

@@ -13,6 +13,9 @@
 	import { LEVELS } from '#lib/data/levels.js';
 	import { cn } from '#lib/utils.js';
 	import { formatDate, runLabel } from '#lib/components/admin/format.js';
+	import type { PageProps } from './$types';
+
+	let { data: pageData }: PageProps = $props();
 
 	const list = resource((signal) => listRuns(signal));
 	const data = $derived(list.current);
@@ -34,10 +37,7 @@
 
 <svelte:head><title>Runs · Oplan Aral admin</title></svelte:head>
 
-<PageHeader
-	title="Runs"
-	description="Each run generates one full mock exam's worth of questions. LLM 2 answers each one blind; when it disagrees, a bank question on the same topic is used instead."
-/>
+<PageHeader title={pageData.head.title} description={pageData.head.description} />
 
 {#snippet statusBadge(r: Run)}
 	{#if r.status === 'running'}

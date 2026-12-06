@@ -2,8 +2,13 @@
 	// Shows its page only to a signed-in user, and with `admin` only to an admin. A signed-out
 	// visitor goes to the log-in page. The server checks every API call on its own; this gate
 	// only keeps people off screens they cannot use.
+	//
+	// While it checks, it draws the page's fixed heading (`head` from the page's +page.ts) above a
+	// skeleton, so the page's top paints at once instead of after Clerk and /api/me. That heading
+	// is the same for everyone; nothing from the account shows until the check has passed.
 	import type { Snippet } from 'svelte';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
+	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import ShieldX from '@lucide/svelte/icons/shield-x';
 	import CloudOff from '@lucide/svelte/icons/cloud-off';
@@ -15,6 +20,8 @@
 	import { getClerk } from '#lib/auth/clerk.js';
 	import { sendToLogin } from '#lib/auth/login.js';
 	import { preloadAllPages } from '#lib/navigation/preload.js';
+	import PageHeader from '#lib/components/common/PageHeader.svelte';
+	import { setGateHeader } from '#lib/components/common/page-header.js';
 	import { cn } from '#lib/utils.js';
 
 	interface Props {
@@ -29,6 +36,15 @@
 
 	let status = $state<'checking' | 'ready' | 'forbidden' | 'error'>('checking');
 	let message = $state('');
+
+	const head = $derived(page.data.head);
+	// True only while the page renders in place of the heading drawn below.
+	let headerPainted = false;
+	setGateHeader({
+		get painted() {
+			return headerPainted;
+		}
+	});
 
 	async function check() {
 		status = 'checking';
@@ -52,8 +68,11 @@
 				return;
 			}
 			await catalogReady;
+			headerPainted = !!head;
 			status = 'ready';
 			preloadAllPages();
+			await tick();
+			headerPainted = false;
 		} catch (error) {
 			// No session: already on its way to the log-in page. (A token the server refused is
 			// `session_rejected` and shows as an error, since logging in again would loop.)
@@ -112,12 +131,16 @@
 		</Empty.Root>
 	</div>
 {:else}
-	<!-- Skeleton in the shape of a page: a heading, its line of description, then content blocks. -->
+	<!-- The page's heading (or a skeleton of one), then content blocks in the shape of a page. -->
 	<div class={cn('flex flex-col', className)} aria-busy="true">
-		<div class="mx-1 mt-2 mb-5 flex flex-col gap-2.5 md:mb-6" aria-hidden="true">
-			<div class="h-8 w-56 max-w-[70%] rounded-lg bg-muted motion-safe:animate-pulse"></div>
-			<div class="h-4 w-80 max-w-[90%] rounded bg-muted motion-safe:animate-pulse"></div>
-		</div>
+		{#if head}
+			<PageHeader title={head.title} description={head.description} />
+		{:else}
+			<div class="mx-1 mt-2 mb-5 flex flex-col gap-2.5 md:mb-6" aria-hidden="true">
+				<div class="h-8 w-56 max-w-[70%] rounded-lg bg-muted motion-safe:animate-pulse"></div>
+				<div class="h-4 w-80 max-w-[90%] rounded bg-muted motion-safe:animate-pulse"></div>
+			</div>
+		{/if}
 		<div class="grid grid-cols-1 gap-3.5 lg:grid-cols-12" aria-hidden="true">
 			<div class="card-surface flex flex-col gap-3 p-[18px] lg:col-span-8">
 				<div class="h-5 w-40 rounded bg-muted motion-safe:animate-pulse"></div>

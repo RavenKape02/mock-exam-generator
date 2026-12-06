@@ -7,7 +7,13 @@ declare global {
 	namespace App {
 		// interface Error {}
 		// interface Locals {}
-		// interface PageData {}
+		interface PageData {
+			/**
+			 * A page's fixed heading and description, from its +page.ts. AuthGate shows them while
+			 * it checks the session, so the page's top paints before Clerk has loaded.
+			 */
+			head?: { title: string; description?: string };
+		}
 		// interface PageState {}
 		// interface Platform {}
 	}

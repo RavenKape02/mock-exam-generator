@@ -22,6 +22,9 @@
 	import { studyLevel } from '#lib/state/level.svelte.js';
 	import type { SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
+	import type { PageProps } from './$types';
+
+	let { data: pageData }: PageProps = $props();
 
 	type View = 'all' | SubjectSlug;
 
@@ -101,10 +104,7 @@
 	<title>Progress · Oplan Aral</title>
 </svelte:head>
 
-<PageHeader
-	title="Progress"
-	description="How your scores changed from exam to exam, and which topics still need work."
->
+<PageHeader title={pageData.head.title} description={pageData.head.description}>
 	{#snippet actions()}
 		<Button href={resolve('app/exams/new')} class={pill}>
 			<Plus data-icon="inline-start" />

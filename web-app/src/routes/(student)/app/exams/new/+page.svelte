@@ -32,6 +32,9 @@
 	import { studyLevel } from '#lib/state/level.svelte.js';
 	import type { ExamLevel, ExamType, QuestionCount, SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 
 	// The auth gate loads the catalog before the page shows, so it is there.
 	const levels = $derived(catalog.current?.levels ?? []);
@@ -182,10 +185,7 @@
 	<title>New exam · Oplan Aral</title>
 </svelte:head>
 
-<PageHeader
-	title="New mock exam"
-	description="Choose the exam and how long it is. You can save and leave in the middle and continue later."
-/>
+<PageHeader title={data.head.title} description={data.head.description} />
 
 {#if !runningChecked}
 	<!-- Skeleton in the shape of the form and its summary, as the auth gate draws them -->

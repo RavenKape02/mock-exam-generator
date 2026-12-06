@@ -14,6 +14,9 @@
 	import { LEVELS, LEVEL_ORDER } from '#lib/data/levels.js';
 	import type { SubjectSlug } from '#lib/types.js';
 	import { formatDate, formatNumber, runLabel } from '#lib/components/admin/format.js';
+	import type { PageProps } from './$types';
+
+	let { data: pageData }: PageProps = $props();
 
 	const overview = resource((signal) => getOverview(signal));
 	const data = $derived(overview.current);
@@ -56,10 +59,7 @@
 
 <svelte:head><title>Overview · Oplan Aral admin</title></svelte:head>
 
-<PageHeader
-	title="Overview"
-	description="Where the question bank, the ready pool and the generation runs stand today."
-/>
+<PageHeader title={pageData.head.title} description={pageData.head.description} />
 
 {#if overview.error}
 	<LoadError

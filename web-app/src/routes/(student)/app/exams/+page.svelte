@@ -29,6 +29,9 @@
 	import { SUBJECTS } from '#lib/data/subjects.js';
 	import type { ExamType } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
+	import type { PageProps } from './$types';
+
+	let { data }: PageProps = $props();
 
 	type Filter = 'all' | ExamType;
 
@@ -91,10 +94,7 @@
 	<title>History · Oplan Aral</title>
 </svelte:head>
 
-<PageHeader
-	title="Exam history"
-	description="Every exam you finished. Open one to see your scores and review your answers."
->
+<PageHeader title={data.head.title} description={data.head.description}>
 	{#snippet actions()}
 		<Button href={resolve('app/exams/new')} class={pill}>
 			<Plus data-icon="inline-start" />
