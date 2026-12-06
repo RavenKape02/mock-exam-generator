@@ -43,8 +43,8 @@
 					Practise like it's exam day.
 				</p>
 				<p class="text-base leading-relaxed text-pretty text-muted-foreground">
-					Free UPCAT mock exams from a hand-checked question bank. Each one is new to you, and the
-					next one leans on the topics you missed.
+					Free college and high school entrance mock exams from a hand-checked question bank. Each
+					one is new to you, and the next one leans on the topics you missed.
 				</p>
 			</div>
 		</div>

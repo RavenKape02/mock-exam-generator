@@ -9,7 +9,7 @@
 <svelte:head>
 	<meta
 		name="description"
-		content="Your Oplan Aral study space: free UPCAT mock exams, results by topic, and progress over time."
+		content="Your Oplan Aral study space: free college and high school entrance mock exams, results by topic, and progress over time."
 	/>
 </svelte:head>
 

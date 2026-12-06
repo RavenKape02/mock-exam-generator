@@ -185,8 +185,8 @@
 						{fresh ? 'Start your first mock exam' : 'Start a mock exam'}
 					</h1>
 					<p class="text-sm leading-normal text-foreground/75">
-						Take a full UPCAT, or one subject at a time. After your first exam, the next ones give
-						more questions to the topics you miss.
+						Take a full mock exam, or one subject at a time. After your first exam, the next ones
+						give more questions to the topics you miss.
 					</p>
 					<Button href={resolve('app/exams/new')} class={cn(pill, 'mt-2')}>
 						<Plus data-icon="inline-start" />
