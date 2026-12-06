@@ -470,7 +470,7 @@
 
 	<!-- The footage's own chalk oval, cut out with its grain and ragged edge (see oval-plates.ts). -->
 	<div data-fly class="fly" aria-hidden="true">
-		<img src={OVAL_PLATE} alt="" width="511" height="301" loading="lazy" decoding="async" />
+		<img src={OVAL_PLATE} alt="" width="511" height="319" loading="lazy" decoding="async" />
 	</div>
 </div>
 

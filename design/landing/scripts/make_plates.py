@@ -112,8 +112,11 @@ Image.fromarray(rgba.round().astype(np.uint8), 'RGBA').save(f'{OUT}/oval-wipe.we
 Image.fromarray(np.clip(wiped, 0, 255).round().astype(np.uint8)).save(f'{OUT}/check-wiped.png')
 print('wipe rect', X0 + wx0, Y0 + wy0, wx1 - wx0, wy1 - wy0)
 
-# Oval plate: upright, 1.2x the box, sampled from the frame with bilinear filtering.
-PW, PH = round(bw * 1.2), round(bh * 1.2)
+# Oval plate: upright, 1.2x the box, sampled from the frame with bilinear filtering. Its pixel
+# grid has the 8:5 shape of the element that shows it (OvalStrip's 480x300 box), so the browser
+# draws it at its own aspect ratio; the oval's slightly wider 1.7:1 box is fitted to 8:5 here.
+PW = round(bw * 1.2)
+PH = round(PW * 5 / 8)
 jj, ii = np.mgrid[0:PH, 0:PW].astype(np.float32)
 u = (ii + 0.5) / PW * (bw * 1.2) - bw * 0.6
 v = (jj + 0.5) / PH * (bh * 1.2) - bh * 0.6
