@@ -234,7 +234,7 @@
 				<Field.Description
 					>The shaded option above is the key students are marked against.</Field.Description
 				>
-				<RadioGroup.Root bind:value={form.key} class="grid grid-cols-4 gap-2 sm:w-fit">
+				<RadioGroup.Root bind:value={form.key} class="grid grid-cols-5 gap-2 sm:w-fit">
 					{#each OPTION_LABELS as label (label)}
 						<Field.Label for="key-{label}">
 							<Field.Field

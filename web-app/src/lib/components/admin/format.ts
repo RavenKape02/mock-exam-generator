@@ -48,4 +48,5 @@ export const SUBJECT_ICONS: Record<SubjectSlug, Component> = {
 	abstract: Shapes
 };
 
-export const OPTION_LABELS = ['A', 'B', 'C', 'D'] as const;
+/** Option letters the editor offers: questions have 2 to 5 options (some banks print an E). */
+export const OPTION_LABELS = ['A', 'B', 'C', 'D', 'E'] as const;
