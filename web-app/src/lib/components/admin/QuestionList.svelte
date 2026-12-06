@@ -1,30 +1,34 @@
 <script lang="ts">
-	// Filterable question list for A2 (bank) and A3 (ready pool).
-	// A table from 768px; stacked rows on phones. Filtering is client-side on the mock list.
+	// Filterable question list for A2 (bank) and A3 (ready pool). The server filters and pages
+	// it (50 at a time, "Show more" for the next). A table from 768px; stacked rows on phones.
 	import { resolve } from '$app/paths';
+	import { onDestroy } from 'svelte';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import SearchX from '@lucide/svelte/icons/search-x';
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Library from '@lucide/svelte/icons/library';
+	import LoadError from '#lib/components/common/LoadError.svelte';
 	import NativeSelect from '#lib/components/common/NativeSelect.svelte';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import { ApiError } from '#lib/api/client.js';
+	import {
+		listQuestions,
+		type AdminQuestion,
+		type AdminQuestionQuery,
+		type QuestionStatus
+	} from '#lib/api/admin.js';
+	import { resource } from '#lib/api/resource.svelte.js';
 	import { LEVELS, LEVEL_ORDER } from '#lib/data/levels.js';
 	import { LEVEL_SUBJECTS, SUBJECTS } from '#lib/data/mock.js';
-	import { adminQuestions } from '#lib/data/questions.js';
 	import { topicName, topicsFor } from '#lib/data/topics.js';
-	import type {
-		AdminQuestion,
-		ExamLevel,
-		QuestionKind,
-		QuestionSource,
-		SubjectSlug
-	} from '#lib/types.js';
+	import type { ExamLevel, QuestionKind, QuestionSource, SubjectSlug } from '#lib/types.js';
+	import { cn } from '#lib/utils.js';
 	import SubjectTile from './SubjectTile.svelte';
 	import { plainText, runLabel } from './format.js';
 
@@ -35,37 +39,71 @@
 	let { source }: Props = $props();
 
 	const ALL = 'all';
+	const PAGE_SIZE = 50;
 
 	let level = $state<ExamLevel>('college');
 	let subject = $state<SubjectSlug | typeof ALL>(ALL);
 	let topic = $state<string>(ALL);
 	let kind = $state<QuestionKind | typeof ALL>(ALL);
+	let status = $state<QuestionStatus | typeof ALL>(ALL);
 	let query = $state('');
+	/** The search sent to the server: the box's text once typing pauses */
+	let search = $state('');
+
+	let searchTimer: ReturnType<typeof setTimeout> | undefined;
+	function oninput() {
+		clearTimeout(searchTimer);
+		searchTimer = setTimeout(() => (search = query.trim()), 300);
+	}
+	onDestroy(() => clearTimeout(searchTimer));
 
 	const isPool = $derived(source === 'pool');
 	const levelSubjects = $derived(LEVEL_SUBJECTS[level]);
 	const topics = $derived(subject === ALL ? [] : topicsFor(level, subject));
 
-	const sourceQuestions = $derived(adminQuestions.filter((q) => q.source === source));
-	const levelQuestions = $derived(sourceQuestions.filter((q) => q.level === level));
-
-	const shown = $derived.by(() => {
-		const needle = query.trim().toLowerCase();
-		return levelQuestions.filter(
-			(q) =>
-				(subject === ALL || q.subject === subject) &&
-				(topic === ALL || q.topic === topic) &&
-				(kind === ALL || q.kind === kind) &&
-				(!needle ||
-					q.id.toLowerCase().includes(needle) ||
-					plainText(q.stem).toLowerCase().includes(needle) ||
-					topicName(q.level, q.subject, q.topic).toLowerCase().includes(needle))
-		);
+	const filters = $derived<AdminQuestionQuery>({
+		source,
+		level,
+		subject: subject === ALL ? undefined : subject,
+		topic: topic === ALL ? undefined : topic,
+		kind: isPool && kind !== ALL ? kind : undefined,
+		status: status === ALL ? undefined : status,
+		q: search || undefined,
+		limit: PAGE_SIZE
 	});
 
+	// The first page reloads whenever a filter changes; "Show more" adds the pages after it.
+	const list = resource((signal) => listQuestions(filters, signal));
+	const shown = $derived(list.current?.items ?? []);
+	const total = $derived(list.current?.total ?? 0);
+
 	const filtered = $derived(
-		subject !== ALL || topic !== ALL || kind !== ALL || query.trim() !== ''
+		subject !== ALL || topic !== ALL || kind !== ALL || status !== ALL || search !== ''
 	);
+
+	let loadingMore = $state(false);
+	let moreError = $state('');
+
+	async function showMore() {
+		const base = list.current;
+		if (!base?.nextCursor || loadingMore) return;
+		loadingMore = true;
+		moreError = '';
+		try {
+			const page = await listQuestions({ ...filters, cursor: base.nextCursor });
+			// A filter may have changed while this page loaded; then it belongs to an old list.
+			if (list.current === base) {
+				list.set({ ...page, items: [...base.items, ...page.items] });
+			}
+		} catch (error) {
+			moreError =
+				error instanceof ApiError
+					? error.message
+					: 'Something went wrong. Check your connection, then try again.';
+		} finally {
+			loadingMore = false;
+		}
+	}
 
 	function setLevel(value: string) {
 		level = value as ExamLevel;
@@ -82,8 +120,13 @@
 		subject = ALL;
 		topic = ALL;
 		kind = ALL;
+		status = ALL;
 		query = '';
+		search = '';
+		clearTimeout(searchTimer);
 	}
+
+	const otherLevel = $derived(LEVEL_ORDER.find((l) => l !== level) ?? level);
 
 	const href = (q: AdminQuestion) => resolve(`admin/questions/${q.id}`);
 	const levelOptions = LEVEL_ORDER.map((slug) => ({ value: slug, label: LEVELS[slug].name }));
@@ -101,12 +144,33 @@
 		{ value: 'new', label: 'New' },
 		{ value: 'variant', label: 'Variant' }
 	];
+	const STATUS_LABELS: Record<QuestionStatus, string> = {
+		active: 'Active',
+		inactive: 'Inactive',
+		flagged: 'Flagged',
+		removed: 'Removed'
+	};
+	const statusOptions: { value: QuestionStatus | typeof ALL; label: string }[] = [
+		{ value: ALL, label: 'All' },
+		...(Object.keys(STATUS_LABELS) as QuestionStatus[]).map((value) => ({
+			value,
+			label: STATUS_LABELS[value]
+		}))
+	];
 	const filter = 'w-full md:w-auto md:min-w-40';
 </script>
 
 {#snippet kindBadge(q: AdminQuestion)}
 	{#if q.kind}
 		<Badge variant="outline">{q.kind === 'new' ? 'New' : 'Variant'}</Badge>
+	{/if}
+{/snippet}
+
+{#snippet statusBadge(q: AdminQuestion)}
+	{#if q.status !== 'active'}
+		<Badge variant={q.status === 'flagged' ? 'outline' : 'secondary'}>
+			{STATUS_LABELS[q.status]}
+		</Badge>
 	{/if}
 {/snippet}
 
@@ -120,7 +184,8 @@
 			<Input
 				type="search"
 				bind:value={query}
-				placeholder="Search by ID, topic or question text"
+				{oninput}
+				placeholder="Search by ID or question text"
 				aria-label="Search questions"
 				class="h-11 rounded-full pl-10 md:text-base"
 			/>
@@ -152,27 +217,56 @@
 			{#if isPool}
 				<NativeSelect label="Kind" options={kindOptions} bind:value={kind} class={filter} />
 			{/if}
+			<NativeSelect label="Status" options={statusOptions} bind:value={status} class={filter} />
 		</div>
 	</div>
 
-	{#if levelQuestions.length === 0}
+	{#if list.error}
+		<LoadError
+			class="py-12 shadow-none"
+			error={list.error}
+			title="We could not load the questions"
+			onretry={list.retry}
+		/>
+	{:else if !list.current}
+		<!-- Loading: grey rows shaped like the table and the phone list -->
+		<div class="p-3 md:px-4" aria-busy="true">
+			<div
+				class="mb-3 h-3.5 w-24 rounded bg-muted motion-safe:animate-pulse"
+				aria-hidden="true"
+			></div>
+			<ul class="flex flex-col" aria-hidden="true">
+				{#each Array.from({ length: 8 }, (_, i) => i) as row (row)}
+					<li class="flex items-center gap-4 border-b border-border/70 py-3.5 last:border-0">
+						<div
+							class="size-9 flex-none rounded-xl bg-muted motion-safe:animate-pulse md:hidden"
+						></div>
+						<div class="hidden h-4 w-28 rounded bg-muted motion-safe:animate-pulse md:block"></div>
+						<div class="hidden h-4 w-40 rounded bg-muted motion-safe:animate-pulse md:block"></div>
+						<div class="h-4 flex-1 rounded bg-muted motion-safe:animate-pulse"></div>
+					</li>
+				{/each}
+			</ul>
+			<span class="sr-only" role="status">Loading questions</span>
+		</div>
+	{:else if total === 0 && !filtered}
 		<Empty.Root class="py-14">
 			<Empty.Header>
 				<Empty.Media variant="icon"><Library /></Empty.Media>
-				<Empty.Title>{levelLabel} bank on hold</Empty.Title>
+				<Empty.Title>No {levelLabel.toLowerCase()} questions yet</Empty.Title>
 				<Empty.Description>
 					{isPool
-						? `No ${levelLabel.toLowerCase()} questions have been generated yet, because its bank is on hold.`
-						: `The ${levelLabel.toLowerCase()} bank is on hold, so it has no questions yet.`}
+						? `No ${levelLabel.toLowerCase()} questions have passed a run's check yet.`
+						: `The ${levelLabel.toLowerCase()} bank has no questions loaded yet.`}
 				</Empty.Description>
 			</Empty.Header>
 			<Empty.Content>
 				<Button
 					variant="outline"
 					class="h-11 rounded-full px-4"
-					onclick={() => setLevel('college')}
+					onclick={() => setLevel(otherLevel)}
 				>
-					Show {LEVELS.college.name.toLowerCase()} questions
+					Show {LEVELS[otherLevel].name.toLowerCase()} questions
 				</Button>
 			</Empty.Content>
 		</Empty.Root>
@@ -182,7 +276,7 @@
 				<Empty.Media variant="icon"><SearchX /></Empty.Media>
 				<Empty.Title>No questions match</Empty.Title>
 				<Empty.Description
-					>Try another topic or search word, or clear the filters.</Empty.Description
+					>Try other filters or another search word, or clear the filters.</Empty.Description
 				>
 			</Empty.Header>
 			<Empty.Content>
@@ -196,9 +290,11 @@
 			class="flex items-center justify-between gap-3 px-4 pt-3 pb-1 text-xs text-muted-foreground"
 		>
 			<p aria-live="polite">
-				<span class="font-medium text-foreground tabular">{shown.length}</span>
-				{shown.length === 1 ? 'question' : 'questions'}
-				<span class="hidden sm:inline">· sample from the {isPool ? 'pool' : 'bank'}</span>
+				<span class="font-medium text-foreground tabular">{total.toLocaleString('en-US')}</span>
+				{total === 1 ? 'question' : 'questions'}
+				{#if shown.length < total}
+					<span class="hidden sm:inline">· showing {shown.length}</span>
+				{/if}
 			</p>
 			{#if filtered}
 				<Button variant="ghost" class="-mr-2 h-11 rounded-full px-3" onclick={clearFilters}>
@@ -207,118 +303,150 @@
 			{/if}
 		</div>
 
-		<!-- Tablet and desktop: table -->
-		<div class="hidden px-2 pb-2 md:block">
-			<Table.Root class="table-fixed">
-				<Table.Header>
-					<Table.Row class="hover:bg-transparent">
-						<Table.Head class="w-32 px-3 text-xs font-medium text-muted-foreground lg:w-36"
-							>ID</Table.Head
-						>
-						<Table.Head class="w-40 px-3 text-xs font-medium text-muted-foreground lg:w-52"
-							>Topic</Table.Head
-						>
-						<Table.Head class="px-3 text-xs font-medium text-muted-foreground">Question</Table.Head>
-						{#if isPool}
-							<Table.Head class="w-24 px-3 text-xs font-medium text-muted-foreground"
-								>Kind</Table.Head
+		<!-- Dimmed while other filters load -->
+		<div
+			class={cn('transition-opacity duration-150', list.loading && 'opacity-60')}
+			aria-busy={list.loading}
+		>
+			<!-- Tablet and desktop: table -->
+			<div class="hidden px-2 pb-2 md:block">
+				<Table.Root class="table-fixed">
+					<Table.Header>
+						<Table.Row class="hover:bg-transparent">
+							<Table.Head class="w-32 px-3 text-xs font-medium text-muted-foreground lg:w-36"
+								>ID</Table.Head
 							>
-							<Table.Head
-								class="hidden w-24 px-3 text-xs font-medium text-muted-foreground xl:table-cell"
-								>Run</Table.Head
+							<Table.Head class="w-40 px-3 text-xs font-medium text-muted-foreground lg:w-52"
+								>Topic</Table.Head
 							>
-						{/if}
-						<Table.Head class="w-16 px-3 text-xs font-medium text-muted-foreground">
-							<span class="sr-only">Figure or passage</span>
-						</Table.Head>
-					</Table.Row>
-				</Table.Header>
-				<Table.Body>
-					{#each shown as q (q.id)}
-						<Table.Row class="relative border-border/70">
-							<Table.Cell class="px-3 py-3 text-[13px] text-muted-foreground tabular">
-								<a
-									href={href(q)}
-									class="font-medium text-foreground after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-none"
+							<Table.Head class="px-3 text-xs font-medium text-muted-foreground"
+								>Question</Table.Head
+							>
+							{#if isPool}
+								<Table.Head class="w-24 px-3 text-xs font-medium text-muted-foreground"
+									>Kind</Table.Head
 								>
-									{q.id}
-								</a>
-							</Table.Cell>
-							<Table.Cell class="px-3 py-3">
-								<span class="flex min-w-0 items-center gap-2">
-									<span
-										class="size-2 flex-none rounded-full"
-										style:background={SUBJECTS[q.subject].color}
-										aria-hidden="true"
-									></span>
-									<span class="flex min-w-0 flex-col">
-										<span class="truncate text-[13px]"
-											>{topicName(q.level, q.subject, q.topic)}</span
-										>
-										<span class="truncate text-xs text-muted-foreground">
-											{SUBJECTS[q.subject].name}
+								<Table.Head
+									class="hidden w-24 px-3 text-xs font-medium text-muted-foreground xl:table-cell"
+									>Run</Table.Head
+								>
+							{/if}
+							<Table.Head class="w-16 px-3 text-xs font-medium text-muted-foreground">
+								<span class="sr-only">Figure or passage</span>
+							</Table.Head>
+						</Table.Row>
+					</Table.Header>
+					<Table.Body>
+						{#each shown as q (q.id)}
+							<Table.Row class="relative border-border/70">
+								<Table.Cell class="px-3 py-3 text-[13px] text-muted-foreground tabular">
+									<a
+										href={href(q)}
+										class="font-medium text-foreground after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-none"
+									>
+										{q.id}
+									</a>
+								</Table.Cell>
+								<Table.Cell class="px-3 py-3">
+									<span class="flex min-w-0 items-center gap-2">
+										<span
+											class="size-2 flex-none rounded-full"
+											style:background={SUBJECTS[q.subject].color}
+											aria-hidden="true"
+										></span>
+										<span class="flex min-w-0 flex-col">
+											<span class="truncate text-[13px]"
+												>{topicName(q.level, q.subject, q.topic)}</span
+											>
+											<span class="truncate text-xs text-muted-foreground">
+												{SUBJECTS[q.subject].name}
+											</span>
 										</span>
 									</span>
-								</span>
-							</Table.Cell>
-							<Table.Cell class="px-3 py-3">
-								<span class="block truncate text-[13px]">{plainText(q.stem)}</span>
-							</Table.Cell>
-							{#if isPool}
-								<Table.Cell class="px-3 py-3">{@render kindBadge(q)}</Table.Cell>
-								<Table.Cell
-									class="hidden px-3 py-3 text-[13px] text-muted-foreground tabular xl:table-cell"
-								>
-									{q.runId ? runLabel(q.runId) : ''}
 								</Table.Cell>
-							{/if}
-							<Table.Cell class="px-3 py-3 text-muted-foreground">
-								<span class="flex items-center gap-1.5">
-									{#if q.figure}
-										<ImageIcon class="size-4" aria-label="Has a figure" />
-									{/if}
-									{#if q.passageId}
-										<FileText class="size-4" aria-label="Uses a passage" />
-									{/if}
+								<Table.Cell class="px-3 py-3">
+									<span class="flex min-w-0 items-center gap-2">
+										<span class="block min-w-0 truncate text-[13px]">{plainText(q.stem)}</span>
+										{@render statusBadge(q)}
+									</span>
+								</Table.Cell>
+								{#if isPool}
+									<Table.Cell class="px-3 py-3">{@render kindBadge(q)}</Table.Cell>
+									<Table.Cell
+										class="hidden px-3 py-3 text-[13px] text-muted-foreground tabular xl:table-cell"
+									>
+										{q.runId ? runLabel(q.runId) : ''}
+									</Table.Cell>
+								{/if}
+								<Table.Cell class="px-3 py-3 text-muted-foreground">
+									<span class="flex items-center gap-1.5">
+										{#if q.figure}
+											<ImageIcon class="size-4" aria-label="Has a figure" />
+										{/if}
+										{#if q.passageId}
+											<FileText class="size-4" aria-label="Uses a passage" />
+										{/if}
+									</span>
+								</Table.Cell>
+							</Table.Row>
+						{/each}
+					</Table.Body>
+				</Table.Root>
+			</div>
+
+			<!-- Phones: stacked rows -->
+			<ul class="flex flex-col p-1.5 md:hidden">
+				{#each shown as q (q.id)}
+					<li>
+						<a
+							href={href(q)}
+							class="flex items-start gap-3 rounded-2xl p-2.5 transition-colors duration-150 hover:bg-muted active:bg-muted"
+						>
+							<SubjectTile subject={q.subject} class="mt-0.5" />
+							<span class="flex min-w-0 flex-1 flex-col gap-1">
+								<span class="line-clamp-2 text-[13px] leading-snug font-medium">
+									{plainText(q.stem)}
 								</span>
-							</Table.Cell>
-						</Table.Row>
-					{/each}
-				</Table.Body>
-			</Table.Root>
+								<span class="truncate text-xs text-muted-foreground">
+									<span class="tabular">{q.id}</span> · {topicName(q.level, q.subject, q.topic)}
+								</span>
+								{#if isPool || q.figure || q.passageId || q.status !== 'active'}
+									<span class="mt-0.5 flex flex-wrap items-center gap-1.5 text-muted-foreground">
+										{@render statusBadge(q)}
+										{@render kindBadge(q)}
+										{#if q.figure}<ImageIcon class="size-3.5" aria-label="Has a figure" />{/if}
+										{#if q.passageId}<FileText class="size-3.5" aria-label="Uses a passage" />{/if}
+									</span>
+								{/if}
+							</span>
+							<ChevronRight
+								class="mt-2.5 size-4 flex-none text-muted-foreground"
+								aria-hidden="true"
+							/>
+						</a>
+					</li>
+				{/each}
+			</ul>
 		</div>
 
-		<!-- Phones: stacked rows -->
-		<ul class="flex flex-col p-1.5 md:hidden">
-			{#each shown as q (q.id)}
-				<li>
-					<a
-						href={href(q)}
-						class="flex items-start gap-3 rounded-2xl p-2.5 transition-colors duration-150 hover:bg-muted active:bg-muted"
-					>
-						<SubjectTile subject={q.subject} class="mt-0.5" />
-						<span class="flex min-w-0 flex-1 flex-col gap-1">
-							<span class="line-clamp-2 text-[13px] leading-snug font-medium">
-								{plainText(q.stem)}
-							</span>
-							<span class="truncate text-xs text-muted-foreground">
-								<span class="tabular">{q.id}</span> · {topicName(q.level, q.subject, q.topic)}
-							</span>
-							{#if isPool || q.figure || q.passageId}
-								<span class="mt-0.5 flex flex-wrap items-center gap-1.5 text-muted-foreground">
-									{@render kindBadge(q)}
-									{#if q.figure}<ImageIcon class="size-3.5" aria-label="Has a figure" />{/if}
-									{#if q.passageId}<FileText class="size-3.5" aria-label="Uses a passage" />{/if}
-								</span>
-							{/if}
-						</span>
-						<ChevronRight
-							class="mt-2.5 size-4 flex-none text-muted-foreground"
-							aria-hidden="true"
-						/>
-					</a>
-				</li>
-			{/each}
-		</ul>
+		{#if list.current.nextCursor}
+			<div class="flex flex-col items-center gap-2 border-t p-3">
+				{#if moreError}
+					<p class="text-center text-sm text-destructive" role="alert">{moreError}</p>
+				{/if}
+				<Button
+					variant="secondary"
+					class="h-11 rounded-full px-5"
+					onclick={showMore}
+					disabled={loadingMore || list.loading}
+				>
+					{loadingMore
+						? 'Loading…'
+						: moreError
+							? 'Try again'
+							: `Show ${Math.min(PAGE_SIZE, total - shown.length)} more`}
+				</Button>
+			</div>
+		{/if}
 	{/if}
 </section>
