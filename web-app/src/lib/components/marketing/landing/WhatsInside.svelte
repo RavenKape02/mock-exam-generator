@@ -1,12 +1,13 @@
 <script lang="ts">
-	import { EXAMS, WHATS_INSIDE, type ExamId } from '#lib/components/marketing/landing/content.js';
+	import { EXAMS, WHATS_INSIDE } from '#lib/components/marketing/landing/content.js';
+	import type { ExamLevel } from '#lib/types.js';
 	import { reveal } from '#lib/components/marketing/landing/reveal.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { cn } from '#lib/utils.js';
 
 	let { class: className }: { class?: string } = $props();
 
-	const exams = (Object.keys(EXAMS) as ExamId[]).map((id) => ({ id, ...EXAMS[id] }));
+	const exams = (Object.keys(EXAMS) as ExamLevel[]).map((id) => ({ id, ...EXAMS[id] }));
 
 	let head = $state('');
 	let list = $state('');
@@ -88,9 +89,9 @@
 					<!-- From lg the stubs share a row; mt-auto puts any spare height above the name,
 					     so the words sit on the perforation instead of over an empty band. -->
 					<h3
-						class="relative text-[clamp(2.25rem,4vw,3.25rem)] leading-none font-semibold tracking-[-0.05em] whitespace-nowrap lg:mt-auto"
+						class="relative text-[clamp(2.25rem,4vw,3.25rem)] leading-[0.95] font-semibold tracking-[-0.05em] text-balance lg:mt-auto"
 					>
-						{exam.id}
+						{exam.name}
 					</h3>
 					<p
 						class="relative max-w-[40ch] text-[0.9375rem] leading-relaxed text-pretty text-muted-foreground"

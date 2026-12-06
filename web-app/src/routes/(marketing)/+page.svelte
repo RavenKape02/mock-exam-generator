@@ -98,10 +98,10 @@
 </script>
 
 <svelte:head>
-	<title>Oplan Aral · Free UPCAT mock exams</title>
+	<title>Oplan Aral · Free college and high school entrance mock exams</title>
 	<meta
 		name="description"
-		content="Free UPCAT mock exams for Filipino students. Each exam uses questions you haven't seen, and the next one gives you more of your weak topics. PSHS NCE coming soon."
+		content="Free college and high school entrance mock exams for Filipino students. Each exam uses questions you haven't seen, and the next one gives you more of your weak topics."
 	/>
 	<meta name="theme-color" content={BOARD} />
 </svelte:head>

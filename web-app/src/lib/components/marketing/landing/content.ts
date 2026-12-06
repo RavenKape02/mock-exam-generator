@@ -1,43 +1,61 @@
 // Every viewer-facing line on the landing page lives here, verbatim from
 // design/landing/design-package.md. Components wire these in and never paraphrase them.
 //
-// EXAMS is the one switch for availability: when PSHS NCE opens, set its `open` to true.
-// The hero label, the phone hero, the What's inside badges and the FAQ all follow it.
-// Each entry also carries the What's inside card copy: the audience line, an optional
-// note (empty means none), and the four subject names as the design package prints them.
+// EXAMS is the one switch for availability: to show a level as coming soon, set its `open` to
+// false. The hero label, the What's inside badges, the FAQ and the footer all follow it.
+// The landing page is static, so this is set by hand to match the catalog's open levels.
+// Each entry also carries the What's inside card copy: the level's name, the audience line,
+// an optional note (empty means none), and the four subject names.
 // No generated image or video names an exam, so no asset needs regenerating.
 
-export type ExamId = 'UPCAT' | 'PSHS NCE';
+import type { ExamLevel } from '#lib/types.js';
 
 export const EXAMS: Record<
-	ExamId,
-	{ open: boolean; audience: string; note: string; subjects: readonly string[] }
+	ExamLevel,
+	{
+		open: boolean;
+		name: string;
+		/** The name inside a sentence: "college", "high school" */
+		short: string;
+		audience: string;
+		note: string;
+		subjects: readonly string[];
+	}
 > = {
-	UPCAT: {
+	college: {
 		open: true,
+		name: 'College entrance',
+		short: 'college',
 		audience: 'For Grade 12 students.',
 		note: '',
 		subjects: ['Math', 'Science', 'Reading Comprehension', 'Language Proficiency']
 	},
-	'PSHS NCE': {
-		open: false,
+	high_school: {
+		open: true,
+		name: 'High school entrance',
+		short: 'high school',
 		audience: 'For Grade 6 pupils.',
-		note: 'Its question bank is still being prepared.',
+		note: '',
 		subjects: ['Science', 'Math', 'English', 'Abstract Reasoning']
 	}
 };
 
-const openExams = (Object.keys(EXAMS) as ExamId[]).filter((id) => EXAMS[id].open);
-const soonExams = (Object.keys(EXAMS) as ExamId[]).filter((id) => !EXAMS[id].open);
-const allOpen = soonExams.length === 0;
+const LEVEL_IDS = Object.keys(EXAMS) as ExamLevel[];
+const openLevels = LEVEL_IDS.filter((id) => EXAMS[id].open);
+const soonLevels = LEVEL_IDS.filter((id) => !EXAMS[id].open);
 
-/** "UPCAT" or "UPCAT and PSHS NCE" */
-const openList = openExams.join(' and ');
+/** "college entrance" or "college and high school entrance" */
+const entrance = (ids: ExamLevel[]) => `${ids.map((id) => EXAMS[id].short).join(' and ')} entrance`;
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Small label above the hero headline. */
-export const EXAM_LABEL = allOpen
-	? `${openList} mock exams`
-	: `${openList} mock exams · ${soonExams.join(' and ')} coming soon`;
+/** "college and high school entrance", for use inside a sentence */
+export const OPEN_LEVELS = entrance(openLevels);
+const SOON_LEVELS = soonLevels.length ? entrance(soonLevels) : '';
+
+/** Small label above the hero headline (which already says "mock exams"); fits one line at 320px. */
+export const EXAM_LABEL = SOON_LEVELS
+	? `${capital(OPEN_LEVELS)} · ${capital(SOON_LEVELS)} coming soon`
+	: capital(OPEN_LEVELS);
 
 export const CTA = {
 	primary: 'Start a free mock exam',
@@ -58,7 +76,7 @@ export const HERO_BANDS = [
 		range: [0, 0.18],
 		entrance: 'drift',
 		label: EXAM_LABEL,
-		title: `Free ${openList} mock exams.`,
+		title: 'Free mock entrance exams.',
 		sub: 'Nothing to buy. Nothing to ask your parents for.'
 	},
 	{
@@ -87,12 +105,12 @@ export const HERO_SETTLE = {
 /** Phones, portrait tablets, reduced motion, Save-Data, and a failed video. */
 export const STATIC_HERO = {
 	label: EXAM_LABEL,
-	title: `Free ${openList} mock exams.`,
+	title: 'Free mock entrance exams.',
 	sub: "Nothing to buy. Nothing to ask your parents for. Every exam uses questions you haven't seen yet."
 } as const;
 
 export const TRY_QUESTION = {
-	heading: 'Try one question from our UPCAT bank',
+	heading: 'Try one question from our college entrance bank',
 	itemNumber: 7,
 	check: 'Check answer',
 	right: (topic: string) => `Correct. This was a ${topic} question.`,
@@ -103,11 +121,11 @@ export const TRY_QUESTION = {
 
 export const HOW_IT_WORKS = {
 	heading: 'How it works',
-	intro: 'The loop many UPCAT takers already use. We just set it up for you.',
+	intro: 'The loop many entrance exam takers already use. We just set it up for you.',
 	steps: [
 		{
 			title: 'Take a mock exam.',
-			text: 'Pick the full UPCAT or one subject, with 10 to 60 questions per subject. Shade your answers like on the real answer sheet. The timer is there if you want it.'
+			text: 'Pick a full mock exam or one subject, with 10 to 60 questions per subject. Shade your answers like on the real answer sheet. The timer is there if you want it.'
 		},
 		{
 			title: 'Check your mistakes.',
@@ -147,16 +165,16 @@ export const WHY_DIFFERENT = {
 export const WHATS_INSIDE = {
 	heading: "What's inside",
 	intro:
-		'Two entrance exams, four subjects each. A full mock exam has 60 questions per subject. You can answer up to 1,200 questions a day.',
+		'Two levels, four subjects each. A full mock exam has 60 questions per subject. You can answer up to 1,200 questions a day.',
 	badge: (open: boolean) => (open ? 'Open now' : 'Coming soon')
 } as const;
 
-const pshsFaq = EXAMS['PSHS NCE'].open
-	? null
-	: {
-			q: 'When is PSHS NCE coming?',
+const soonFaq = SOON_LEVELS
+	? {
+			q: `When is ${SOON_LEVELS} coming?`,
 			a: 'Its question bank is still being prepared. We will open it when the questions are ready.'
-		};
+		}
+	: null;
 
 export const FAQ = {
 	heading: 'Questions students ask',
@@ -166,7 +184,7 @@ export const FAQ = {
 			a: "Yes. There is nothing to buy and no trial that runs out. You don't need to ask your parents for money."
 		},
 		{
-			q: 'Is this the real UPCAT?',
+			q: 'Is this the real entrance exam?',
 			a: 'No. We are not part of UP, PSHS or DOST. The mock exams follow the same four subjects and the same kind of answer sheet, so practice feels close to test day.'
 		},
 		{
@@ -185,7 +203,7 @@ export const FAQ = {
 			q: 'What do you need from me?',
 			a: 'Only an email and a password. No name, school or phone number.'
 		},
-		...(pshsFaq ? [pshsFaq] : [])
+		...(soonFaq ? [soonFaq] : [])
 	]
 } as const;
 
@@ -195,7 +213,7 @@ export const CLOSING = {
 } as const;
 
 export const FOOTER = {
-	blurb: `Free ${openList} mock exams for Filipino students${allOpen ? '' : `, with ${soonExams.join(' and ')} coming soon`}. Not affiliated with UP, PSHS or DOST.`
+	blurb: `Free ${OPEN_LEVELS} mock exams for Filipino students${SOON_LEVELS ? `, with ${SOON_LEVELS} coming soon` : ''}. Not affiliated with UP, PSHS or DOST.`
 } as const;
 
 /** Section ids, in page order. The oval strip links to these. */
