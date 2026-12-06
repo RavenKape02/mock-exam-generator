@@ -6,6 +6,23 @@
 	let { mode }: { mode: 'sign-in' | 'sign-up' } = $props();
 
 	let status = $state<'loading' | 'ready' | 'error'>('loading');
+
+	/**
+	 * Where to go after logging in: the page that sent the student here (`?redirect_url=`, set by
+	 * sendToLogin), or the dashboard. Only a page on this site counts, so the link cannot send
+	 * anyone elsewhere.
+	 */
+	function returnTo(): string | undefined {
+		const raw = new URLSearchParams(location.search).get('redirect_url');
+		if (!raw) return undefined;
+		try {
+			const target = new URL(raw, location.origin);
+			if (target.origin !== location.origin) return undefined;
+			return target.pathname + target.search + target.hash;
+		} catch {
+			return undefined;
+		}
+	}
 	let message = $state('');
 
 	// Mounts Clerk's prebuilt screen into this element and removes it again when the page leaves.
@@ -16,11 +33,18 @@
 		getClerkUI()
 			.then((clerk) => {
 				if (cancelled) return;
+				const back = returnTo();
 				if (mode === 'sign-in') {
-					clerk.mountSignIn(target, { routing: 'hash' });
+					clerk.mountSignIn(target, {
+						routing: 'hash',
+						...(back && { fallbackRedirectUrl: back, signUpFallbackRedirectUrl: back })
+					});
 					unmount = () => clerk.unmountSignIn(target);
 				} else {
-					clerk.mountSignUp(target, { routing: 'hash' });
+					clerk.mountSignUp(target, {
+						routing: 'hash',
+						...(back && { fallbackRedirectUrl: back, signInFallbackRedirectUrl: back })
+					});
 					unmount = () => clerk.unmountSignUp(target);
 				}
 				status = 'ready';
