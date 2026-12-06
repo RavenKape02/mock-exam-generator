@@ -197,3 +197,42 @@ export function restoreQuestion(id: string): Promise<AdminQuestion> {
 		method: 'POST'
 	});
 }
+
+/** One topic of a run: questions generated, and how many LLM 2 agreed with or not. */
+export interface RunTopicRow {
+	subject: SubjectSlug;
+	/** Topic slug */
+	topic: string;
+	/** Topic display name */
+	name: string;
+	generated: number;
+	agreed: number;
+	replaced: number;
+}
+
+export interface Run extends RunSummary {
+	rows: RunTopicRow[];
+	/** Ids of the questions LLM 2 disagreed with */
+	disagreementIds: string[];
+}
+
+export interface RunList {
+	/** Newest first */
+	runs: Run[];
+	runsPlanned: number;
+	/** Finished runs that count for the experiment */
+	runsDone: number;
+}
+
+/** A run with its flagged questions in full. */
+export interface RunDetail extends Run {
+	disagreementQuestions: AdminQuestion[];
+}
+
+export function listRuns(signal?: AbortSignal): Promise<RunList> {
+	return api<RunList>('admin/runs', { signal });
+}
+
+export function getRun(id: string, signal?: AbortSignal): Promise<RunDetail> {
+	return api<RunDetail>(`admin/runs/${encodeURIComponent(id)}`, { signal });
+}
