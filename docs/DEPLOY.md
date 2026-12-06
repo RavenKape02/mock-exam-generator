@@ -1,0 +1,201 @@
+# Deploying Oplan Aral
+
+Runbook for the production app: one Heroku app serves the API and the built pages from
+`https://oplanaral.tech`. Design and reasons: [BACKEND_PLAN.md](BACKEND_PLAN.md),
+sections 12 and 13.
+
+This file names config vars only. Never paste a key or a database URL into this repo,
+an issue or a commit message (the GitHub repo is public).
+
+## What runs where
+
+| Piece | Where |
+| --- | --- |
+| API + pages | Heroku app `oplanaral`, US region, container stack, one Basic web dyno |
+| Database | Heroku Postgres Essential-0 (sets `DATABASE_URL`) |
+| Image | `Dockerfile` at the repo root: bun builds `web-app/`, uv installs `api/`, uvicorn serves both |
+| Migrations | `heroku.yml` release phase: `alembic upgrade head` on every deploy |
+| Figures | R2 bucket `oplan-aral-figures`, served at `https://figures.oplanaral.tech` |
+| DNS | Cloudflare (`oplanaral.tech`) |
+| Auth | Clerk production instance on `oplanaral.tech` |
+| Bot check | Cloudflare Turnstile widget |
+
+## 1. Create the app (once)
+
+```sh
+heroku create oplanaral --region us --stack container
+heroku addons:create heroku-postgresql:essential-0 -a oplanaral
+heroku ps:type web=basic -a oplanaral
+```
+
+## 2. Config vars
+
+Set them in the Heroku dashboard (Settings, Reveal Config Vars) or with
+`heroku config:set NAME=value -a oplanaral`. The dashboard keeps secrets out of your
+shell history. `DATABASE_URL` and `PORT` are set by Heroku; do not set them.
+
+| Name | Value |
+| --- | --- |
+| `APP_ENV` | `production` (the image defaults to it; set it anyway so it shows in the dashboard) |
+| `CLERK_PUBLISHABLE_KEY` | the production instance's publishable key (`pk_live_...`, see section 6) |
+| `CLERK_SECRET_KEY` | the production instance's secret key |
+| `CLERK_AUTHORIZED_PARTIES` | `https://oplanaral.tech,https://www.oplanaral.tech` |
+| `ADMIN_CLERK_IDS` | comma list of **production** Clerk user ids (they differ from the dev instance's ids) |
+| `TURNSTILE_SITE_KEY` | the Turnstile widget's site key |
+| `TURNSTILE_SECRET_KEY` | the Turnstile widget's secret key |
+| `TURNSTILE_ALLOWED_HOSTNAMES` | `oplanaral.tech,www.oplanaral.tech` |
+| `FIGURES_BASE_URL` | `https://figures.oplanaral.tech` |
+
+Optional, with their defaults: `LOG_LEVEL` (`info`), `WEB_CONCURRENCY` (`2`; the Basic
+dyno has 512 MB), `DB_POOL_SIZE` (`5`), `DB_MAX_OVERFLOW` (`5`; Essential-0 allows 20
+connections, and each worker has its own pool), `DAILY_LIMIT` (`1200`),
+`MINUTES_PER_QUESTION` (`1.0`), `TIMEZONE` (`Asia/Manila`), `RUNS_PLANNED` (`100`).
+
+Not needed on Heroku: `STATIC_DIR` (the image sets it), `CORS_ORIGINS` (CORS is off in
+production), `CLERK_ISSUER` (derived from the publishable key), and the loader's
+`BANK_DIR`, `R2_BUCKET`, `WRANGLER_BIN`.
+
+The pages need no build-time keys. They read the Clerk and Turnstile keys from
+`GET /api/public-config`, so the same image works with any config.
+
+## 3. Deploy
+
+```sh
+git push heroku feat/backend:main
+```
+
+Heroku builds the image, runs the release phase (`alembic upgrade head`), then starts the
+web dyno. A failed migration fails the release, and the old release keeps serving.
+
+Check it:
+
+```sh
+heroku releases -a oplanaral                 # the newest release should say "Deploy"
+heroku logs --tail -a oplanaral
+curl https://oplanaral.herokuapp.com/api/health   # {"status":"ok","db":"ok",...}
+```
+
+Until the custom domain is live, only the health check and the static pages are worth
+testing on `oplanaral.herokuapp.com`: Clerk production and Turnstile accept
+`oplanaral.tech` only.
+
+Roll back with `heroku releases:rollback -a oplanaral`. A rollback does not undo
+migrations; write a new migration instead.
+
+## 4. Seed the database from the laptop
+
+The bank stays on the laptop (`../Paper/Question Bank`), so the loader runs there and
+writes straight to Heroku's database. Run it after the first deploy, so the release phase
+has already made the tables. Do not use `heroku pg:push`: it needs an empty target and
+would copy local test users and exams.
+
+From `api/`, bash:
+
+```sh
+DATABASE_URL="$(heroku config:get DATABASE_URL -a oplanaral)" uv run oplan-load --bank "$BANK_DIR" --dry-run
+DATABASE_URL="$(heroku config:get DATABASE_URL -a oplanaral)" uv run oplan-load --bank "$BANK_DIR" --upload-figures
+```
+
+PowerShell:
+
+```powershell
+$env:DATABASE_URL = heroku config:get DATABASE_URL -a oplanaral
+uv run oplan-load --bank $env:BANK_DIR --dry-run
+uv run oplan-load --bank $env:BANK_DIR --upload-figures
+Remove-Item Env:DATABASE_URL
+```
+
+A real environment variable wins over `api/.env`, so this cannot hit the local database
+by mistake. The loader adds `sslmode=require` for any host other than this machine. Read
+the dry-run report (counts per level, subject and topic) before the real run.
+
+**Always pass `--upload-figures` for the real run**, even when every figure is already in
+R2. That step is what sets `figures.uploaded_at` in the database it points to, and exams
+never pick a question whose figure has no `uploaded_at`. Figures already in the bucket
+(a `HEAD` on `FIGURES_BASE_URL` answers 200) are only recorded, not uploaded again, so
+the second database costs no uploads. Anything still to upload needs wrangler logged in
+(and `CLOUDFLARE_ACCOUNT_ID` set if wrangler asks which account).
+
+## 5. Custom domain on Cloudflare
+
+1. `heroku domains:add oplanaral.tech -a oplanaral` and
+   `heroku domains:add www.oplanaral.tech -a oplanaral`. Note each DNS target
+   (`*.herokudns.com`).
+2. In Cloudflare, take the domain off the old Workers static site (`web-app/wrangler.toml`,
+   Worker `oplan-aral`) if a route or custom domain points it there.
+3. Add `CNAME @ -> <apex target>` (Cloudflare flattens it at the apex) and
+   `CNAME www -> <www target>`, both **DNS only** (grey cloud) for now.
+4. `heroku certs:auto:enable -a oplanaral`, then wait until `heroku certs:auto -a oplanaral`
+   shows both domains as issued.
+5. Optional: switch both records to proxied, with SSL/TLS mode **Full (strict)**.
+6. Pick the apex as the canonical host and redirect `www` to it with a Cloudflare
+   redirect rule (keep the path and query).
+7. Leave `figures.oplanaral.tech` on R2 (section 8).
+
+## 6. Clerk production instance
+
+1. In the Clerk dashboard (app "Oplan Aral"), create the production instance with the
+   domain `oplanaral.tech`.
+2. Clerk lists the DNS records it needs (Domains page): CNAMEs for the Frontend API
+   (`clerk`), the account portal (`accounts`) and email (`clkmail` and the two
+   `_domainkey` records). Add each one in Cloudflare exactly as shown, all **DNS only**:
+   Clerk's checks and certificates fail behind Cloudflare's proxy.
+3. Wait for every record to verify, then deploy the certificates from the same page.
+4. Copy the production publishable and secret keys into `CLERK_PUBLISHABLE_KEY` and
+   `CLERK_SECRET_KEY` on Heroku (section 2). The API derives the token issuer
+   (`https://clerk.oplanaral.tech`) from the publishable key.
+5. Turn on the same sign-in methods as the dev instance. The app sends people to `/login`
+   and `/signup`.
+6. Sign up on `https://oplanaral.tech`, copy your user id from the production Users page
+   into `ADMIN_CLERK_IDS`, and confirm `/admin` opens. Dev-instance users and ids do not
+   carry over.
+
+The dev instance and its keys stay in `api/.env` and `web-app/.env.local` for local work.
+
+## 7. Turnstile hostnames
+
+In Cloudflare, Turnstile, open the widget whose keys are on Heroku and add
+`oplanaral.tech` and `www.oplanaral.tech` to its hostnames (keep `localhost` there if the
+same widget is used in dev). `TURNSTILE_ALLOWED_HOSTNAMES` must list the same production
+hosts, because the API rejects a token issued for any other host.
+
+## 8. Figures at figures.oplanaral.tech
+
+In Cloudflare, R2, bucket `oplan-aral-figures`, Settings, Custom Domains: connect
+`figures.oplanaral.tech` if it is not there yet (Cloudflare adds the DNS record).
+Check one uploaded key:
+
+```sh
+curl -I https://figures.oplanaral.tech/<level>/<source>/<file>-<sha8>.webp
+```
+
+It should answer 200 with `Cache-Control: public, max-age=31536000, immutable`. Figures
+never pass through the dyno.
+
+## 9. After each deploy
+
+- `https://oplanaral.tech/api/health` answers 200 with `"db": "ok"`.
+- The landing page loads; a reload on `/app/...` stays on the page (SPA fallback).
+- Log in, start a short exam (Turnstile shows and passes), answer, submit, see results.
+- Figures load from `figures.oplanaral.tech`.
+- `/api/docs` is a 404 (docs are off in production).
+
+## Local check of the image
+
+From the repo root, with the compose Postgres running (`docker compose up -d --wait` in
+`api/`):
+
+```sh
+docker build -t oplanaral:local .
+docker exec oplan-aral-db-1 psql -U oplan -d oplan -c "CREATE DATABASE oplan_docker_check OWNER oplan"
+# The release phase. The local Postgres has no TLS, so the URL turns sslmode off.
+docker run --rm --network oplan-aral_default \
+  -e DATABASE_URL='postgres://oplan:oplan@db:5432/oplan_docker_check?sslmode=disable' \
+  oplanaral:local alembic upgrade head
+docker run --rm --network oplan-aral_default -p 127.0.0.1:9123:9123 -e PORT=9123 \
+  -e DATABASE_URL='postgres://oplan:oplan@db:5432/oplan_docker_check?sslmode=disable' \
+  oplanaral:local
+curl http://127.0.0.1:9123/api/health
+```
+
+Drop the scratch database afterwards with `DROP DATABASE oplan_docker_check`.
