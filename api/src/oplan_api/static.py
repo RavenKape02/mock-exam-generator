@@ -32,10 +32,17 @@ fetches Clerk alongside the app's own scripts instead of after them. The build
 writes the script paths to ``clerk-scripts.json`` (web-app
 ``src/lib/auth/clerk-scripts.ts``), the same paths the app adds the scripts from,
 so the preloaded copy is the one the app uses.
+
+Neither the build nor the config changes while the process runs, so each page is
+read and filled in once, on its first request (off the event loop), and kept in
+memory with an ETag. A revalidation that still matches gets a 304 without the
+page. The ETag is weak because the gzip middleware sends the same page in two
+encodings.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import mimetypes
@@ -44,6 +51,8 @@ from html import escape
 from pathlib import Path
 
 from fastapi import FastAPI
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import Headers
 from starlette.responses import FileResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -168,6 +177,30 @@ def is_page(path: Path) -> bool:
     return path.suffix.lower() == ".html"
 
 
+@dataclass(frozen=True, slots=True)
+class FilledPage:
+    """A page as it is sent (the head filled in) and the ETag of those bytes."""
+
+    body: bytes
+    etag: str
+
+
+def etag_for(body: bytes) -> str:
+    """A weak ETag from a hash of ``body`` (weak: gzip may send it in another encoding)."""
+    return f'W/"{hashlib.sha256(body).hexdigest()[:32]}"'
+
+
+def etag_matches(if_none_match: str | None, etag: str) -> bool:
+    """True when an If-None-Match header lists ``etag`` (weak comparison) or is ``*``."""
+    if not if_none_match:
+        return False
+    tag = etag.removeprefix("W/")
+    return any(
+        candidate == "*" or candidate.removeprefix("W/") == tag
+        for candidate in (part.strip() for part in if_none_match.split(","))
+    )
+
+
 class StaticSite:
     """An ASGI app that serves the build in ``root`` and hands misses to ``fallback``."""
 
@@ -182,6 +215,8 @@ class StaticSite:
         self.fallback = fallback
         self.head = config_script(config) if config else ""
         self.clerk = clerk
+        # (page file, what goes in its head) -> the filled page. At most three heads per page.
+        self.pages: dict[tuple[Path, str], FilledPage] = {}
 
     def _inside(self, relative: str) -> Path | None:
         """The resolved file for ``relative`` if it is a file inside the root, else None."""
@@ -244,7 +279,7 @@ class StaticSite:
         if hit is None:
             await self.fallback(scope, receive, send)
             return
-        response = self.page(hit, scope) if is_page(hit.path) else self.file(hit)
+        response = await self.page(hit, scope) if is_page(hit.path) else self.file(hit)
         await response(scope, receive, send)
 
     def file(self, hit: StaticHit) -> Response:
@@ -256,15 +291,31 @@ class StaticSite:
             headers=self.headers(hit),
         )
 
-    def page(self, hit: StaticHit, scope: Scope) -> Response:
-        """An HTML page with Clerk's preloads (where it loads Clerk) and the public config."""
+    async def filled(self, path: Path, head: str) -> FilledPage:
+        """``path`` with ``head`` in its ``<head>``: read once, off the event loop, then kept."""
+        key = (path, head)
+        page = self.pages.get(key)
+        if page is None:
+            body = with_head(await run_in_threadpool(path.read_bytes), head)
+            page = self.pages[key] = FilledPage(body, etag_for(body))
+        return page
+
+    async def page(self, hit: StaticHit, scope: Scope) -> Response:
+        """An HTML page with Clerk's preloads (where it loads Clerk) and the public config.
+
+        A revalidation whose ETag still matches gets a 304 without the page; the
+        shell sent with a 404 is always sent whole, so the 404 status reaches the client.
+        """
         head = self.clerk_links(scope["path"], hit) + self.head
-        body = with_head(hit.path.read_bytes(), head)
+        page = await self.filled(hit.path, head)
+        headers = {**self.headers(hit), "ETag": page.etag}
+        if hit.status == 200 and etag_matches(Headers(scope=scope).get("if-none-match"), page.etag):
+            return Response(status_code=304, headers=headers)
         response = Response(
-            body,
+            page.body,
             status_code=hit.status,
             media_type=media_type_for(hit.path),
-            headers=self.headers(hit),
+            headers=headers,
         )
         if scope["method"] == "HEAD":
             # Content-Length already describes the page; HEAD sends it without the page.

@@ -21,6 +21,7 @@ from oplan_api.static import (
     CACHE_REVALIDATE,
     StaticSite,
     clerk_origin,
+    etag_matches,
     is_api_path,
     media_type_for,
 )
@@ -259,6 +260,63 @@ def test_everything_else_is_revalidated(site_client: TestClient, path: str) -> N
     assert response.headers["cache-control"] == CACHE_REVALIDATE
 
 
+@pytest.mark.parametrize("path", ["/", "/about", "/app/exams/abc"])
+def test_a_page_whose_etag_still_matches_gets_a_304(site_client: TestClient, path: str) -> None:
+    first = site_client.get(path)
+    etag = first.headers["etag"]
+
+    again = site_client.get(path, headers={"If-None-Match": etag})
+
+    assert etag.startswith('W/"')
+    assert again.status_code == 304
+    assert again.content == b""
+    assert again.headers["etag"] == etag
+    assert again.headers["cache-control"] == CACHE_REVALIDATE
+
+
+@pytest.mark.parametrize("sent", ['W/"stale"', '"stale"', ""])
+def test_a_page_whose_etag_changed_is_sent_whole(site_client: TestClient, sent: str) -> None:
+    response = site_client.get("/about", headers={"If-None-Match": sent})
+
+    assert response.status_code == 200
+    assert response.text == ABOUT
+
+
+def test_the_404_shell_is_sent_whole_even_when_its_etag_matches(site_client: TestClient) -> None:
+    etag = site_client.get("/nope").headers["etag"]
+
+    response = site_client.get("/nope", headers={"If-None-Match": etag})
+
+    assert response.status_code == 404
+    assert response.text == SHELL
+
+
+def test_each_page_is_read_from_disk_once(build: Path, site_client: TestClient) -> None:
+    first = site_client.get("/about")
+    (build / "about.html").write_text("<!doctype html><title>changed</title>", encoding="utf-8")
+
+    again = site_client.get("/about")
+
+    assert again.text == first.text == ABOUT
+    assert again.headers["etag"] == first.headers["etag"]
+
+
+@pytest.mark.parametrize(
+    ("header", "expected"),
+    [
+        ('W/"abc"', True),
+        ('"abc"', True),
+        ('W/"x", W/"abc"', True),
+        ("*", True),
+        ('W/"abcd"', False),
+        ("", False),
+        (None, False),
+    ],
+)
+def test_etag_matches_compares_weakly(header: str | None, expected: bool) -> None:
+    assert etag_matches(header, 'W/"abc"') is expected
+
+
 # --- public config in every page ------------------------------------------------
 
 HEADED = "<!doctype html><html><head><title>log in</title></head><body></body></html>"
@@ -389,6 +447,17 @@ def clerk_client(clerk_build: Path) -> TestClient:
 def head_of(page: str) -> str:
     """What the server added inside ``<head>``, before the page's own title."""
     return page.split("<head>", 1)[1].split("<title>", 1)[0]
+
+
+def test_the_same_page_with_another_head_has_another_etag(clerk_client: TestClient) -> None:
+    # Both are the shell (200.html): one with Clerk's preloads, the other (a 404) without.
+    with_clerk = clerk_client.get("/app/exams/abc")
+    without = clerk_client.get("/nope")
+
+    assert PRELOAD_JS in with_clerk.text
+    assert PRELOAD_JS not in without.text
+    assert with_clerk.headers["etag"] != without.headers["etag"]
+    assert clerk_client.get("/app/exams/xyz").headers["etag"] == with_clerk.headers["etag"]
 
 
 @pytest.mark.parametrize("path", ["/app", "/app/exams/abc", "/admin", "/admin/bank"])
