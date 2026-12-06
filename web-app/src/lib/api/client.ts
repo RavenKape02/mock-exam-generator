@@ -76,6 +76,20 @@ async function sessionToken(fresh = false): Promise<string | null> {
 	return (await clerk.session?.getToken(fresh ? { skipCache: true } : undefined)) ?? null;
 }
 
+/**
+ * Wait for `promise`, but give up once `signal` aborts. Bounds the steps before fetch (the Clerk
+ * token can stall on a bad connection, and Clerk sets no time limit on it in the browser).
+ */
+function untilAborted<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+	if (!signal) return promise;
+	if (signal.aborted) return Promise.reject(signal.reason);
+	return new Promise<T>((resolve, reject) => {
+		const onAbort = () => reject(signal.reason);
+		signal.addEventListener('abort', onAbort, { once: true });
+		promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+	});
+}
+
 async function errorBody(response: Response): Promise<ApiErrorBody> {
 	try {
 		const body = (await response.json()) as Partial<ApiErrorBody>;
@@ -105,7 +119,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 	if (body !== undefined) headers.set('Content-Type', 'application/json');
 
 	if (auth) {
-		const token = await sessionToken();
+		const token = await untilAborted(sessionToken(), signal);
 		if (!token) {
 			sendToLogin();
 			throw new ApiError(401, {
@@ -135,7 +149,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 	let response = await send();
 	// A page that is closing (keepalive) has no time for a second round trip.
 	if (response.status === 401 && auth && !keepalive) {
-		const token = await sessionToken(true);
+		const token = await untilAborted(sessionToken(true), signal);
 		if (token) {
 			headers.set('Authorization', `Bearer ${token}`);
 			response = await send();
