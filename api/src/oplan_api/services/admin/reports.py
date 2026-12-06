@@ -92,7 +92,9 @@ def to_admin_report(row: ReportRow) -> AdminReport:
 def decode_report_cursor(value: str) -> int:
     """The report id in a queue cursor; ``CursorError`` when it was not made by the queue."""
     raw = decode_cursor(value)
-    if not raw.isdigit():
+    # ASCII digits only: str.isdigit() is also true for '²', which int() rejects. A report id
+    # is a BIGINT, so 19 digits at most.
+    if not (raw.isascii() and raw.isdigit()) or len(raw) > 19:
         raise CursorError("bad cursor")
     return int(raw)
 
