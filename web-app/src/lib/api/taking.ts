@@ -63,13 +63,6 @@ export function getPaper(id: string, signal?: AbortSignal): Promise<Paper> {
 const SAVE_TIMEOUT_MS = 15_000;
 const SUBMIT_TIMEOUT_MS = 30_000;
 
-function timeoutSignal(ms: number): AbortSignal {
-	if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
-	const controller = new AbortController();
-	setTimeout(() => controller.abort(), ms);
-	return controller.signal;
-}
-
 /**
  * Save where the student is. With `keepalive` the request outlives the page, for saving when
  * the tab is hidden or closed (fetch, since a beacon cannot send the session token); without
@@ -84,7 +77,7 @@ export function saveProgress(
 		method: 'PUT',
 		body: progress,
 		keepalive: options.keepalive,
-		signal: options.keepalive ? undefined : timeoutSignal(SAVE_TIMEOUT_MS)
+		timeout: options.keepalive ? 0 : SAVE_TIMEOUT_MS
 	});
 }
 
@@ -108,6 +101,6 @@ export function submitExam(id: string, submission: Submission): Promise<ExamReco
 	return api<ExamRecord>(`exams/${encodeURIComponent(id)}/submit`, {
 		method: 'POST',
 		body: submission,
-		signal: timeoutSignal(SUBMIT_TIMEOUT_MS)
+		timeout: SUBMIT_TIMEOUT_MS
 	});
 }

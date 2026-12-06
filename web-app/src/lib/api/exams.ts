@@ -52,11 +52,14 @@ export interface CreatedExam {
 	shortBy: Partial<Record<SubjectSlug, number>>;
 }
 
-/** Start an exam. The Turnstile token is single-use. */
+/**
+ * Start an exam. The Turnstile token is single-use. Building it picks every question, so it gets
+ * the 30 s the server's host allows rather than the usual 20 s.
+ */
 export function createExam(
 	choice: ExamChoice & { timed: boolean; turnstileToken: string }
 ): Promise<CreatedExam> {
-	return api<CreatedExam>('exams', { method: 'POST', body: choice });
+	return api<CreatedExam>('exams', { method: 'POST', body: choice, timeout: 30_000 });
 }
 
 export interface ExamPage {

@@ -46,7 +46,14 @@ export interface RequestOptions {
 	/** Let the request finish after the page closes (autosave on leave). */
 	keepalive?: boolean;
 	signal?: AbortSignal;
+	/**
+	 * Give up after this many ms, token included, and fail as a network error so the page can
+	 * offer Try again. Default 20 s; keepalive requests (the page is closing) have none.
+	 */
+	timeout?: number;
 }
+
+const REQUEST_TIMEOUT_MS = 20_000;
 
 const NETWORK_ERROR: ApiErrorBody = {
 	code: 'network',
@@ -74,6 +81,30 @@ function url(path: string, query?: Record<string, QueryValue>): string {
 async function sessionToken(fresh = false): Promise<string | null> {
 	const clerk = await getClerk();
 	return (await clerk.session?.getToken(fresh ? { skipCache: true } : undefined)) ?? null;
+}
+
+function timeoutSignal(ms: number): AbortSignal {
+	if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
+	const controller = new AbortController();
+	setTimeout(
+		() => controller.abort(new DOMException('The request timed out.', 'TimeoutError')),
+		ms
+	);
+	return controller.signal;
+}
+
+/** A signal that aborts when either does (AbortSignal.any is missing before Safari 17.4). */
+function eitherSignal(a: AbortSignal, b: AbortSignal): AbortSignal {
+	if (typeof AbortSignal.any === 'function') return AbortSignal.any([a, b]);
+	const controller = new AbortController();
+	for (const signal of [a, b]) {
+		if (signal.aborted) {
+			controller.abort(signal.reason);
+			break;
+		}
+		signal.addEventListener('abort', () => controller.abort(signal.reason), { once: true });
+	}
+	return controller.signal;
 }
 
 /**
@@ -115,11 +146,23 @@ async function errorBody(response: Response): Promise<ApiErrorBody> {
  */
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
 	const { method = 'GET', body, query, auth = true, keepalive, signal } = options;
+	const { timeout = keepalive ? 0 : REQUEST_TIMEOUT_MS } = options;
 	const headers = new Headers({ Accept: 'application/json' });
 	if (body !== undefined) headers.set('Content-Type', 'application/json');
 
+	// A stalled request (a half-open mobile connection) fails instead of leaving the page on
+	// its skeleton forever. The caller's own abort still throws as an abort.
+	const deadline = timeout > 0 ? timeoutSignal(timeout) : undefined;
+	const stop = deadline && signal ? eitherSignal(signal, deadline) : (deadline ?? signal);
+	const timedOut = (error: unknown) =>
+		deadline?.aborted && !signal?.aborted ? new ApiError(0, NETWORK_ERROR) : error;
+	const tokenFor = (fresh = false) =>
+		untilAborted(sessionToken(fresh), stop).catch((error: unknown) => {
+			throw timedOut(error);
+		});
+
 	if (auth) {
-		const token = await untilAborted(sessionToken(), signal);
+		const token = await tokenFor();
 		if (!token) {
 			sendToLogin();
 			throw new ApiError(401, {
@@ -138,7 +181,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 				headers,
 				body: body === undefined ? undefined : JSON.stringify(body),
 				keepalive,
-				signal
+				signal: stop
 			});
 		} catch (error) {
 			if (signal?.aborted) throw error;
@@ -149,7 +192,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 	let response = await send();
 	// A page that is closing (keepalive) has no time for a second round trip.
 	if (response.status === 401 && auth && !keepalive) {
-		const token = await untilAborted(sessionToken(true), signal);
+		const token = await tokenFor(true);
 		if (token) {
 			headers.set('Authorization', `Bearer ${token}`);
 			response = await send();
@@ -164,5 +207,9 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 	}
 	if (!response.ok) throw new ApiError(response.status, await errorBody(response));
 	if (response.status === 204) return undefined as T;
-	return (await response.json()) as T;
+	try {
+		return (await response.json()) as T;
+	} catch (error) {
+		throw timedOut(error);
+	}
 }
