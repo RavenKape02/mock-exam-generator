@@ -8,6 +8,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
+	import { tick } from 'svelte';
 	import { ApiError } from '#lib/api/client.js';
 	import {
 		RESOLUTION_NOTE_MAX,
@@ -42,16 +43,41 @@
 	let busy = $state(false);
 	let error = $state('');
 	let announcement = $state('');
+	/** The panel, to find where focus goes once a report is closed */
+	let panel: HTMLElement | null = null;
+	const keepPanel = (el: HTMLElement) => {
+		panel = el;
+		return () => {
+			panel = null;
+		};
+	};
+	let confirmButton = $state<HTMLButtonElement | null>(null);
+
+	// Closing a report moves it out of the open list, so the button that opened the dialog is
+	// gone and the browser would drop focus on <body>. Move it to the next open report's Resolve
+	// button, or to the panel heading, then say what happened: a status message written while the
+	// modal is open is hidden from screen readers.
+	function afterClose(message: string) {
+		requestAnimationFrame(() => {
+			const next =
+				panel?.querySelector<HTMLElement>('[data-resolve]') ??
+				panel?.querySelector<HTMLElement>('#reports-title');
+			next?.focus({ preventScroll: true });
+			next?.scrollIntoView({ block: 'nearest' });
+			setTimeout(() => (announcement = message), 150);
+		});
+	}
 
 	function ask(report: AdminReport, action: 'resolve' | 'dismiss') {
 		closing = { report, action };
 		note = '';
 		error = '';
+		announcement = '';
 		dialogOpen = true;
 	}
 
 	async function confirm() {
-		if (!closing || !reports.current) return;
+		if (busy || !closing || !reports.current) return;
 		const { report, action } = closing;
 		busy = true;
 		error = '';
@@ -62,7 +88,7 @@
 			// Other open reports on this question now count one fewer.
 			reports.retry();
 			dialogOpen = false;
-			announcement = action === 'resolve' ? 'Report resolved.' : 'Report dismissed.';
+			afterClose(action === 'resolve' ? 'Report resolved.' : 'Report dismissed.');
 			void refreshOpenReports();
 			onclosed?.();
 		} catch (cause) {
@@ -72,6 +98,10 @@
 					: cause instanceof ApiError
 						? cause.message
 						: 'Something went wrong. Check your connection, then try again.';
+			busy = false;
+			// The note box was disabled while sending; keep focus in the dialog, on "Try again".
+			await tick();
+			confirmButton?.focus();
 		} finally {
 			busy = false;
 		}
@@ -102,6 +132,7 @@
 				<Button
 					variant="ghost"
 					class="h-11 rounded-full px-3 text-[13px]"
+					data-resolve
 					onclick={() => ask(r, 'resolve')}
 				>
 					Resolve<span class="sr-only"> the report from {formatDate(r.createdAt)}</span>
@@ -119,13 +150,14 @@
 {/snippet}
 
 <section
+	{@attach keepPanel}
 	id="reports"
 	class="card-surface reveal scroll-mt-24 p-[18px]"
 	style:--i={i}
 	aria-labelledby="reports-title"
 >
 	<div class="mb-3 flex items-center justify-between gap-3">
-		<h2 id="reports-title" class="text-sm font-semibold">Reports</h2>
+		<h2 id="reports-title" tabindex="-1" class="text-sm font-semibold outline-none">Reports</h2>
 		{#if open.length}
 			<Badge variant="destructive" class="tabular">{open.length} open</Badge>
 		{/if}
@@ -216,7 +248,13 @@
 		>
 			Cancel
 		</Button>
-		<Button class="h-11 rounded-full px-5" onclick={confirm} disabled={busy}>
+		<!-- aria-disabled, not disabled, while saving: a disabled button drops keyboard focus -->
+		<Button
+			bind:ref={confirmButton}
+			class="h-11 rounded-full px-5 aria-disabled:opacity-50"
+			onclick={confirm}
+			aria-disabled={busy || undefined}
+		>
 			{busy ? `${verb === 'Resolve' ? 'Resolving' : 'Dismissing'}…` : error ? 'Try again' : verb}
 		</Button>
 	{/snippet}
