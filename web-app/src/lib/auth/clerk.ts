@@ -1,6 +1,7 @@
 import type { Clerk } from '@clerk/clerk-js';
 import { resolve } from '$app/paths';
 import { getPublicConfig } from '#lib/api/public-config.js';
+import { CLERK_JS_PATH, CLERK_UI_PATH } from '#lib/auth/clerk-scripts.js';
 
 declare global {
 	interface Window {
@@ -8,19 +9,12 @@ declare global {
 	}
 }
 
-// Clerk itself also loads from the app's Clerk domain, as Clerk's own quickstart does: its browser
-// build is about 86 KB gzipped and fetches its extras when needed, where the npm build bundles
-// every wallet and payment SDK into one 570 KB file that every app page would wait for.
-//
-// Both scripts are pinned to exact versions. A major-only tag (@6, @1) answers with an uncached
-// redirect on every page load, and would let Clerk change the live log-in screens (and break the
-// '&&' style overrides below) without a deploy. clerk-js follows @clerk/clerk-js in package.json
-// (vite.config.ts reads the installed version); @clerk/ui is not a dependency, so bump it by hand
-// alongside, to the version Clerk's @1 tag resolves to (check the redirect of /npm/@clerk/ui@1/...).
-const CLERK_JS_PATH = `/npm/@clerk/clerk-js@${__CLERK_JS_VERSION__}/dist/clerk.browser.js`;
-const CLERK_UI_PATH = '/npm/@clerk/ui@1.47.2/dist/ui.browser.js';
+// Both scripts come from the app's Clerk domain at pinned versions (see clerk-scripts.ts).
 
-/** Add a script from the app's Clerk domain; resolves once it has run. */
+/**
+ * Add a script from the app's Clerk domain; resolves once it has run. It is CORS-anonymous, as
+ * the API's preload of it is, so the browser reuses the preloaded copy.
+ */
 function loadScript(src: string, attributes: Record<string, string> = {}) {
 	return new Promise<void>((done, fail) => {
 		const script = document.createElement('script');
