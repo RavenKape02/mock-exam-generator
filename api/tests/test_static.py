@@ -355,34 +355,110 @@ def test_files_and_pages_without_a_head_are_served_as_built(site_client: TestCli
     assert site_client.get("/figures/sample.svg").text == "<svg/>"
 
 
-# --- Clerk preconnect --------------------------------------------------------------
+# --- Clerk preconnect and preloads ---------------------------------------------------
 
 # "clerk.example.test$" in base64, the shape of a real publishable key; not a real key.
 CLERK_KEY = "pk_test_" + base64.b64encode(b"clerk.example.test$").decode()
+CLERK_JS = "/npm/@clerk/clerk-js@6.50.1/dist/clerk.browser.js"
+CLERK_UI = "/npm/@clerk/ui@1.47.2/dist/ui.browser.js"
+PRECONNECT = '<link rel="preconnect" href="https://clerk.example.test">'
+PRELOAD_JS = (
+    f'<link rel="preload" as="script" crossorigin href="https://clerk.example.test{CLERK_JS}">'
+)
+PRELOAD_UI = (
+    f'<link rel="preload" as="script" crossorigin href="https://clerk.example.test{CLERK_UI}">'
+)
 
 
 @pytest.fixture
-def clerk_client(build: Path) -> TestClient:
-    return TestClient(create_app(make_settings(static_dir=build, clerk_publishable_key=CLERK_KEY)))
+def clerk_build(headed_build: Path) -> Path:
+    """The headed build plus the Clerk script paths the web app's build writes."""
+    for name in ("index.html", "signup.html", "about.html"):
+        (headed_build / name).write_text(HEADED, encoding="utf-8")
+    scripts = json.dumps({"clerkJs": CLERK_JS, "clerkUi": CLERK_UI})
+    (headed_build / "clerk-scripts.json").write_text(scripts, encoding="utf-8")
+    return headed_build
 
 
-@pytest.mark.parametrize("path", ["/about", "/app", "/app/exams/abc", "/admin/bank", "/nope"])
-def test_pages_preconnect_to_the_clerk_host(clerk_client: TestClient, path: str) -> None:
-    response = clerk_client.get(path)
+@pytest.fixture
+def clerk_client(clerk_build: Path) -> TestClient:
+    settings = make_settings(static_dir=clerk_build, clerk_publishable_key=CLERK_KEY)
+    return TestClient(create_app(settings))
 
-    assert response.headers["link"] == "<https://clerk.example.test>; rel=preconnect; crossorigin"
+
+def head_of(page: str) -> str:
+    """What the server added inside ``<head>``, before the page's own title."""
+    return page.split("<head>", 1)[1].split("<title>", 1)[0]
 
 
-@pytest.mark.parametrize("path", ["/", f"/{IMMUTABLE_JS}", "/favicon.ico", "/robots.txt"])
-def test_the_landing_page_and_files_do_not_preconnect(clerk_client: TestClient, path: str) -> None:
-    assert "link" not in clerk_client.get(path).headers
+@pytest.mark.parametrize("path", ["/app", "/app/exams/abc", "/admin", "/admin/bank"])
+def test_app_pages_preload_clerk_js(clerk_client: TestClient, path: str) -> None:
+    head = head_of(clerk_client.get(path).text)
+
+    assert head.startswith(PRECONNECT + PRELOAD_JS + CONFIG_TAG)
+    assert PRELOAD_UI not in head
+
+
+@pytest.mark.parametrize("path", ["/login", "/signup"])
+def test_log_in_pages_also_preload_the_sign_in_screens(clerk_client: TestClient, path: str) -> None:
+    head = head_of(clerk_client.get(path).text)
+
+    assert head.startswith(PRECONNECT + PRELOAD_JS + PRELOAD_UI + CONFIG_TAG)
+
+
+@pytest.mark.parametrize("path", ["/", "/about", "/nope", "/login/nope"])
+def test_pages_that_do_not_load_clerk_do_not_preload_it(
+    clerk_client: TestClient, path: str
+) -> None:
+    head = head_of(clerk_client.get(path).text)
+
+    assert head.startswith(CONFIG_TAG)
+    assert "clerk.example.test" not in head.replace(CLERK_KEY, "")
+    assert "<link" not in head
+
+
+def test_no_page_sends_a_link_header(clerk_client: TestClient) -> None:
+    for path in ("/", "/app", "/login", f"/{IMMUTABLE_JS}"):
+        assert "link" not in clerk_client.get(path).headers
 
 
 @pytest.mark.parametrize("key", [None, ""])
-def test_no_preconnect_without_a_clerk_key(build: Path, key: str | None) -> None:
-    client = TestClient(create_app(make_settings(static_dir=build, clerk_publishable_key=key)))
+def test_no_preload_without_a_clerk_key(clerk_build: Path, key: str | None) -> None:
+    client = TestClient(
+        create_app(make_settings(static_dir=clerk_build, clerk_publishable_key=key))
+    )
 
-    assert "link" not in client.get("/app").headers
+    assert "<link" not in head_of(client.get("/app").text)
+
+
+@pytest.mark.parametrize(
+    "scripts",
+    [None, "not json", "[]", "{}", '{"clerkJs": "https://elsewhere.test/x.js"}', '{"clerkJs": 1}'],
+)
+def test_no_preload_without_usable_script_paths(
+    clerk_build: Path, scripts: str | None, caplog: pytest.LogCaptureFixture
+) -> None:
+    target = clerk_build / "clerk-scripts.json"
+    if scripts is None:
+        target.unlink()
+    else:
+        target.write_text(scripts, encoding="utf-8")
+
+    with caplog.at_level(logging.WARNING, logger="oplan_api.static"):
+        settings = make_settings(static_dir=clerk_build, clerk_publishable_key=CLERK_KEY)
+        client = TestClient(create_app(settings))
+
+    assert "<link" not in head_of(client.get("/app").text)
+    assert "clerk-scripts.json" in caplog.text
+
+
+def test_a_build_without_the_ui_path_preloads_clerk_js_only(clerk_build: Path) -> None:
+    (clerk_build / "clerk-scripts.json").write_text(json.dumps({"clerkJs": CLERK_JS}), "utf-8")
+    settings = make_settings(static_dir=clerk_build, clerk_publishable_key=CLERK_KEY)
+
+    head = head_of(TestClient(create_app(settings)).get("/login").text)
+
+    assert head.startswith(PRECONNECT + PRELOAD_JS + CONFIG_TAG)
 
 
 @pytest.mark.parametrize("key", [None, "", "pk_test_!!!not-base64!!!", "sk_test_abc"])

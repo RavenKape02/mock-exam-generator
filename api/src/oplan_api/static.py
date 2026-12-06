@@ -24,6 +24,14 @@ written into its ``<head>`` as ``<script type="application/json"
 id="oplan-public-config">``, so the app has the Clerk and Turnstile keys without
 a round trip before it can start Clerk. It is data, not a script the browser
 runs, and ``<``, ``>`` and ``&`` are escaped so no value can end the tag.
+
+Pages that load Clerk (``/app``, ``/admin``, ``/login``, ``/signup``) also get a
+preconnect to Clerk's Frontend API host and a preload of the pinned clerk-js
+script there (plus Clerk's sign-in screens on the log-in pages), so the browser
+fetches Clerk alongside the app's own scripts instead of after them. The build
+writes the script paths to ``clerk-scripts.json`` (web-app
+``src/lib/auth/clerk-scripts.ts``), the same paths the app adds the scripts from,
+so the preloaded copy is the one the app uses.
 """
 
 from __future__ import annotations
@@ -32,6 +40,7 @@ import json
 import logging
 import mimetypes
 from dataclasses import dataclass
+from html import escape
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -48,6 +57,9 @@ API_PREFIX = "api"
 INDEX_PAGE = "index.html"
 FALLBACK_PAGE = "200.html"
 SPA_SECTIONS = frozenset({"app", "admin"})
+CLERK_SECTIONS = frozenset({"app", "admin", "login", "signup"})
+CLERK_UI_SECTIONS = frozenset({"login", "signup"})
+CLERK_SCRIPTS_FILE = "clerk-scripts.json"
 PAGE_METHODS = frozenset({"GET", "HEAD"})
 IMMUTABLE_DIR = ("_app", "immutable")
 CACHE_IMMUTABLE = "public, max-age=31536000, immutable"
@@ -118,6 +130,33 @@ def with_head(page: bytes, extra: str) -> bytes:
     return page[:end] + extra.encode() + page[end:]
 
 
+@dataclass(frozen=True, slots=True)
+class ClerkScripts:
+    """Clerk's Frontend API origin and the paths of its pinned scripts there."""
+
+    origin: str
+    js: str
+    ui: str | None = None
+
+    def links(self, *, with_ui: bool) -> str:
+        """A preconnect for Clerk's API calls and preloads for the scripts a page runs.
+
+        The preconnect has no ``crossorigin``: Clerk's API calls send credentials,
+        and the scripts are CORS-anonymous, so each needs its own connection.
+        """
+        tags = [f'<link rel="preconnect" href="{escape(self.origin)}">']
+        for path in (self.js, self.ui if with_ui else None):
+            if path:
+                url = escape(self.origin + path)
+                tags.append(f'<link rel="preload" as="script" crossorigin href="{url}">')
+        return "".join(tags)
+
+
+def is_script_path(value: object) -> bool:
+    """True for an absolute path on the Clerk host (not a URL to another host)."""
+    return isinstance(value, str) and value.startswith("/") and not value.startswith("//")
+
+
 def is_api_path(url_path: str) -> bool:
     """True for ``/api`` and anything under it."""
     first = url_path.lstrip("/").split("/", 1)[0]
@@ -136,13 +175,13 @@ class StaticSite:
         self,
         root: Path,
         fallback: ASGIApp,
-        preconnect: str | None = None,
         config: PublicConfig | None = None,
+        clerk: ClerkScripts | None = None,
     ) -> None:
         self.root = root.resolve()
         self.fallback = fallback
-        self.preconnect = preconnect
         self.head = config_script(config) if config else ""
+        self.clerk = clerk
 
     def _inside(self, relative: str) -> Path | None:
         """The resolved file for ``relative`` if it is a file inside the root, else None."""
@@ -183,12 +222,15 @@ class StaticSite:
         return CACHE_REVALIDATE
 
     def headers(self, hit: StaticHit) -> dict[str, str]:
-        """Caching for every file, and the Clerk preconnect for pages that load Clerk."""
-        headers = {"Cache-Control": self.cache_control(hit)}
-        loads_clerk = is_page(hit.path) and hit.path.name != INDEX_PAGE
-        if self.preconnect and loads_clerk:
-            headers["Link"] = f"<{self.preconnect}>; rel=preconnect; crossorigin"
-        return headers
+        """Caching for every file."""
+        return {"Cache-Control": self.cache_control(hit)}
+
+    def clerk_links(self, url_path: str, hit: StaticHit) -> str:
+        """Clerk's preconnect and preloads, for the pages that load Clerk."""
+        section = url_path.strip("/").split("/", 1)[0]
+        if self.clerk is None or hit.status != 200 or section not in CLERK_SECTIONS:
+            return ""
+        return self.clerk.links(with_ui=section in CLERK_UI_SECTIONS)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if (
@@ -215,8 +257,9 @@ class StaticSite:
         )
 
     def page(self, hit: StaticHit, scope: Scope) -> Response:
-        """An HTML page with the public config written into its head."""
-        body = with_head(hit.path.read_bytes(), self.head)
+        """An HTML page with Clerk's preloads (where it loads Clerk) and the public config."""
+        head = self.clerk_links(scope["path"], hit) + self.head
+        body = with_head(hit.path.read_bytes(), head)
         response = Response(
             body,
             status_code=hit.status,
@@ -251,6 +294,24 @@ def clerk_origin(settings: Settings) -> str | None:
         return None
 
 
+def clerk_scripts(root: Path, settings: Settings) -> ClerkScripts | None:
+    """Where Clerk's scripts are, from the key and the build; None if either is missing."""
+    origin = clerk_origin(settings)
+    if origin is None:
+        return None
+    try:
+        paths = json.loads((root / CLERK_SCRIPTS_FILE).read_text(encoding="utf-8"))
+    except OSError, ValueError:
+        paths = None
+    if not isinstance(paths, dict) or not is_script_path(paths.get("clerkJs")):
+        logger.warning(
+            "The build has no usable %s, so pages do not preload Clerk", CLERK_SCRIPTS_FILE
+        )
+        return None
+    ui = paths.get("clerkUi")
+    return ClerkScripts(origin, paths["clerkJs"], ui if is_script_path(ui) else None)
+
+
 def mount_static(app: FastAPI, settings: Settings) -> None:
     """Serve the web app for every request no API route matches, if a build exists."""
     root = static_root(settings)
@@ -259,6 +320,6 @@ def mount_static(app: FastAPI, settings: Settings) -> None:
     app.router.default = StaticSite(
         root,
         fallback=app.router.default,
-        preconnect=clerk_origin(settings),
         config=PublicConfig.from_settings(settings),
+        clerk=clerk_scripts(root, settings),
     )
