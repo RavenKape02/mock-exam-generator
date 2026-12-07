@@ -14,6 +14,8 @@ export const BUILD = join(ROOT, 'build');
 export const FALLBACK = '200.html';
 /** The root error page: SvelteKit loads it with the root layout before it shows any page. */
 export const ROOT_ERROR_NODE = 1;
+/** The id of the fallback's inline script that preloads the route of the address (fix-head.mjs). */
+export const ROUTE_PRELOAD_ID = 'route-preload';
 
 const MANIFEST = join(ROOT, '.svelte-kit/output/client/.vite/manifest.json');
 const APP = join(ROOT, '.svelte-kit/generated/build/client-optimized/app.js');

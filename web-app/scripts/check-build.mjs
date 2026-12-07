@@ -1,7 +1,9 @@
-// Runs after `vite build` (package.json "build") and fails the build when a page would load
-// slowly or break: a file the page links to is missing, or the page needs too many separate
-// script files before it can show anything. Phones on a slow network get same-site files in
-// waves, one round trip apart, so the count matters more than the bytes (vite.config.ts).
+// Runs after `vite build` and fix-head.mjs (package.json "build") and fails the build when a
+// page would load slowly or break: a file the page links to is missing, the page needs too many
+// separate script files before it can show anything, a stylesheet is requested after the
+// scripts, or the root error page (or, in the SPA fallback, the route) is not preloaded. Phones
+// on a slow network get same-site files in waves, one round trip apart, so the count and the
+// order matter more than the bytes (vite.config.ts, fix-head.mjs).
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
@@ -9,6 +11,7 @@ import {
 	BUILD,
 	FALLBACK,
 	ROOT_ERROR_NODE,
+	ROUTE_PRELOAD_ID,
 	fallbackRoutes,
 	htmlPages,
 	nodeFiles,
@@ -39,22 +42,45 @@ function inBuild(/** @type {string} */ page, /** @type {string} */ href) {
 
 for (const page of htmlPages()) {
 	const html = readFileSync(join(BUILD, page), 'utf8');
-	const links = [...html.matchAll(/<link\b[^>]*>/g)].map(([tag]) => ({
-		rel: tag.match(/\brel="([^"]+)"/)?.[1] ?? '',
-		href: tag.match(/\bhref="([^"]+)"/)?.[1] ?? ''
-	}));
-	const imports = [...html.matchAll(/\bimport\("([^"]+)"\)/g)].map((m) => m[1]);
-	const files = [...links.map((link) => link.href), ...imports]
-		.map((href) => inBuild(page, href))
+	// Every build file the page names: in links, in the start script, in the route preloads.
+	// (Not image srcsets, which list several files in one attribute.)
+	const files = [...html.matchAll(/"([^"\s]*_app\/immutable\/[^"\s]+)"/g)]
+		.map((m) => inBuild(page, m[1]))
 		.filter((path) => path !== null);
-	for (const file of files) {
+	for (const file of new Set(files)) {
 		if (!existsSync(join(BUILD, file))) problems.push(`${page}: links to missing ${file}`);
 	}
 
-	const scripts = new Set(files.filter((file) => file.endsWith('.js')));
+	// The scripts the page itself links, without the fallback's per-route preloads.
+	const own = html.replace(new RegExp(`<script id="${ROUTE_PRELOAD_ID}">[^]*?</script>`), '');
+	const scripts = new Set(
+		[...own.matchAll(/"([^"\s]*_app\/immutable\/[^"\s]+\.js)"/g)]
+			.map((m) => inBuild(page, m[1]))
+			.filter((path) => path !== null)
+	);
 	if (!scripts.size) continue; // not a SvelteKit page
-	for (const file of errorNode) scripts.add(file);
-	const needs = page === FALLBACK ? routes : [{ id: page, nodes: [] }];
+
+	const rels = [...html.matchAll(/<link\b[^>]*\brel="(stylesheet|modulepreload)"/g)].map(
+		(m) => m[1]
+	);
+	if (rels.lastIndexOf('stylesheet') > rels.indexOf('modulepreload')) {
+		problems.push(`${page}: a stylesheet is requested after the script preloads`);
+	}
+	for (const file of errorNode) {
+		if (!scripts.has(file))
+			problems.push(`${page}: does not preload the root error page (${file})`);
+	}
+
+	let needs = [{ id: page, nodes: /** @type {number[]} */ ([]) }];
+	if (page === FALLBACK) {
+		needs = routes;
+		if (!html.includes(`id="${ROUTE_PRELOAD_ID}"`)) {
+			problems.push(`${page}: has no route preload script`);
+		}
+		for (const { id, pattern } of routes) {
+			if (!html.includes(JSON.stringify(pattern))) problems.push(`${page}: does not preload ${id}`);
+		}
+	}
 	for (const { id, nodes } of needs) {
 		const all = new Set(scripts);
 		for (const node of nodes) for (const file of nodeFiles(manifest, node).js) all.add(file);
