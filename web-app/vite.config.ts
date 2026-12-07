@@ -18,11 +18,13 @@ const clerkJsVersion = (
 	) as { version: string }
 ).version;
 
-// SvelteKit splits the browser build per page, which leaves dozens of 1 to 2 KB shared chunks that
-// a page then fetches one by one (about fifty for the dashboard). Modules shared by the same set of
-// pages go into one chunk instead, and sets under 4 KB join their nearest neighbour: a page loads
-// about thirty files, with no more code than before. Only the browser build: the server build is
-// just for prerendering.
+// SvelteKit splits the browser build per page. Left alone, that is dozens of small files, and even
+// grouped by the pages that share them it was about thirty per page. Phones on a slow network get
+// those in waves, one round trip apart, so the last file (and the page's first paint) arrives late,
+// and Lighthouse counts the queue as server time on every request to the site. So a page now loads
+// about ten: code used by three or more pages goes into one "core" file that every page shares, and
+// what fewer pages share goes into larger groups (sets under 24 KB join their nearest neighbour).
+// Only the browser build: the server build is just for prerendering.
 const sharedChunks = {
 	// The CSS of a shared chunk is named after every page that shares it ("shared~nodes/1~..."),
 	// which would nest folders; it is called "shared" instead.
@@ -33,19 +35,27 @@ const sharedChunks = {
 			// SvelteKit's start script runs before the page hands it its settings (`init` stores them),
 			// and imports the rest of the runtime only after that. So nothing it imports as it loads may
 			// read those settings as it loads ($app/env's `version`, $app/paths): its only two imports
-			// get a chunk of their own, ahead of the shared group, which can then never put such a
+			// get a chunk of their own, ahead of the other groups, which can then never put such a
 			// module in a chunk that start loads. (When it did, `version` was undefined and the error
 			// page reloaded itself without end.)
 			{
 				name: 'kit-start',
 				test: /[\\/]@sveltejs[\\/]kit[\\/]src[\\/]runtime[\\/]client[\\/]payload\.js$|vite[\\/]preload-helper/,
-				priority: 1
+				priority: 3
+			},
+			// Code most pages use (Svelte, the SvelteKit client, the shared UI parts): one file. Not the
+			// runtime's own entry, which SvelteKit needs as a separate file that start imports later.
+			{
+				name: 'core',
+				test: (id: string) => !/[\\/]runtime[\\/]client[\\/]client-entry\.js$/.test(id),
+				minShareCount: 3,
+				priority: 2
 			},
 			{
 				name: 'shared',
 				minShareCount: 2,
 				entriesAware: true,
-				entriesAwareMergeThreshold: 4 * 1024
+				entriesAwareMergeThreshold: 24 * 1024
 			}
 		]
 	}
