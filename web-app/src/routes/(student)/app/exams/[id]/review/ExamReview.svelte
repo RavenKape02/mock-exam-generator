@@ -64,6 +64,8 @@
 	let subject = $state<SubjectSlug | 'all'>('all');
 	let current = $state(-1);
 	let sheetOpen = $state(false);
+	/** The phone sheet has been opened once: its bubbles stay built, also while it closes. */
+	let sheetUsed = $state(false);
 
 	/** Right or wrong as graded; the key shown is also the one used at grading. */
 	const correctIds = new Set(
@@ -96,8 +98,9 @@
 	const cards = $derived(shown.slice(0, limit));
 	/** Every card is built. The phone answer sheet waits for this, so it never slows them down. */
 	const allBuilt = $derived(limit >= items.length);
-	// The laptop answer sheet's column only shows from 1024px, so below that it is not built.
-	const wide = new MediaQuery('min-width: 1024px');
+	// The laptop answer sheet's column only shows from the lg breakpoint (64rem, 1024px at the
+	// default font size), so below that it is not built. Same unit as Tailwind's lg variant.
+	const wide = new MediaQuery('min-width: 64rem');
 	onMount(() => {
 		// A link to one question (#q-<id>) builds every card at once, so there is one to scroll to.
 		const linked = items.find((i) => location.hash === `#q-${i.question.id}`);
@@ -312,7 +315,10 @@
 				<Button
 					variant="secondary"
 					class="h-11 rounded-full px-4 lg:hidden"
-					onclick={() => (sheetOpen = true)}
+					onclick={() => {
+						sheetOpen = true;
+						sheetUsed = true;
+					}}
 				>
 					<ListChecks data-icon="inline-start" />
 					<span class="max-sm:sr-only">Answer sheet</span>
@@ -521,7 +527,7 @@
 	class="gap-3 px-4 pt-5 lg:hidden"
 >
 	<div class="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pt-1">
-		{#if allBuilt || sheetOpen}
+		{#if allBuilt || sheetUsed}
 			<AnswerSheet {sections} {current} {status} onjump={jump} mode="review" />
 		{/if}
 	</div>
