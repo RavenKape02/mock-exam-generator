@@ -13,14 +13,15 @@
 
 	let { children }: LayoutProps = $props();
 
-	// Smooth page scrolling (Lenis). SvelteKit moves the page itself on navigation, so Lenis is
-	// told where the page now is instead of gliding back from the old position.
-	let lenis: Lenis | undefined;
+	// Smooth page scrolling (Lenis), on devices with a mouse or trackpad once the page is idle.
+	// SvelteKit moves the page itself on navigation, so Lenis is told where the page now is
+	// instead of gliding back from the old position.
+	let lenis: Lenis | null = null;
 	onMount(() => {
-		lenis = smoothWindow();
+		const stopSmoothing = smoothWindow((l) => (lenis = l));
 		// Pages behind log-in, and the log-in pages, start this once they have their content.
 		if (page.route.id === '/(marketing)') preloadAllPages();
-		return () => lenis?.destroy();
+		return stopSmoothing;
 	});
 	afterNavigate(() => {
 		lenis?.resize();
