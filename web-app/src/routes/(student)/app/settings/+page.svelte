@@ -32,6 +32,13 @@
 	const settings = $derived(account.me?.settings);
 	const examCount = $derived(account.me?.examCount);
 
+	// The settings' words, shared with their loading skeleton so it wraps the same way.
+	const COUNT_LABEL = 'Questions per subject';
+	const COUNT_HELP = 'New exams start with this many. You can still change it for each exam.';
+	const TIMER_LABEL = 'Timer on by default';
+	const TIMER_HELP =
+		'New exams start timed. You can turn the timer off when you set up an exam or during it.';
+
 	const failure = (error: unknown) =>
 		error instanceof ApiError
 			? error.message
@@ -108,6 +115,13 @@
 	);
 </script>
 
+<!-- Words shown in grey while the settings load: each line gets a grey bar of its own length -->
+{#snippet grey(text: string)}
+	<span class="rounded bg-muted box-decoration-clone text-transparent motion-safe:animate-pulse"
+		>{text}</span
+	>
+{/snippet}
+
 <svelte:head>
 	<title>Settings · Oplan Aral</title>
 </svelte:head>
@@ -130,22 +144,36 @@
 				onretry={me.retry}
 			/>
 		{:else if !settings}
-			<!-- Loading: the two settings in grey -->
-			<div class="flex flex-col gap-6" aria-busy="true">
-				<div class="flex flex-col gap-2" aria-hidden="true">
-					<div class="h-4 w-40 rounded bg-muted motion-safe:animate-pulse"></div>
-					<div class="h-4 w-72 max-w-[90%] rounded bg-muted motion-safe:animate-pulse"></div>
-					<div class="h-11 w-full max-w-md rounded-full bg-muted motion-safe:animate-pulse"></div>
-				</div>
-				<div
-					class="flex items-center justify-between gap-4 border-t border-border pt-6"
-					aria-hidden="true"
-				>
-					<div class="flex flex-1 flex-col gap-2">
-						<div class="h-4 w-36 rounded bg-muted motion-safe:animate-pulse"></div>
-						<div class="h-4 w-64 max-w-[90%] rounded bg-muted motion-safe:animate-pulse"></div>
-					</div>
-					<div class="h-5 w-9 rounded-full bg-muted motion-safe:animate-pulse"></div>
+			<!-- Loading: the two settings laid out as they will be, their words and controls in grey,
+			     so the cards below stay put when they arrive (the descriptions wrap the same way). -->
+			<div aria-busy="true">
+				<div aria-hidden="true">
+					<Field.Group class="gap-6">
+						<Field.Set>
+							<Field.Legend variant="label">{@render grey(COUNT_LABEL)}</Field.Legend>
+							<Field.Description>{@render grey(COUNT_HELP)}</Field.Description>
+							<div
+								class="flex w-full max-w-md rounded-full bg-muted p-[3px] motion-safe:animate-pulse"
+							>
+								{#each QUESTION_COUNTS as n (n)}
+									<span
+										class="invisible min-h-11 flex-1 px-3.5 text-[13px] font-medium pointer-fine:min-h-9"
+										>{n}</span
+									>
+								{/each}
+							</div>
+						</Field.Set>
+						<Field.Separator />
+						<Field.Field orientation="horizontal">
+							<Field.Content>
+								<Field.Label>{@render grey(TIMER_LABEL)}</Field.Label>
+								<Field.Description>{@render grey(TIMER_HELP)}</Field.Description>
+							</Field.Content>
+							<div
+								class="h-[18.4px] w-8 shrink-0 rounded-full bg-muted motion-safe:animate-pulse"
+							></div>
+						</Field.Field>
+					</Field.Group>
 				</div>
 				<span class="sr-only" role="status">Loading your settings</span>
 			</div>
@@ -157,10 +185,8 @@
 			{/if}
 			<Field.Group class="gap-6">
 				<Field.Set>
-					<Field.Legend variant="label">Questions per subject</Field.Legend>
-					<Field.Description>
-						New exams start with this many. You can still change it for each exam.
-					</Field.Description>
+					<Field.Legend variant="label">{COUNT_LABEL}</Field.Legend>
+					<Field.Description>{COUNT_HELP}</Field.Description>
 					<Segmented
 						label="Default questions per subject"
 						bind:value={() => settings.defaultCount, (v) => save({ defaultCount: v })}
@@ -172,13 +198,8 @@
 				<Field.Separator />
 				<Field.Field orientation="horizontal">
 					<Field.Content>
-						<Field.Label for="timer-default" id="timer-default-label"
-							>Timer on by default</Field.Label
-						>
-						<Field.Description>
-							New exams start timed. You can turn the timer off when you set up an exam or during
-							it.
-						</Field.Description>
+						<Field.Label for="timer-default" id="timer-default-label">{TIMER_LABEL}</Field.Label>
+						<Field.Description>{TIMER_HELP}</Field.Description>
 					</Field.Content>
 					<Switch
 						id="timer-default"
