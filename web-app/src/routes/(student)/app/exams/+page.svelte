@@ -57,6 +57,18 @@
 	const shown = $derived(history.current?.items ?? []);
 	const saved = $derived(running.current?.items[0]);
 
+	// The list waits for the banner's answer, so it never jumps down under a late banner. Only
+	// briefly, though: once the list itself has loaded, it waits at most BANNER_GRACE_MS more, and a
+	// slow banner then arrives above it.
+	const BANNER_GRACE_MS = 300;
+	let bannerGraceOver = $state(false);
+	$effect(() => {
+		if (bannerGraceOver || (history.current === undefined && history.error === undefined)) return;
+		const timer = setTimeout(() => (bannerGraceOver = true), BANNER_GRACE_MS);
+		return () => clearTimeout(timer);
+	});
+	const waitForBanner = $derived(running.loading && !bannerGraceOver);
+
 	let loadingMore = $state(false);
 	let moreError = $state('');
 
@@ -109,9 +121,9 @@
 </PageHeader>
 
 <div class="flex flex-col gap-3.5">
-	{#if running.current === undefined && running.error === undefined}
-		<!-- Until it is known whether there is an unfinished exam, one card: the banner and the list
-		     then appear together, so the list never jumps down under a late banner. -->
+	{#if waitForBanner}
+		<!-- Until it is known whether there is an unfinished exam (or the grace above runs out), one
+		     card: the banner and the list then appear together. -->
 		<Panel i={2}>
 			{@render listHeading(false)}
 			{@render skeleton()}
@@ -278,13 +290,13 @@
 	{/if}
 </div>
 
-<!-- The list card's heading row: the count (grey until it is known) and the filter. In the
+<!-- The list card's heading row: the count (grey until the list shows) and the filter. In the
      placeholder card the filter is a grey pill of the same size; the real one appears with the
      list, so its sliding indicator starts once, where it stays. -->
 {#snippet listHeading(live: boolean)}
 	<div class="mb-3 flex flex-wrap items-center justify-between gap-3">
 		<h2 class="text-sm font-semibold tracking-[-0.01em]">
-			{#if history.current}
+			{#if live && history.current}
 				{shown.length}{history.current.nextCursor ? '+' : ''}
 				{shown.length === 1 ? 'exam' : 'exams'}
 			{:else}
