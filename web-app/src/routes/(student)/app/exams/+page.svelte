@@ -38,6 +38,11 @@
 	const PAGE_SIZE = 20;
 
 	let filter = $state<Filter>('all');
+	const FILTERS: { value: Filter; label: string }[] = [
+		{ value: 'all', label: 'All' },
+		{ value: 'full', label: 'Full' },
+		{ value: 'subject', label: 'One subject' }
+	];
 
 	// The first page reloads when the filter changes; "Show more" adds the pages after it.
 	const history = resource((signal) =>
@@ -104,178 +109,207 @@
 </PageHeader>
 
 <div class="flex flex-col gap-3.5">
-	{#if saved}
-		<div
-			class="reveal card-surface flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-[18px]"
-			style:--i={1}
-		>
-			<p class="min-w-0 flex-1 text-sm">
-				<span class="font-medium">{examTitle(saved)}</span>
-				<span class="text-muted-foreground">
-					is not finished: {saved.answered} of {examQuestionCount(saved)} answered.
-				</span>
-			</p>
-			<Button href={resolve(`app/exams/${saved.id}`)} variant="secondary" class={cn(pill, 'h-10')}>
-				Continue exam
-				<ArrowRight data-icon="inline-end" />
-			</Button>
-		</div>
-	{/if}
-
-	<Panel i={2}>
-		<div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-			<h2 class="text-sm font-semibold tracking-[-0.01em]">
-				{#if history.current}
-					{shown.length}{history.current.nextCursor ? '+' : ''}
-					{shown.length === 1 ? 'exam' : 'exams'}
-				{:else}
-					<span class="sr-only">Finished exams</span>
-					<span class="block h-4 w-16 rounded bg-muted motion-safe:animate-pulse" aria-hidden="true"
-					></span>
-				{/if}
-			</h2>
-			<Segmented
-				label="Show"
-				bind:value={filter}
-				options={[
-					{ value: 'all', label: 'All' },
-					{ value: 'full', label: 'Full' },
-					{ value: 'subject', label: 'One subject' }
-				]}
-			/>
-		</div>
-
-		{#if history.error}
-			<LoadError
-				class="shadow-none"
-				error={history.error}
-				title="We could not load your exams"
-				onretry={history.retry}
-			/>
-		{:else if !history.current}
+	{#if running.current === undefined && running.error === undefined}
+		<!-- Until it is known whether there is an unfinished exam, one card: the banner and the list
+		     then appear together, so the list never jumps down under a late banner. -->
+		<Panel i={2}>
+			{@render listHeading(false)}
 			{@render skeleton()}
-		{:else if shown.length === 0}
-			<Empty.Root class="py-10">
-				<Empty.Header>
-					<Empty.Media>
-						<enhanced:img
-							src="#lib/assets/art/empty-history.png"
-							sizes="176px"
-							alt=""
-							class="h-auto w-44"
-						/>
-					</Empty.Media>
-					<Empty.Title class="text-base font-semibold">{emptyTitle}</Empty.Title>
-					<Empty.Description>
-						{filter === 'all'
-							? 'Finished exams show up here with your score for each subject.'
-							: 'Try another filter, or start one now.'}
-					</Empty.Description>
-				</Empty.Header>
-				<Empty.Content>
-					<Button href={resolve('app/exams/new')} class={pill}>Start an exam</Button>
-				</Empty.Content>
-			</Empty.Root>
-		{:else}
-			<!-- Dimmed while another filter loads -->
+		</Panel>
+	{:else}
+		{#if saved}
 			<div
-				class={cn('transition-opacity duration-150', history.loading && 'opacity-60')}
-				aria-busy={history.loading}
+				class="reveal card-surface flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-[18px]"
+				style:--i={1}
 			>
-				<!-- Phones: stacked rows -->
-				<ul class="-mx-2 flex flex-col md:hidden">
-					{#each shown as e (e.id)}
-						<li>
-							<ExamListItem exam={e} href={resolve(`app/exams/${e.id}/results`)} showSubjects />
-						</li>
-					{/each}
-				</ul>
-
-				<!-- Tablet and up: table; the whole row is the link -->
-				<div class="hidden md:block">
-					<Table.Root>
-						<Table.Header>
-							<Table.Row class="hover:bg-transparent">
-								<Table.Head>Exam</Table.Head>
-								<Table.Head>Date</Table.Head>
-								<Table.Head>Type</Table.Head>
-								<Table.Head class="text-right">Questions</Table.Head>
-								<Table.Head class="text-right">Score</Table.Head>
-								<Table.Head class="hidden lg:table-cell">By subject</Table.Head>
-								<Table.Head class="w-8"><span class="sr-only">Open</span></Table.Head>
-							</Table.Row>
-						</Table.Header>
-						<Table.Body>
-							{#each shown as e (e.id)}
-								{@const score = examScore(e)}
-								<Table.Row class="group relative">
-									<Table.Cell class="py-3.5 font-medium">
-										<a
-											href={resolve(`app/exams/${e.id}/results`)}
-											class="rounded-sm after:absolute after:inset-0 after:content-['']"
-										>
-											{LEVELS[e.level].name}
-											<span class="sr-only"
-												>, {examTypeLabel(e)}, {shortDate(e.date)}. See results</span
-											>
-										</a>
-									</Table.Cell>
-									<Table.Cell class="text-muted-foreground tabular">{shortDate(e.date)}</Table.Cell>
-									<Table.Cell>{examTypeLabel(e)}</Table.Cell>
-									<Table.Cell class="text-right tabular">{examQuestionCount(e)}</Table.Cell>
-									<Table.Cell class="text-right tabular">
-										<span class="font-semibold">{score.percent}%</span>
-										<span class="ml-1 text-xs text-muted-foreground">
-											{score.correct}/{score.total}
-										</span>
-									</Table.Cell>
-									<Table.Cell class="hidden lg:table-cell">
-										<span class="flex gap-3.5 text-xs text-muted-foreground">
-											{#each e.subjects as s (s.slug)}
-												<span class="inline-flex items-center gap-1.5 tabular">
-													<span
-														class="size-1.5 rounded-full"
-														style:background={SUBJECTS[s.slug].color}
-													></span>
-													{SHORT_SUBJECT[s.slug]}
-													<span class="font-medium text-foreground">
-														{percent(s.correct, s.total)}%
-													</span>
-												</span>
-											{/each}
-										</span>
-									</Table.Cell>
-									<Table.Cell class="text-right">
-										<ChevronRight
-											class="ml-auto size-4 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5"
-											aria-hidden="true"
-										/>
-									</Table.Cell>
-								</Table.Row>
-							{/each}
-						</Table.Body>
-					</Table.Root>
-				</div>
+				<p class="min-w-0 flex-1 text-sm">
+					<span class="font-medium">{examTitle(saved)}</span>
+					<span class="text-muted-foreground">
+						is not finished: {saved.answered} of {examQuestionCount(saved)} answered.
+					</span>
+				</p>
+				<Button
+					href={resolve(`app/exams/${saved.id}`)}
+					variant="secondary"
+					class={cn(pill, 'h-10')}
+				>
+					Continue exam
+					<ArrowRight data-icon="inline-end" />
+				</Button>
 			</div>
-
-			{#if history.current.nextCursor}
-				<div class="mt-3 flex flex-col items-center gap-2 border-t border-border pt-3">
-					{#if moreError}
-						<p class="text-center text-sm text-destructive" role="alert">{moreError}</p>
-					{/if}
-					<Button
-						variant="secondary"
-						class={cn(pill, 'h-10')}
-						onclick={showMore}
-						disabled={loadingMore || history.loading}
-					>
-						{loadingMore ? 'Loading…' : moreError ? 'Try again' : 'Show more exams'}
-					</Button>
-				</div>
-			{/if}
 		{/if}
-	</Panel>
+
+		<!-- No entrance: it takes the place of the card above, which already had one -->
+		<Panel>
+			{@render listHeading(true)}
+
+			{#if history.error}
+				<LoadError
+					class="shadow-none"
+					error={history.error}
+					title="We could not load your exams"
+					onretry={history.retry}
+				/>
+			{:else if !history.current}
+				{@render skeleton()}
+			{:else if shown.length === 0}
+				<Empty.Root class="py-10">
+					<Empty.Header>
+						<Empty.Media>
+							<enhanced:img
+								src="#lib/assets/art/empty-history.png"
+								sizes="176px"
+								alt=""
+								class="h-auto w-44"
+							/>
+						</Empty.Media>
+						<Empty.Title class="text-base font-semibold">{emptyTitle}</Empty.Title>
+						<Empty.Description>
+							{filter === 'all'
+								? 'Finished exams show up here with your score for each subject.'
+								: 'Try another filter, or start one now.'}
+						</Empty.Description>
+					</Empty.Header>
+					<Empty.Content>
+						<Button href={resolve('app/exams/new')} class={pill}>Start an exam</Button>
+					</Empty.Content>
+				</Empty.Root>
+			{:else}
+				<!-- Dimmed while another filter loads -->
+				<div
+					class={cn('transition-opacity duration-150', history.loading && 'opacity-60')}
+					aria-busy={history.loading}
+				>
+					<!-- Phones: stacked rows -->
+					<ul class="-mx-2 flex flex-col md:hidden">
+						{#each shown as e (e.id)}
+							<li>
+								<ExamListItem exam={e} href={resolve(`app/exams/${e.id}/results`)} showSubjects />
+							</li>
+						{/each}
+					</ul>
+
+					<!-- Tablet and up: table; the whole row is the link -->
+					<div class="hidden md:block">
+						<Table.Root>
+							<Table.Header>
+								<Table.Row class="hover:bg-transparent">
+									<Table.Head>Exam</Table.Head>
+									<Table.Head>Date</Table.Head>
+									<Table.Head>Type</Table.Head>
+									<Table.Head class="text-right">Questions</Table.Head>
+									<Table.Head class="text-right">Score</Table.Head>
+									<Table.Head class="hidden lg:table-cell">By subject</Table.Head>
+									<Table.Head class="w-8"><span class="sr-only">Open</span></Table.Head>
+								</Table.Row>
+							</Table.Header>
+							<Table.Body>
+								{#each shown as e (e.id)}
+									{@const score = examScore(e)}
+									<Table.Row class="group relative">
+										<Table.Cell class="py-3.5 font-medium">
+											<a
+												href={resolve(`app/exams/${e.id}/results`)}
+												class="rounded-sm after:absolute after:inset-0 after:content-['']"
+											>
+												{LEVELS[e.level].name}
+												<span class="sr-only"
+													>, {examTypeLabel(e)}, {shortDate(e.date)}. See results</span
+												>
+											</a>
+										</Table.Cell>
+										<Table.Cell class="text-muted-foreground tabular"
+											>{shortDate(e.date)}</Table.Cell
+										>
+										<Table.Cell>{examTypeLabel(e)}</Table.Cell>
+										<Table.Cell class="text-right tabular">{examQuestionCount(e)}</Table.Cell>
+										<Table.Cell class="text-right tabular">
+											<span class="font-semibold">{score.percent}%</span>
+											<span class="ml-1 text-xs text-muted-foreground">
+												{score.correct}/{score.total}
+											</span>
+										</Table.Cell>
+										<Table.Cell class="hidden lg:table-cell">
+											<span class="flex gap-3.5 text-xs text-muted-foreground">
+												{#each e.subjects as s (s.slug)}
+													<span class="inline-flex items-center gap-1.5 tabular">
+														<span
+															class="size-1.5 rounded-full"
+															style:background={SUBJECTS[s.slug].color}
+														></span>
+														{SHORT_SUBJECT[s.slug]}
+														<span class="font-medium text-foreground">
+															{percent(s.correct, s.total)}%
+														</span>
+													</span>
+												{/each}
+											</span>
+										</Table.Cell>
+										<Table.Cell class="text-right">
+											<ChevronRight
+												class="ml-auto size-4 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5"
+												aria-hidden="true"
+											/>
+										</Table.Cell>
+									</Table.Row>
+								{/each}
+							</Table.Body>
+						</Table.Root>
+					</div>
+				</div>
+
+				{#if history.current.nextCursor}
+					<div class="mt-3 flex flex-col items-center gap-2 border-t border-border pt-3">
+						{#if moreError}
+							<p class="text-center text-sm text-destructive" role="alert">{moreError}</p>
+						{/if}
+						<Button
+							variant="secondary"
+							class={cn(pill, 'h-10')}
+							onclick={showMore}
+							disabled={loadingMore || history.loading}
+						>
+							{loadingMore ? 'Loading…' : moreError ? 'Try again' : 'Show more exams'}
+						</Button>
+					</div>
+				{/if}
+			{/if}
+		</Panel>
+	{/if}
 </div>
+
+<!-- The list card's heading row: the count (grey until it is known) and the filter. In the
+     placeholder card the filter is a grey pill of the same size; the real one appears with the
+     list, so its sliding indicator starts once, where it stays. -->
+{#snippet listHeading(live: boolean)}
+	<div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+		<h2 class="text-sm font-semibold tracking-[-0.01em]">
+			{#if history.current}
+				{shown.length}{history.current.nextCursor ? '+' : ''}
+				{shown.length === 1 ? 'exam' : 'exams'}
+			{:else}
+				<span class="sr-only">Finished exams</span>
+				<span class="block h-4 w-16 rounded bg-muted motion-safe:animate-pulse" aria-hidden="true"
+				></span>
+			{/if}
+		</h2>
+		{#if live}
+			<Segmented label="Show" bind:value={filter} options={FILTERS} />
+		{:else}
+			<div
+				class="inline-flex flex-none rounded-full bg-muted p-[3px] motion-safe:animate-pulse"
+				aria-hidden="true"
+			>
+				{#each FILTERS as option (option.value)}
+					<span
+						class="invisible grid min-h-11 place-items-center px-3.5 text-[13px] font-medium whitespace-nowrap pointer-fine:min-h-9"
+						>{option.label}</span
+					>
+				{/each}
+			</div>
+		{/if}
+	</div>
+{/snippet}
 
 <!-- Loading: grey rows shaped like the phone list and the table -->
 {#snippet skeleton()}
