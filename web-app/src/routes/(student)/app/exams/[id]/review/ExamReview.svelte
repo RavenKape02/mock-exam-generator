@@ -2,6 +2,7 @@
 	// S6 Answer review, once the exam has loaded: each question with your answer, the correct
 	// one and the explanation. The page around it loads the review and shows the other states.
 	import { onMount, tick, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Check from '@lucide/svelte/icons/check';
@@ -85,13 +86,28 @@
 		)
 	);
 
-	// A full exam is up to 240 question cards. A few render with the page (enough to fill a laptop
-	// screen) and the rest follow in small batches, one short task each, so building them never
-	// freezes a slow phone (eight at a time took over 50 ms there, a long task).
-	const BATCH = 4;
-	let limit = $state(BATCH);
+	// A full exam is up to 240 question cards. The first two render with the page (they fill the
+	// first screen of a phone or a laptop) and the rest follow two at a time, one short task each,
+	// so building them never freezes a slow phone (four at a time took 50 to 80 ms there, a long
+	// task, and so did four more with the page).
+	const FIRST = 2;
+	const BATCH = 2;
+	let limit = $state(FIRST);
 	const cards = $derived(shown.slice(0, limit));
+	/** Every card is built. The phone answer sheet waits for this, so it never slows them down. */
+	const allBuilt = $derived(limit >= items.length);
+	// The laptop answer sheet's column only shows from 1024px, so below that it is not built.
+	const wide = new MediaQuery('min-width: 1024px');
 	onMount(() => {
+		// A link to one question (#q-<id>) builds every card at once, so there is one to scroll to.
+		const linked = items.find((i) => location.hash === `#q-${i.question.id}`);
+		if (linked) {
+			limit = items.length;
+			void tick().then(() =>
+				document.getElementById(`q-${linked.question.id}`)?.scrollIntoView({ block: 'start' })
+			);
+			return;
+		}
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const more = () => {
 			limit += BATCH;
@@ -132,10 +148,19 @@
 		sheetOpen = false;
 		limit = items.length;
 		await tick();
-		const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-		document
-			.getElementById(`q-${target.question.id}`)
-			?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+		const card = document.getElementById(`q-${target.question.id}`);
+		if (!card) return;
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+			card.scrollIntoView({ block: 'start' });
+			return;
+		}
+		card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+		// The cards a glide passes are laid out on the way (content-visibility) and can come out
+		// taller or shorter than the space they held, which moves the target. Once the glide ends,
+		// settle on the card. (The capture listener hears the window and <main> alike.)
+		const settle = () => card.scrollIntoView({ block: 'start' });
+		document.addEventListener('scrollend', settle, { capture: true, once: true });
+		setTimeout(() => document.removeEventListener('scrollend', settle, { capture: true }), 3000);
 	}
 
 	// ---- Reporting a question ----------------------------------------------------------------
@@ -279,10 +304,13 @@
 					<PassagePanel passage={item.passage} class="mt-3 border-t border-border pt-4" />
 				</details>
 			{/if}
+			<!-- content-visibility: the browser lays out and paints a card only when it is near the
+			     screen, so each batch of new cards stays a short task. Until then a card holds a
+			     typical card's height (about 650px on phones, 590px wider), then the height it last had. -->
 			<article
 				id="q-{item.question.id}"
 				class={cn(
-					'card-surface flex scroll-mt-24 flex-col gap-4 p-4 transition-shadow duration-200 sm:p-6',
+					'card-surface flex scroll-mt-24 flex-col gap-4 p-4 transition-shadow duration-200 [contain-intrinsic-size:auto_650px] [content-visibility:auto] sm:p-6 md:[contain-intrinsic-size:auto_590px] print:[content-visibility:visible]',
 					item.index === current && 'ring-2 ring-brand'
 				)}
 				aria-labelledby="stem-{item.question.id}"
@@ -418,7 +446,9 @@
 			<p class="text-xs text-muted-foreground">Tap a number to go to that question.</p>
 		</div>
 		<div class="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pt-1">
-			<AnswerSheet {sections} {current} {status} onjump={jump} mode="review" />
+			{#if wide.current}
+				<AnswerSheet {sections} {current} {status} onjump={jump} mode="review" />
+			{/if}
 		</div>
 	</aside>
 </div>
@@ -448,6 +478,8 @@
 	class="gap-3 px-4 pt-5 lg:hidden"
 >
 	<div class="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pt-1">
-		<AnswerSheet {sections} {current} {status} onjump={jump} mode="review" />
+		{#if allBuilt || sheetOpen}
+			<AnswerSheet {sections} {current} {status} onjump={jump} mode="review" />
+		{/if}
 	</div>
 </Modal>
