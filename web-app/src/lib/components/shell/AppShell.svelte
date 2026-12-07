@@ -40,12 +40,17 @@
 	};
 	const countText = (n: number) => (n > 99 ? '99+' : String(n));
 
-	// From 768px the main area scrolls on its own: smooth it with Lenis, and start each new page at
-	// the top (SvelteKit only resets the window). Back/forward keeps the browser's position.
+	// From the md breakpoint (48rem) the main area scrolls on its own: smooth it with Lenis where
+	// there is one, and start each new page at the top (SvelteKit only resets the window).
+	// Lenis only runs with a mouse or trackpad, and starts a moment after the first paint, so the
+	// reset does not wait for it. Back/forward keeps the browser's position.
+	let mainEl: HTMLElement | undefined = $state();
 	let mainLenis: Lenis | null = null;
-	const smoothMain = smoothElement('(min-width: 768px)', (l) => (mainLenis = l));
+	const smoothMain = smoothElement('(min-width: 48rem)', (l) => (mainLenis = l));
 	afterNavigate(({ type }) => {
-		if (type !== 'popstate') mainLenis?.scrollTo(0, { immediate: true, force: true });
+		if (type === 'popstate') return;
+		if (mainLenis) mainLenis.scrollTo(0, { immediate: true, force: true });
+		else if (mainEl) mainEl.scrollTop = 0;
 	});
 </script>
 
@@ -140,6 +145,7 @@
 
 	<main
 		id="main"
+		bind:this={mainEl}
 		{@attach smoothMain}
 		class="mx-auto w-full max-w-[1440px] px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:min-w-0 md:flex-1 md:overflow-x-hidden md:overflow-y-auto md:px-0.5 md:pt-0.5 md:pb-7 print:max-w-none print:overflow-visible print:p-0"
 	>

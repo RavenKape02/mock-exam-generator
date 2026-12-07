@@ -26,8 +26,15 @@ const FINE_POINTER = '(hover: hover) and (pointer: fine)';
 const IDLE_TIMEOUT_MS = 2000;
 
 let lenisClass: Promise<typeof Lenis> | undefined;
-/** Lenis's code, fetched the first time it is needed. */
-const loadLenis = () => (lenisClass ??= import('lenis').then((module) => module.default));
+/** Lenis's code, fetched the first time it is needed (and again later if that fetch failed). */
+const loadLenis = () =>
+	(lenisClass ??= import('lenis').then(
+		(module) => module.default,
+		(error: unknown) => {
+			lenisClass = undefined;
+			throw error;
+		}
+	));
 
 /** Run `task` when the browser is next idle (within the timeout). Returns a cancel function. */
 function whenIdle(task: () => void): () => void {
@@ -66,11 +73,15 @@ function smoothWhile(
 		if (!media.matches) return;
 		const current = run;
 		cancel = whenIdle(() => {
-			void loadLenis().then((LenisClass) => {
-				if (current !== run) return;
-				lenis = create(LenisClass);
-				onReady?.(lenis);
-			});
+			loadLenis().then(
+				(LenisClass) => {
+					if (current !== run) return;
+					lenis = create(LenisClass);
+					onReady?.(lenis);
+				},
+				// Smooth scrolling is a nicety: without its code, scrolling stays native.
+				() => {}
+			);
 		});
 	};
 
