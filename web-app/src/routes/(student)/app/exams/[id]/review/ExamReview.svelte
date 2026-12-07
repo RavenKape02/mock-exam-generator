@@ -144,6 +144,7 @@
 			filter = 'all';
 			subject = 'all';
 		}
+		stopSettling();
 		current = index;
 		sheetOpen = false;
 		limit = items.length;
@@ -154,13 +155,55 @@
 			card.scrollIntoView({ block: 'start' });
 			return;
 		}
+		const scroller = scrollerOf(card);
+		// Already in place: no glide, so nothing to settle.
+		if (Math.abs(offsetFromTarget(card, scroller)) < 4) return;
 		card.scrollIntoView({ behavior: 'smooth', block: 'start' });
 		// The cards a glide passes are laid out on the way (content-visibility) and can come out
-		// taller or shorter than the space they held, which moves the target. Once the glide ends,
-		// settle on the card. (The capture listener hears the window and <main> alike.)
-		const settle = () => card.scrollIntoView({ block: 'start' });
-		document.addEventListener('scrollend', settle, { capture: true, once: true });
-		setTimeout(() => document.removeEventListener('scrollend', settle, { capture: true }), 3000);
+		// taller or shorter than the space they held, which moves the target. Once this glide ends
+		// (its scroller goes quiet: scrollend is not fired everywhere, and not with Lenis on the
+		// scroller), settle on the card, unless the student took over the scrolling in the meantime.
+		let quiet: ReturnType<typeof setTimeout> | undefined;
+		const onScroll = () => {
+			clearTimeout(quiet);
+			quiet = setTimeout(settle, GLIDE_QUIET_MS);
+		};
+		const settle = () => {
+			stop();
+			card.scrollIntoView({ block: 'start' });
+		};
+		const stop = () => {
+			clearTimeout(quiet);
+			clearTimeout(cap);
+			scroller.removeEventListener('scroll', onScroll);
+			for (const type of USER_INPUT) removeEventListener(type, stop, true);
+		};
+		scroller.addEventListener('scroll', onScroll, { passive: true });
+		for (const type of USER_INPUT) addEventListener(type, stop, { capture: true, passive: true });
+		const cap = setTimeout(stop, 4000);
+		stopSettling = stop;
+	}
+
+	/** A glide has ended once its scroller has not moved for this long. */
+	const GLIDE_QUIET_MS = 200;
+	/** Input that starts a scroll of the student's own (wheel, touch, keys, the scrollbar). */
+	const USER_INPUT = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+	/** Stops waiting to settle the last jump. */
+	let stopSettling = () => {};
+	onMount(() => () => stopSettling());
+
+	/** What scrolls the cards: the shell's main area from the md breakpoint, the page below it. */
+	function scrollerOf(card: HTMLElement): HTMLElement | Document {
+		const main = card.closest('main');
+		return main && getComputedStyle(main).overflowY !== 'visible' ? main : document;
+	}
+
+	/** How far the card is from where a jump puts it (its scroll margin below the scroller's top). */
+	function offsetFromTarget(card: HTMLElement, scroller: HTMLElement | Document) {
+		const top = scroller instanceof HTMLElement ? scroller.getBoundingClientRect().top : 0;
+		return (
+			card.getBoundingClientRect().top - parseFloat(getComputedStyle(card).scrollMarginTop) - top
+		);
 	}
 
 	// ---- Reporting a question ----------------------------------------------------------------
