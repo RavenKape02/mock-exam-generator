@@ -12,6 +12,11 @@ build/
 __pycache__/
 *.pyc
 .venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
 
 # Claude Code: personal settings and downloaded binaries
 .claude/settings.local.json
@@ -21,3 +26,7 @@ __pycache__/
 .impeccable/review/
 .impeccable/tmp/
 .playwright-mcp/
+
+# Source PDFs for the question bank (commercial reviewers; never published) and archives
+Question Bank PDF/
+*.zip

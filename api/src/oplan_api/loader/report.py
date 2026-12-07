@@ -1,0 +1,106 @@
+"""What the loader did, and what the database now holds, as plain text.
+
+The report shows counts and question ids only, never bank content.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from sqlalchemy import Connection, func, select
+
+from oplan_api.loader.sqlupsert import table
+
+if TYPE_CHECKING:
+    from oplan_api.loader.pipeline import LoadResult, PreparedBank
+
+ID_LIST_LIMIT = 20
+
+
+@dataclass(frozen=True, slots=True)
+class CountRow:
+    level: str
+    subject: str
+    topic: str
+    active: int
+    total: int
+
+
+def bank_counts(conn: Connection, levels: Sequence[str]) -> list[CountRow]:
+    """Bank questions per level, subject and topic, in catalog order."""
+    lv, sj, tp, qs = table("levels"), table("subjects"), table("topics"), table("questions")
+    query = (
+        select(
+            lv.c.slug,
+            sj.c.slug,
+            tp.c.slug,
+            func.count().filter(qs.c.status == "active"),
+            func.count(),
+        )
+        .select_from(qs)
+        .join(sj, sj.c.id == qs.c.subject_id)
+        .join(lv, lv.c.id == sj.c.level_id)
+        .join(tp, tp.c.id == qs.c.topic_id)
+        .where(qs.c.origin == "bank", lv.c.slug.in_(levels))
+        .group_by(lv.c.id, sj.c.id, tp.c.id)
+        .order_by(lv.c.sort_order, sj.c.sort_order, tp.c.sort_order)
+    )
+    return [CountRow(*row) for row in conn.execute(query)]
+
+
+def _ids(ids: Sequence[str]) -> str:
+    shown = ", ".join(ids[:ID_LIST_LIMIT])
+    more = len(ids) - ID_LIST_LIMIT
+    return f"{shown}, and {more} more" if more > 0 else shown
+
+
+def _tree(rows: Sequence[CountRow]) -> list[str]:
+    levels: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    subjects: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0])
+    for row in rows:
+        for bucket in (levels[row.level], subjects[(row.level, row.subject)]):
+            bucket[0] += row.active
+            bucket[1] += row.total
+    lines = [f"{'':34} {'active':>7} {'total':>7}"]
+    level = subject = None
+    for row in rows:
+        if row.level != level:
+            level, subject = row.level, None
+            act, tot = levels[row.level]
+            lines.append(f"{row.level:34} {act:>7} {tot:>7}")
+        if row.subject != subject:
+            subject = row.subject
+            act, tot = subjects[(row.level, row.subject)]
+            lines.append(f"  {row.subject:32} {act:>7} {tot:>7}")
+        lines.append(f"    {row.topic:30} {row.active:>7} {row.total:>7}")
+    grand = (sum(r.active for r in rows), sum(r.total for r in rows))
+    lines.append(f"{'all levels':34} {grand[0]:>7} {grand[1]:>7}")
+    return lines
+
+
+def format_report(bank: PreparedBank, result: LoadResult, *, dry_run: bool) -> str:
+    lines = [
+        f"Read {len(bank.files)} files, {bank.question_count} questions "
+        f"({bank.manifest.origin} manifest).",
+        "",
+        "Writes:",
+        *(f"  {name:10} {counts}" for name, counts in result.counts.items()),
+    ]
+    if result.deactivated_topics:
+        lines.append(f"  topics no longer listed, set inactive: {result.deactivated_topics}")
+    sections = [
+        ("Inactive (letter-only options, no figure)", bank.marked_inactive),
+        ("Kept admin edits (use --force-edited to overwrite)", result.kept_edited),
+        ("Overwrote admin edits", result.overwritten_edited),
+        ("Retired (missing from bank)", result.retired),
+    ]
+    for title, ids in sections:
+        if ids:
+            lines += ["", f"{title}: {len(ids)}", f"  {_ids(ids)}"]
+    lines += ["", "Bank questions in the database:", *_tree(result.totals)]
+    if dry_run:
+        lines += ["", "Dry run: rolled back, nothing was saved."]
+    return "\n".join(lines)

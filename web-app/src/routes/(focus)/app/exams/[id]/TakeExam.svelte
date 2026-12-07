@@ -1,0 +1,930 @@
+<script lang="ts">
+	// S3 Take exam, once its paper has loaded: focus layout, no app shell. The page around it
+	// loads the paper and shows the loading and error states.
+	import { beforeNavigate, goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import Flag from '@lucide/svelte/icons/flag';
+	import LogOut from '@lucide/svelte/icons/log-out';
+	import Logo from '#lib/components/brand/Logo.svelte';
+	import Segmented from '#lib/components/common/Segmented.svelte';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import AnswerSheet from '#lib/components/exam/AnswerSheet.svelte';
+	import Modal from '#lib/components/common/Modal.svelte';
+	import ExamTimer from '#lib/components/exam/ExamTimer.svelte';
+	import OptionBubble from '#lib/components/exam/OptionBubble.svelte';
+	import PassagePanel from '#lib/components/exam/PassagePanel.svelte';
+	import QuestionStem from '#lib/components/exam/QuestionStem.svelte';
+	import { toSections, type BubbleStatus, type ExamItem } from '#lib/components/exam/exam.js';
+	import { ApiError } from '#lib/api/client.js';
+	import { saveProgress, submitExam, type Paper, type Progress } from '#lib/api/taking.js';
+	import { refreshMe } from '#lib/state/account.svelte.js';
+	import { examTitle } from '#lib/data/exams.js';
+	import type { SubjectSlug } from '#lib/types.js';
+	import { cn } from '#lib/utils.js';
+
+	interface Props {
+		/** The loaded paper. Read once: the page renders a fresh component for another exam. */
+		paper: Paper;
+		/**
+		 * Another tab or device saved this exam after this page loaded it: this page stops.
+		 * `claim` is true when it was the claim on opening that was refused (see onMount).
+		 */
+		onstale?: (claim: boolean) => void;
+	}
+
+	let { paper, onstale }: Props = $props();
+
+	// ---- The exam (fixed for this visit) -------------------------------------------------
+	// The page keys this component by exam id, so the paper never changes underneath it.
+	const { record, progress: saved, progressRev, ...data } = untrack(() => paper);
+	const examId = record.id;
+	const sections = toSections(record.level, data.sections, data.passages);
+	const items = sections.flatMap((s) => s.items);
+	const title = examTitle(record);
+	const examSeconds = sections.reduce((n, s) => n + s.minutes * 60, 0);
+	const resumeAt = Math.min(Math.max(saved.current, 0), items.length - 1);
+	const resuming =
+		saved.msLeft !== null ||
+		saved.startedSubjects.length > 0 ||
+		Object.keys(saved.answers).length > 0;
+	// A saved exam keeps its time left. A new one gets the whole exam's time; one saved with no
+	// time (never, normally) gets the time for the questions still to do.
+	const startSeconds =
+		saved.msLeft !== null
+			? Math.round(saved.msLeft / 1000)
+			: resuming
+				? Math.round((examSeconds * (items.length - resumeAt)) / items.length)
+				: examSeconds;
+	const totalSeconds = Math.max(examSeconds, startSeconds);
+	const subjectOptions = sections.map((s) => ({ value: s.slug, label: s.short }));
+
+	const answers: Record<string, string | undefined> = $state({ ...saved.answers });
+	const flags = new SvelteSet<string>(saved.flags);
+	const started = new SvelteSet<SubjectSlug>(saved.startedSubjects);
+
+	// ---- Where the student is ------------------------------------------------------------
+	let current = $state(resumeAt);
+	let direction = $state<'next' | 'prev'>('next');
+	let view = $state<'question' | 'passage'>('question');
+	let sheetOpen = $state(false);
+	let submitOpen = $state(false);
+	let leaveOpen = $state(false);
+	let timerOn = $state(saved.timerOn);
+	let secondsLeft = $state(startSeconds);
+	/** Set once the clock runs out; it never resets. */
+	let timeUp = $state(false);
+	const item = $derived(items[current]);
+	const section = $derived(sections.find((s) => s.slug === item.subject)!);
+	const onIntro = $derived(!started.has(item.subject));
+	const isLast = $derived(current === items.length - 1);
+	const answeredCount = $derived(items.filter((i) => answers[i.question.id]).length);
+	const unanswered = $derived(items.length - answeredCount);
+	const flagged = $derived(flags.has(item.question.id));
+	const passageNote = $derived.by(() => {
+		if (!item.passage) return '';
+		const group = section.items.filter((i) => i.passage?.id === item.passage?.id);
+		return group.length > 1
+			? `Questions ${group[0].n}–${group[group.length - 1].n} use this passage`
+			: `Question ${item.n} uses this passage`;
+	});
+
+	// The clock runs only while questions are on screen and the timer is on. It counts down to
+	// a deadline from Date.now(), so a throttled background tab cannot make it drift; pausing
+	// (a subject intro, the timer turned off) keeps the exact time that was left.
+	const clockRunning = $derived(timerOn && !onIntro && !timeUp);
+	let msLeft = startSeconds * 1000;
+	let deadline = 0; // 0 while paused
+
+	function syncClock() {
+		if (!deadline) return;
+		msLeft = Math.max(0, deadline - Date.now());
+		secondsLeft = Math.ceil(msLeft / 1000);
+		if (msLeft === 0) timeUp = true;
+	}
+
+	$effect(() => {
+		if (!clockRunning) return;
+		deadline = Date.now() + msLeft;
+		const tick = setInterval(syncClock, 250);
+		return () => {
+			clearInterval(tick);
+			syncClock();
+			deadline = 0;
+		};
+	});
+
+	// ---- Saving ----------------------------------------------------------------------------
+	// Progress saves a moment after each change, every 30 s while the clock runs (for the time
+	// left), and when the tab is hidden or the student leaves. Nothing is graded until submit.
+	const SAVE_DELAY = 1500;
+	const RETRY_DELAY = 10_000;
+	let saveState = $state<'saved' | 'saving' | 'error'>('saved');
+	let saveTimer: ReturnType<typeof setTimeout> | undefined;
+	/**
+	 * How a save ended: on the server, failed (retried shortly), or not needed because the page is
+	 * done with this exam (submitted, discarded, overtaken elsewhere, or left).
+	 */
+	type SaveResult = 'saved' | 'failed' | 'closed';
+	let saving: Promise<SaveResult> | null = null;
+	let saveAgain = false;
+	/** Set once the exam is submitted, found closed elsewhere, or the page is left: no more saves. */
+	let closed = false;
+	// Every save says which page sent it, so the server can skip a late older save from this
+	// page and refuse saves from a page another tab or device has overtaken.
+	const tab =
+		typeof crypto.randomUUID === 'function'
+			? crypto.randomUUID()
+			: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+	let seq = 0;
+	const writer = () => ({ tab, seq: ++seq, baseRev: progressRev });
+
+	/** Set while the claim on opening (see onMount) is in flight. */
+	let claiming = false;
+
+	/** This page was overtaken by another tab or device: stop, and let the page say so. */
+	function goStale() {
+		closed = true;
+		clearTimeout(saveTimer);
+		onstale?.(claiming);
+	}
+
+	/** Time left on the clock right now, including a clock that is running. */
+	const liveMs = () => Math.round(deadline ? Math.max(0, deadline - Date.now()) : msLeft);
+
+	function progressNow(): Progress {
+		return {
+			answers: Object.fromEntries(
+				Object.entries(answers).filter((entry): entry is [string, string] => !!entry[1])
+			),
+			flags: [...flags],
+			current,
+			startedSubjects: [...started],
+			timerOn,
+			msLeft: Math.min(liveMs(), examSeconds * 1000)
+		};
+	}
+
+	function scheduleSave(delay = SAVE_DELAY) {
+		clearTimeout(saveTimer);
+		saveTimer = setTimeout(() => saveNow(), delay);
+	}
+
+	/** Save now; resolves 'saved' once the latest progress is on the server. */
+	function saveNow(options: { keepalive?: boolean } = {}): Promise<SaveResult> {
+		clearTimeout(saveTimer);
+		if (closed) return Promise.resolve('closed');
+		if (options.keepalive) {
+			// The page may be closing: send at once rather than wait behind a save in flight. The
+			// server skips whichever of the two is older, and the save in flight is followed by
+			// another one with the latest state, in case this one is lost.
+			if (saving) saveAgain = true;
+			return saveProgress(examId, { ...progressNow(), ...writer() }, options).then(
+				(): SaveResult => 'saved',
+				(error: unknown): SaveResult => {
+					if (closed) return 'closed';
+					if (error instanceof ApiError && error.code === 'progress_stale') {
+						goStale();
+						return 'closed';
+					}
+					// Still open (only hidden): show it and retry like any failed save.
+					saveState = 'error';
+					scheduleSave(RETRY_DELAY);
+					return 'failed';
+				}
+			);
+		}
+		if (saving) {
+			saveAgain = true;
+			return saving;
+		}
+		saveState = 'saving';
+		saving = saveProgress(examId, { ...progressNow(), ...writer() }, options)
+			.then((): SaveResult => {
+				saveState = 'saved';
+				return 'saved';
+			})
+			.catch((error: unknown): SaveResult => {
+				// The page was left, submitted or overtaken while this save was in flight: no
+				// navigation and no retry from here (a submit that fails reopens saving).
+				if (closed) {
+					saveState = 'error';
+					return 'closed';
+				}
+				if (error instanceof ApiError && error.code === 'exam_done') {
+					// Submitted in another tab: its results are what is left to see.
+					closed = true;
+					goto(resolve(`app/exams/${examId}/results`), { replace: true });
+					return 'closed';
+				}
+				if (error instanceof ApiError && error.code === 'exam_abandoned') {
+					closed = true;
+					location.reload();
+					return 'closed';
+				}
+				if (error instanceof ApiError && error.code === 'progress_stale') {
+					goStale();
+					return 'closed';
+				}
+				saveState = 'error';
+				scheduleSave(RETRY_DELAY);
+				return 'failed';
+			})
+			.finally(() => {
+				saving = null;
+				if (saveAgain) {
+					saveAgain = false;
+					if (!closed) saveNow();
+				}
+			});
+		return saving;
+	}
+
+	// Any change to the answers, flags, place or timer setting saves shortly after.
+	let firstRun = true;
+	$effect(() => {
+		void JSON.stringify(answers);
+		void [...flags, ...started];
+		void [current, timerOn];
+		if (firstRun) {
+			firstRun = false;
+			return;
+		}
+		untrack(() => scheduleSave());
+	});
+
+	$effect(() => {
+		if (!clockRunning) return;
+		const every = setInterval(() => saveNow(), 30_000);
+		return () => clearInterval(every);
+	});
+
+	function onvisibilitychange() {
+		syncClock();
+		// The tab is going to the background or closing: send what we have, even if it closes.
+		if (document.visibilityState === 'hidden') saveNow({ keepalive: true });
+		// Back in front: send the latest again, in case the save on the way out was lost.
+		else if (!closed) scheduleSave(0);
+	}
+
+	// Leaving by a link or the back button saves on the way out.
+	beforeNavigate(() => {
+		if (!closed) saveNow({ keepalive: true });
+	});
+	onDestroy(() => {
+		// A save still in flight must not retry, navigate or reload once this page is gone.
+		closed = true;
+		clearTimeout(saveTimer);
+	});
+	// A page opening an exam that was saved before claims it at once, so a tab or device left
+	// open elsewhere stops at its next save instead of overwriting what is done here.
+	onMount(() => {
+		if (progressRev <= 0) return;
+		claiming = true;
+		saveNow().finally(() => (claiming = false));
+	});
+
+	let leaving = $state(false);
+	let leaveFailed = $state(false);
+	const saveNote = $derived(
+		saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved yet' : 'Saved'
+	);
+
+	// ---- Screen reader announcements -----------------------------------------------------------
+	// The save note and the clock are visual only (the clock is not a live region, on purpose), so
+	// changes that matter are announced once: saves starting to fail or working again, and five
+	// minutes and one minute left while the timer is on.
+	let announcement = $state('');
+	let lastSettled: 'saved' | 'error' = 'saved';
+	$effect(() => {
+		if (saveState === 'saving') return; // a retry in flight changes nothing yet
+		if (saveState === 'error' && lastSettled !== 'error') {
+			announcement = 'Your answers are not saved yet. Check your connection.';
+		} else if (saveState === 'saved' && lastSettled === 'error') {
+			announcement = 'Your answers are saved.';
+		}
+		lastSettled = saveState;
+	});
+	const TIME_WARNINGS = [
+		{ seconds: 300, text: 'Five minutes left.' },
+		{ seconds: 60, text: 'One minute left.' }
+	];
+	const warned: number[] = []; // marks already announced (plain: nothing renders from it)
+	$effect(() => {
+		if (!timerOn || timeUp) return;
+		for (const { seconds, text } of TIME_WARNINGS) {
+			// Not on load: an exam resumed with less time left than the mark says nothing for it.
+			if (secondsLeft <= seconds && startSeconds > seconds && !warned.includes(seconds)) {
+				warned.push(seconds);
+				announcement = text;
+			}
+		}
+	});
+
+	async function saveAndLeave() {
+		leaving = true;
+		leaveFailed = false;
+		// Wait out a save in flight, then save the latest.
+		while (saving) await saving;
+		const result = await saveNow();
+		leaving = false;
+		// Closed: the save found the exam submitted, discarded or open elsewhere, and that branch
+		// already moved the page on. Dialog closed: the student pressed Stay while it saved.
+		if (result === 'closed' || !leaveOpen) return;
+		if (result === 'saved') {
+			closed = true;
+			await goto(resolve('app'));
+		} else {
+			leaveFailed = true;
+		}
+	}
+
+	// ---- Submitting ------------------------------------------------------------------------
+	// The page submits by itself when the clock runs out; the server does not enforce time.
+	let submitState = $state<'idle' | 'submitting' | 'done' | 'error'>('idle');
+	let submitError = $state('');
+
+	async function submit(reason: 'submit' | 'time-up') {
+		if (submitState === 'submitting' || submitState === 'done') return;
+		submitState = 'submitting';
+		submitError = '';
+		// No more saves: a save landing after the submit would only be refused.
+		closed = true;
+		clearTimeout(saveTimer);
+		while (saving) await saving;
+		const { answers: final } = progressNow();
+		try {
+			await submitExam(examId, {
+				answers: final,
+				msLeft: timerOn ? Math.min(liveMs(), examSeconds * 1000) : null,
+				reason,
+				tab,
+				baseRev: progressRev
+			});
+			submitState = 'done';
+			// The dashboard and new exam page read the usage and latest result from here.
+			refreshMe().catch(() => {});
+			if (reason === 'submit') {
+				await goto(resolve(`app/exams/${examId}/results`), { replace: true });
+			}
+		} catch (error) {
+			if (error instanceof ApiError && error.code === 'exam_abandoned') {
+				location.reload();
+				return;
+			}
+			if (error instanceof ApiError && error.code === 'progress_stale') {
+				// Another tab or device has newer answers: never grade this page's older ones.
+				submitState = 'idle';
+				goStale();
+				return;
+			}
+			closed = false;
+			submitState = 'error';
+			submitError =
+				error instanceof ApiError
+					? error.message
+					: 'Something went wrong. Your answers are still here, so try again.';
+		}
+	}
+
+	// Time up: submit what is shaded, at once and only once.
+	$effect(() => {
+		if (!timeUp) return;
+		untrack(() => {
+			// The time-up dialog replaces whatever was open.
+			submitOpen = leaveOpen = sheetOpen = false;
+			submit('time-up');
+		});
+	});
+
+	// ---- Actions -------------------------------------------------------------------------
+	function go(index: number) {
+		if (index < 0 || index >= items.length || index === current) return;
+		direction = index > current ? 'next' : 'prev';
+		current = index;
+		view = 'question';
+		sheetOpen = false;
+		if (window.scrollY > 0) window.scrollTo({ top: 0 });
+	}
+
+	function next() {
+		if (onIntro) {
+			started.add(item.subject);
+			// The intro (and its Start button) goes away: put focus on the question instead of
+			// dropping it to the page, so the keys work at once.
+			focusCard();
+		} else go(current + 1);
+	}
+
+	function choose(letter: string) {
+		if (timeUp) return; // answers are final once time is up
+		answers[item.question.id] = letter;
+	}
+
+	function toggleFlag() {
+		if (flags.has(item.question.id)) flags.delete(item.question.id);
+		else flags.add(item.question.id);
+	}
+
+	function openSubject(slug: SubjectSlug) {
+		const s = sections.find((x) => x.slug === slug)!;
+		go((s.items.find((i) => !answers[i.question.id]) ?? s.items[0]).index);
+	}
+
+	const status = (i: ExamItem): BubbleStatus => (answers[i.question.id] ? 'answered' : 'blank');
+	const isFlagged = (i: ExamItem) => flags.has(i.question.id);
+
+	/** The question card: single-letter keys only act while focus is inside it. */
+	let card = $state<HTMLElement>();
+
+	/** After the card re-renders, put focus on an option (by label) or on the card itself. */
+	async function focusCard(label?: string) {
+		await tick();
+		const option = label ? card?.querySelector<HTMLInputElement>(`input[value="${label}"]`) : null;
+		(option ?? card)?.focus({ preventScroll: true });
+	}
+
+	// Keys: 1–5 or A–E choose, N next, P back, F flag, only while focus is inside the question
+	// card, so a stray key press or speech input elsewhere cannot change an answer (WCAG 2.1.4).
+	// → and ← (not character keys) move between questions from anywhere.
+	function onkeydown(event: KeyboardEvent) {
+		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+		if (submitOpen || leaveOpen || timeUp || sheetOpen || onIntro) return;
+		const target = event.target as HTMLElement;
+		if (target.closest('textarea, select, [contenteditable], [role="menu"]')) return;
+		const inCard = !!card?.contains(target);
+		const inRadios =
+			(target instanceof HTMLInputElement && target.type === 'radio') ||
+			!!target.closest('[role="radiogroup"]');
+		const key = event.key.toLowerCase();
+		const letters = item.question.options.map((o) => o.label);
+		const pick = !inCard
+			? undefined
+			: /^[1-9]$/.test(key)
+				? letters[Number(key) - 1]
+				: letters.find((l) => l.toLowerCase() === key);
+
+		if (pick) {
+			choose(pick);
+			focusCard(pick);
+		} else if ((key === 'n' && inCard) || (key === 'arrowright' && !inRadios)) {
+			go(current + 1);
+			if (inCard) focusCard();
+		} else if ((key === 'p' && inCard) || (key === 'arrowleft' && !inRadios)) {
+			go(current - 1);
+			if (inCard) focusCard();
+		} else if (key === 'f' && inCard) toggleFlag();
+		else return;
+		event.preventDefault();
+	}
+</script>
+
+<svelte:window {onkeydown} />
+<!-- Catch up at once when the tab comes back to the front; save when it goes to the back -->
+<svelte:document {onvisibilitychange} />
+
+{#snippet submitButton(className: string)}
+	<Button
+		variant="secondary"
+		class={cn('rounded-full', className)}
+		onclick={() => (submitOpen = true)}
+	>
+		Submit exam
+	</Button>
+{/snippet}
+
+<div class="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
+	<p class="sr-only" aria-live="polite">{announcement}</p>
+	<!-- Top bar: exam name, subjects, clock -->
+	<header
+		class="sticky top-0 z-30 flex-none bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-md"
+	>
+		<div class="mx-auto flex h-16 max-w-[1440px] items-center gap-2.5 px-4 lg:px-6">
+			<Logo size={34} />
+			<!-- With one subject there is no subject switcher in the middle, so the title fills the gap -->
+			<div class={cn('min-w-0 flex-1', sections.length > 1 && 'md:flex-none')}>
+				<p class="truncate text-sm font-semibold tracking-[-0.01em]">{title}</p>
+				<p class="truncate text-xs text-muted-foreground">{section.name}</p>
+			</div>
+			{#if sections.length > 1}
+				<Segmented
+					class="mx-auto hidden md:inline-flex"
+					label="Subjects"
+					options={subjectOptions}
+					value={item.subject}
+					onchange={openSubject}
+				/>
+			{/if}
+			<ExamTimer bind:on={timerOn} {secondsLeft} {totalSeconds} />
+			<Button
+				variant="ghost"
+				class="h-11 rounded-full px-3 max-sm:w-11"
+				onclick={() => (leaveOpen = true)}
+				aria-label="Save and leave"
+			>
+				<LogOut data-icon="inline-start" />
+				<span class="hidden sm:inline">Save and leave</span>
+			</Button>
+		</div>
+		{#if sections.length > 1}
+			<div class="overflow-x-auto px-4 pb-2.5 md:hidden">
+				<Segmented
+					stretch
+					label="Subjects"
+					options={subjectOptions}
+					value={item.subject}
+					onchange={openSubject}
+				/>
+			</div>
+		{/if}
+	</header>
+
+	<div
+		class="mx-auto grid w-full max-w-[1440px] flex-1 gap-4 px-4 pt-2 pb-[calc(5.75rem+env(safe-area-inset-bottom))] lg:min-h-0 lg:grid-cols-[minmax(0,1fr)_19rem] lg:grid-rows-[minmax(0,1fr)] lg:px-6 lg:pb-5"
+	>
+		<main class="min-w-0 lg:min-h-0">
+			<!-- Inside main, so screen readers find it in a landmark -->
+			<h1 class="sr-only">{title}</h1>
+			{#if onIntro}
+				{@const done = section.items.filter((i) => answers[i.question.id]).length}
+				<!-- Subject intro: the clock waits until Start. Below laptop width on a short screen
+				     (a phone held sideways) it turns into two columns and drops its Start button (the
+				     footer has one) so it fits above the fixed footer; see <style>. On laptops it
+				     scrolls inside its card when the window is short. -->
+				<section
+					class="intro reveal card-surface flex flex-col items-start gap-6 p-6 sm:p-8 lg:h-full lg:justify-center lg:overflow-y-auto lg:px-12"
+					aria-label="{section.name}: before you start"
+				>
+					<h2
+						id="intro-title"
+						class="flex items-center gap-3 text-[clamp(1.75rem,1.4rem+1.6vw,2.5rem)] leading-tight font-semibold tracking-[-0.035em] text-balance"
+					>
+						<span class="size-3 flex-none rounded-full" style:background={section.color}></span>
+						{done ? `Continue ${section.name}` : section.name}
+					</h2>
+					<dl class="intro-facts flex flex-wrap gap-x-10 gap-y-4">
+						<div>
+							<dt class="text-xs text-muted-foreground">Subject</dt>
+							<dd class="text-2xl font-semibold tracking-[-0.03em] tabular">
+								{sections.indexOf(section) + 1} of {sections.length}
+							</dd>
+						</div>
+						<div>
+							<dt class="text-xs text-muted-foreground">Questions</dt>
+							<dd class="text-2xl font-semibold tracking-[-0.03em] tabular">
+								{done ? `${section.items.length - done} left` : section.items.length}
+							</dd>
+						</div>
+						<div>
+							<dt class="text-xs text-muted-foreground">
+								{!timerOn ? 'Timer' : resuming ? 'Time left' : 'Time for this subject'}
+							</dt>
+							<dd class="text-2xl font-semibold tracking-[-0.03em] tabular">
+								{#if !timerOn}Off{:else if resuming}{Math.ceil(secondsLeft / 60)} min{:else}About
+									{section.minutes} min{/if}
+							</dd>
+						</div>
+					</dl>
+					<div class="intro-notes flex max-w-[52ch] flex-col gap-3">
+						<ul class="flex flex-col gap-1.5 text-sm text-muted-foreground">
+							<li>Shade one bubble per question. You can change it until you submit.</li>
+							<li>Flag a question to find it again on the answer sheet.</li>
+							<li>
+								{timerOn
+									? 'The clock runs only after you press Start.'
+									: 'No time limit. Take the time you need.'}
+							</li>
+							<li class="hidden pointer-fine:list-item">
+								Keys, while a question has focus: number or letter keys choose, N next, P back, F
+								flag.
+							</li>
+						</ul>
+					</div>
+					<Button class="intro-start h-12 rounded-full px-6 text-[15px]" onclick={next}>
+						{done ? 'Continue' : 'Start'}
+						{section.short}
+						<ArrowRight data-icon="inline-end" />
+					</Button>
+				</section>
+			{:else}
+				<div
+					class={cn(
+						'flex flex-col gap-3 lg:h-full',
+						item.passage &&
+							'md:grid md:grid-cols-2 md:items-start md:gap-4 lg:grid-rows-[minmax(0,1fr)] lg:items-stretch'
+					)}
+				>
+					{#if item.passage}
+						<div class="md:hidden">
+							<Segmented
+								stretch
+								label="Show"
+								options={[
+									{ value: 'passage', label: 'Passage' },
+									{ value: 'question', label: 'Question' }
+								]}
+								bind:value={view}
+							/>
+						</div>
+						<section
+							class={cn(
+								'card-surface p-5 sm:p-6 md:sticky md:top-20 md:max-h-[calc(100dvh-10.5rem)] md:overflow-y-auto lg:static lg:h-full lg:max-h-none',
+								view !== 'passage' && 'max-md:hidden'
+							)}
+							aria-label="Reading passage"
+						>
+							<PassagePanel passage={item.passage} note={passageNote} />
+						</section>
+					{/if}
+
+					<!-- Focusable (not in the tab order) so focus can rest on it between questions -->
+					<section
+						bind:this={card}
+						tabindex="-1"
+						class={cn(
+							'card-surface flex flex-col outline-none focus-visible:ring-2 focus-visible:ring-ring lg:h-full lg:min-h-0',
+							item.passage && view !== 'question' && 'max-md:hidden'
+						)}
+						aria-labelledby="q-stem"
+					>
+						<div class="flex items-center gap-2 px-5 pt-3 sm:px-6">
+							<span class="size-2 rounded-full" style:background={section.color}></span>
+							<p class="text-sm text-muted-foreground" aria-live="polite">
+								<span class="sr-only">{section.name},</span>
+								Question <span class="font-semibold text-foreground tabular">{item.n}</span> of
+								{items.length}
+							</p>
+							<button
+								type="button"
+								class={cn(
+									'-mr-2 ml-auto flex h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors duration-150',
+									flagged
+										? 'bg-warning-soft text-warning'
+										: 'text-muted-foreground hover:bg-muted hover:text-foreground'
+								)}
+								aria-pressed={flagged}
+								onclick={toggleFlag}
+							>
+								<Flag class={cn('size-4', flagged && 'fill-current')} aria-hidden="true" />
+								{flagged ? 'Flagged' : 'Flag'}
+							</button>
+						</div>
+
+						{#key item.index}
+							<div
+								class={cn(
+									'flex flex-col gap-5 px-5 pt-2 pb-5 sm:px-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto',
+									direction === 'next' ? 'animate-slide-next' : 'animate-slide-prev'
+								)}
+							>
+								<QuestionStem question={item.question} id="q-stem" priority />
+								<fieldset class="flex flex-col gap-2">
+									<legend class="sr-only">Choose an answer</legend>
+									{#each item.question.options as option, i (option.label)}
+										<OptionBubble
+											name="answer-{item.question.id}"
+											letter={option.label}
+											text={option.text}
+											checked={answers[item.question.id] === option.label}
+											disabled={timeUp}
+											onselect={() => choose(option.label)}
+											shortcut={String(i + 1)}
+										/>
+									{/each}
+								</fieldset>
+								{#if isLast}
+									<p class="text-sm text-muted-foreground">
+										That was the last question. Check your answer sheet, then submit.
+									</p>
+								{/if}
+							</div>
+						{/key}
+
+						<!-- Laptop and up: Back and Next at the bottom of the card. The button that becomes
+						     disabled (Back on the first question, Next on the last) would drop focus to the
+						     page and stop the keys, so focus moves to the card instead. -->
+						<footer
+							class="hidden flex-none items-center gap-3 border-t border-border px-6 py-3 lg:flex"
+						>
+							<Button
+								variant="secondary"
+								class="h-11 rounded-full px-4"
+								onclick={() => {
+									go(current - 1);
+									if (current === 0) focusCard();
+								}}
+								disabled={current === 0}
+							>
+								<ArrowLeft data-icon="inline-start" /> Back
+							</Button>
+							<p class="mx-auto hidden text-xs text-muted-foreground xl:block">
+								Keys: 1–{item.question.options.length} choose · N next · P back · F flag
+							</p>
+							<Button
+								class="ml-auto h-11 rounded-full px-5"
+								onclick={() => {
+									go(current + 1);
+									if (isLast) focusCard();
+								}}
+								disabled={isLast}
+							>
+								Next <ArrowRight data-icon="inline-end" />
+							</Button>
+						</footer>
+					</section>
+				</div>
+			{/if}
+		</main>
+
+		<!-- Laptop and up: answer sheet in a side column; Submit at its top, away from Next -->
+		<aside
+			class="card-surface hidden min-h-0 flex-col gap-3 p-4 lg:flex"
+			aria-label="Answer sheet and submit"
+		>
+			<div class="flex items-center justify-between gap-2 px-0.5">
+				<div>
+					<h2 class="text-sm font-semibold">Answer sheet</h2>
+					<p class="text-xs text-muted-foreground tabular">
+						{answeredCount} of {items.length} answered{flags.size ? ` · ${flags.size} flagged` : ''}
+						·
+						<span class={cn(saveState === 'error' && 'text-destructive')}>{saveNote}</span>
+					</p>
+				</div>
+				{@render submitButton('h-10 px-4')}
+			</div>
+			<div class="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pt-1">
+				<AnswerSheet {sections} {current} {status} flagged={isFlagged} onjump={go} />
+			</div>
+		</aside>
+	</div>
+
+	<!-- Phones and tablets: Back, answer sheet, Next fixed within thumb reach -->
+	<nav
+		class="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
+		aria-label="Questions"
+	>
+		<div class="mx-auto flex max-w-2xl items-center gap-2 px-3 py-2.5">
+			<Button
+				variant="secondary"
+				class="h-12 rounded-full px-4 max-[379px]:w-12 max-[379px]:px-0"
+				onclick={() => go(current - 1)}
+				disabled={current === 0}
+				aria-label="Back"
+			>
+				<ArrowLeft data-icon="inline-start" />
+				<span class="max-[379px]:hidden">Back</span>
+			</Button>
+			<Button
+				variant="ghost"
+				class="h-12 min-w-0 flex-1 rounded-full text-sm font-semibold tabular"
+				onclick={() => (sheetOpen = true)}
+			>
+				<span class="h-3.5 w-5 rounded-[50%] bg-foreground" aria-hidden="true"></span>
+				<span class="sr-only">Answer sheet,</span>
+				{answeredCount} / {items.length}
+				<span class="sr-only">answered</span>
+			</Button>
+			<Button class="h-12 rounded-full px-5" onclick={next} disabled={isLast && !onIntro}>
+				{onIntro ? 'Start' : 'Next'}
+				<ArrowRight data-icon="inline-end" />
+			</Button>
+		</div>
+	</nav>
+</div>
+
+<!-- Phones and tablets: the answer sheet as a bottom sheet -->
+<Modal
+	bind:open={sheetOpen}
+	variant="sheet"
+	title="Answer sheet"
+	description="{answeredCount} of {items.length} answered{flags.size
+		? ` · ${flags.size} flagged`
+		: ''} · {saveNote}. Tap a number to go there."
+	class="gap-3 px-4 pt-5 lg:hidden"
+>
+	<div class="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pt-1">
+		<AnswerSheet {sections} {current} {status} flagged={isFlagged} onjump={go} />
+	</div>
+	{@render submitButton('h-12 w-full')}
+</Modal>
+
+<!-- D1 Submit -->
+<Modal
+	bind:open={submitOpen}
+	title="Submit your exam?"
+	description={unanswered
+		? `You have ${unanswered} unanswered question${unanswered === 1 ? '' : 's'}. Once you submit, you can't change your answers.`
+		: "You answered every question. Once you submit, you can't change your answers."}
+>
+	{#if submitState === 'error' && !timeUp}
+		<p class="text-sm text-destructive" role="alert">{submitError}</p>
+	{/if}
+	{#snippet actions()}
+		<Button
+			variant="outline"
+			class="h-11 rounded-full px-5"
+			onclick={() => (submitOpen = false)}
+			disabled={submitState === 'submitting'}
+		>
+			Keep going
+		</Button>
+		<Button
+			class="h-11 rounded-full px-5"
+			onclick={() => submit('submit')}
+			disabled={submitState === 'submitting'}
+		>
+			{submitState === 'submitting'
+				? 'Submitting…'
+				: submitState === 'error'
+					? 'Try again'
+					: 'Submit'}
+		</Button>
+	{/snippet}
+</Modal>
+
+<!-- D2 Save and leave -->
+<Modal
+	bind:open={leaveOpen}
+	title="Save and leave?"
+	description="Your answers and time left are saved. Continue this exam from your dashboard."
+>
+	{#if leaveFailed}
+		<p class="text-sm text-destructive" role="alert">
+			We couldn't save just now. Check your connection and try again, or leave anyway and lose the
+			last few changes.
+		</p>
+	{/if}
+	{#snippet actions()}
+		<Button variant="outline" class="h-11 rounded-full px-5" onclick={() => (leaveOpen = false)}>
+			Stay
+		</Button>
+		{#if leaveFailed}
+			<Button variant="outline" class="h-11 rounded-full px-5" href={resolve('app')}>
+				Leave anyway
+			</Button>
+		{/if}
+		<Button class="h-11 rounded-full px-5" onclick={saveAndLeave} disabled={leaving}>
+			{leaving ? 'Saving…' : leaveFailed ? 'Try again' : 'Leave'}
+		</Button>
+	{/snippet}
+</Modal>
+
+<!-- D3 Time's up -->
+<Modal
+	open={timeUp}
+	dismissable={false}
+	title="Time's up"
+	description={submitState === 'done'
+		? `Your answers were submitted. You answered ${answeredCount} of ${items.length} questions.`
+		: `Submitting your answers. You answered ${answeredCount} of ${items.length} questions.`}
+>
+	{#if submitState === 'error'}
+		<p class="text-sm text-destructive" role="alert">{submitError}</p>
+	{/if}
+	{#snippet actions()}
+		{#if submitState === 'error'}
+			<Button class="h-11 rounded-full px-5" onclick={() => submit('time-up')}>Try again</Button>
+		{:else if submitState === 'done'}
+			<Button class="h-11 rounded-full px-5" href={resolve(`app/exams/${examId}/results`)}>
+				See results <ArrowRight data-icon="inline-end" />
+			</Button>
+		{:else}
+			<Button class="h-11 rounded-full px-5" disabled>Submitting…</Button>
+		{/if}
+	{/snippet}
+</Modal>
+
+<style>
+	/* A phone held sideways (short, below laptop width): the intro goes two columns and hides
+	   its own Start button (the footer has one), so all of it fits above the fixed footer.
+	   Scoped selectors outrank the Tailwind utilities they override. */
+	@media (max-height: 30rem) and (max-width: 63.999rem) {
+		.intro {
+			display: grid;
+			grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);
+			align-items: start;
+			gap: 0.75rem 2rem;
+			padding: 1rem 1.25rem;
+		}
+		.intro h2 {
+			font-size: 1.5rem;
+		}
+		.intro-facts {
+			column-gap: 1.5rem;
+		}
+		.intro-facts dd {
+			font-size: 1.25rem;
+			line-height: 1.75rem;
+		}
+		.intro-notes {
+			grid-column: 2;
+			grid-row: 1 / span 2;
+		}
+		.intro :global(.intro-start) {
+			display: none;
+		}
+	}
+</style>

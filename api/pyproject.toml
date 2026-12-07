@@ -1,0 +1,54 @@
+[project]
+name = "oplan-api"
+version = "0.1.0"
+description = "Oplan Aral backend: FastAPI app for mock exams"
+readme = "README.md"
+requires-python = ">=3.14,<3.15"
+dependencies = [
+    "alembic>=1.17",
+    "fastapi>=0.120",
+    "httpx>=0.28",
+    "pillow>=12",
+    "psycopg[binary]>=3.2.12",
+    "pydantic>=2.12",
+    "pydantic-settings>=2.11",
+    "pyjwt[crypto]>=2.10",
+    "sqlalchemy>=2.0.44",
+    "tzdata>=2025.2",
+    "uvicorn[standard]>=0.38",
+]
+
+[project.scripts]
+oplan-load = "oplan_api.loader.__main__:main"
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18.0",
+    "pytest>=8.4",
+    "ruff>=0.14",
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.12"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "RUF", "N", "ANN"]
+ignore = ["ANN401"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["ANN"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
+pythonVersion = "3.14"

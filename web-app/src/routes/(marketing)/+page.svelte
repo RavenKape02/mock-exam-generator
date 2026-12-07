@@ -1,320 +1,242 @@
+<!--
+	The public landing page ("Chalk Dust Settles", design/landing/design-package.md).
+	The landing colour tokens live on the page root and inherit into every landing component.
+	The hero and the closing band are always dark (board world); every section between them uses
+	the app's light/dark tokens. Copy comes from lib/components/marketing/landing/content.ts.
+	html/body are shared, so the sideways-scroll guard (overflow-x: clip) sits on the page root.
+-->
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import ArrowRight from '@lucide/svelte/icons/arrow-right';
-	import Bloom from '#lib/components/brand/Bloom.svelte';
 	import Logo from '#lib/components/brand/Logo.svelte';
-	import TryQuestion from '#lib/components/marketing/TryQuestion.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
+	import ClosingCta from '#lib/components/marketing/landing/ClosingCta.svelte';
+	import { CTA } from '#lib/components/marketing/landing/content.js';
+	import EnvironmentLayer from '#lib/components/marketing/landing/EnvironmentLayer.svelte';
+	import Faq from '#lib/components/marketing/landing/Faq.svelte';
+	import HowItWorks from '#lib/components/marketing/landing/HowItWorks.svelte';
+	import LandingFooter from '#lib/components/marketing/landing/LandingFooter.svelte';
+	import OvalStrip from '#lib/components/marketing/landing/OvalStrip.svelte';
+	import ScrubHero from '#lib/components/marketing/landing/ScrubHero.svelte';
+	import TryQuestionSheet from '#lib/components/marketing/landing/TryQuestionSheet.svelte';
+	import WhatsInside from '#lib/components/marketing/landing/WhatsInside.svelte';
+	import WhyDifferent from '#lib/components/marketing/landing/WhyDifferent.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { EXAM_SUBJECTS, SUBJECTS } from '#lib/data/mock.js';
 
-	const steps = [
-		{
-			title: 'Pick your exam and question count',
-			text: 'A full UPCAT mock exam or just one subject, with 10 to 60 questions per subject. Every question is one you have not seen yet.'
-		},
-		{
-			title: 'Take it like the real test',
-			text: 'Shade your answers on an answer sheet, with a timer you can turn off. Save and finish later if you need to.'
-		},
-		{
-			title: 'See your weak topics',
-			text: 'Get your score per subject and per topic. Your next exam leans on the topics you missed.'
-		}
+	const BOARD = '#18382D';
+
+	/**
+	 * Dark mode only, scoped to the landing root: the app's near-black ground becomes a deep board
+	 * green (between --board-scrim and the app's #101714), and the surfaces sit a visible green
+	 * step above it instead of grey. Muted text is chalk-muted: 8.7:1 on the ground and 7.1:1 on
+	 * cards (AA). Every section between the hero and the footer, the footer and the header's paper
+	 * backdrop read these, so there is one ground from the hero's ledge down. The header's board
+	 * remap ([data-board], below) is set on the header itself, so it still wins over the hero.
+	 */
+	const DARK_GROUND = [
+		'dark:[--background:#0f201a]',
+		'dark:[--card:#163127]',
+		'dark:[--popover:#1a372c]',
+		'dark:[--secondary:#1c392e]',
+		'dark:[--muted:#1a352b]',
+		'dark:[--muted-foreground:#a9bfb4]',
+		'dark:[--accent:#1d3d30]',
+		'dark:[--brand-soft:#1d3d30]',
+		'dark:[--border:#264536]',
+		'dark:[--input:#30503f]'
 	];
 
-	// The steps form one answer-sheet strip: row n has n bubbles shaded, filled in reading order.
-	// Where the browser supports scroll timelines, each bubble shades in as it scrolls into view;
-	// elsewhere they shade in one after another on load.
-	const bubbleOrder = (row: number, bubble: number) => (row * (row + 1)) / 2 + bubble;
+	/**
+	 * Header attachment: data-board is set while the header sits over the hero (light-on-board
+	 * styling), and the browser chrome colour follows. It flips to paper early once the hero's
+	 * copy ([data-hero-copy], whichever layout is showing) slides up under the header, so the
+	 * leaving headline never runs into the wordmark. Scroll position is read in a rAF (Lenis
+	 * drives native scroll, so plain scroll events still fire); no wheel handlers. Delta-gated:
+	 * the DOM is written only when the answer flips.
+	 */
+	function followBoard(header: HTMLElement) {
+		const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
+		const saved = metas.map((m) => m.content);
+		const root = header.parentElement;
+		let frame = 0;
+		let last: boolean | undefined;
 
-	const upcat = EXAM_SUBJECTS.UPCAT.map((slug) => SUBJECTS[slug]);
-	const pshs = EXAM_SUBJECTS['PSHS NCE'].map((slug) => SUBJECTS[slug]);
+		const measure = () => {
+			frame = 0;
+			const hero = document.getElementById('top');
+			let next = hero ? hero.getBoundingClientRect().bottom > 40 : false;
+			if (next && hero) {
+				const edge = header.getBoundingClientRect().bottom;
+				for (const el of hero.querySelectorAll('[data-hero-copy]')) {
+					const r = el.getBoundingClientRect();
+					if (r.height > 0 && r.top < edge) next = false;
+				}
+			}
+			if (next === last) return;
+			last = next;
+			header.toggleAttribute('data-board', next);
+			// Off the board, the chrome follows the landing's own ground (green in dark mode).
+			const ground = root ? getComputedStyle(root).backgroundColor : '';
+			metas.forEach((m, i) => (m.content = next ? BOARD : ground || saved[i]));
+		};
+		const queue = () => {
+			if (!frame) frame = requestAnimationFrame(measure);
+		};
+
+		measure();
+		window.addEventListener('scroll', queue, { passive: true });
+		window.addEventListener('resize', queue, { passive: true });
+		return () => {
+			cancelAnimationFrame(frame);
+			window.removeEventListener('scroll', queue);
+			window.removeEventListener('resize', queue);
+			metas.forEach((m, i) => (m.content = saved[i]));
+		};
+	}
+
+	function skipToMain() {
+		document.getElementById('main')?.focus({ preventScroll: true });
+	}
 </script>
 
 <svelte:head>
-	<title>Oplan Aral · Free UPCAT mock exams</title>
+	<title>Oplan Aral · Free college and high school entrance mock exams</title>
 	<meta
 		name="description"
-		content="Free UPCAT mock exams for Filipino students. Each exam uses questions you haven't seen, and the next one gives you more of your weak topics. PSHS NCE coming soon."
+		content="Free college and high school entrance mock exams for Filipino students. Each exam uses questions you haven't seen, and the next one gives you more of your weak topics."
 	/>
+	<meta name="theme-color" content={BOARD} />
 </svelte:head>
 
-<div class="min-h-dvh bg-background">
-	<header
-		class="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:px-6 lg:px-8"
+<div class={['landing isolate min-h-dvh bg-background text-foreground', DARK_GROUND]}>
+	<EnvironmentLayer />
+
+	<a
+		href="#main"
+		onclick={skipToMain}
+		class="skip sr-only z-50 rounded-full px-5 focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:inline-flex focus:min-h-11 focus:items-center"
 	>
-		<a href={resolve('')} class="-m-1 rounded-xl p-1" aria-label="Oplan Aral home">
-			<Logo wordmark size={32} />
-		</a>
-		<nav aria-label="Account" class="flex items-center gap-1.5">
-			<Button
-				href={resolve('login')}
-				variant="ghost"
-				class="h-11 rounded-full px-4 text-[0.9375rem]"
-			>
-				Log in
-			</Button>
-			<Button
-				href={resolve('signup')}
-				class="hidden h-11 rounded-full px-5 text-[0.9375rem] min-[360px]:inline-flex"
-			>
-				Sign up
-			</Button>
-		</nav>
+		Skip to content
+	</a>
+
+	<header class="site-header fixed inset-x-0 top-0 z-40" data-board {@attach followBoard}>
+		<div
+			class="layer paper-layer border-b bg-background/85 backdrop-blur-md"
+			aria-hidden="true"
+		></div>
+		<div
+			class="relative mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-foreground sm:px-6 lg:px-8"
+		>
+			<a href={resolve('')} class="-m-1 rounded-xl p-1" aria-label="Oplan Aral home">
+				<Logo wordmark size={32} />
+			</a>
+			<nav aria-label="Account" class="flex items-center gap-1.5">
+				<Button
+					href={resolve('login')}
+					variant="ghost"
+					class="h-11 rounded-full px-4 text-[0.9375rem]"
+				>
+					{CTA.logIn}
+				</Button>
+				<Button
+					href={resolve('signup')}
+					class="hidden h-11 rounded-full px-5 text-[0.9375rem] min-[360px]:inline-flex"
+				>
+					{CTA.signUp}
+				</Button>
+			</nav>
+		</div>
 	</header>
 
-	<main
-		class="mx-auto max-w-[1440px] px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-8"
-	>
-		<!-- First viewport: the promise and its action, then a real question to answer -->
-		<section
-			aria-labelledby="hero-title"
-			class="relative overflow-hidden rounded-[28px] bg-(image:--hero-gradient) px-5 pt-9 pb-5 sm:px-8 sm:pt-12 sm:pb-8 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center lg:gap-10 lg:px-12 lg:py-12 xl:px-16"
-		>
-			<div class="relative z-10 flex max-w-xl flex-col items-start gap-5">
-				<h1
-					id="hero-title"
-					class="reveal text-[clamp(2.1rem,6.4vw,3.75rem)] leading-[1.04] font-semibold tracking-[-0.04em] text-balance"
-					style="--i: 0"
-				>
-					Free UPCAT mock exams that find your weak spots.
-				</h1>
-				<p
-					class="reveal max-w-[34rem] text-base leading-relaxed text-pretty text-foreground/75 sm:text-lg"
-					style="--i: 1"
-				>
-					Every exam is built fresh from a hand-checked question bank, using questions you haven't
-					seen yet. Then the next one leans on the topics you missed. PSHS NCE is coming soon.
-				</p>
-				<div class="reveal flex flex-wrap items-center gap-2.5" style="--i: 2">
-					<Button
-						href={resolve('signup')}
-						class="h-12 rounded-full px-6 text-base shadow-lift transition-[background-color,translate,box-shadow] duration-150 ease-spring hover:-translate-y-px"
-					>
-						Sign up free
-						<ArrowRight data-icon="inline-end" />
-					</Button>
-					<Button
-						href={resolve('login')}
-						variant="ghost"
-						class="h-12 rounded-full bg-card/70 px-6 text-base hover:bg-card"
-					>
-						Log in
-					</Button>
-				</div>
-			</div>
+	<main id="main" tabindex="-1" class="outline-none">
+		<ScrubHero />
 
-			<div class="relative mt-6 lg:mt-0">
-				<div
-					class="reveal pointer-events-none relative -mb-14 ml-auto w-[82%] max-w-[26rem] sm:-mb-24 lg:absolute lg:-top-16 lg:-right-16 lg:mb-0 lg:w-[80%] lg:max-w-none"
-					style="--i: 3"
-					aria-hidden="true"
-				>
-					<enhanced:img
-						src="#lib/assets/art/hero.png"
-						sizes="(min-width: 1024px) 560px, 82vw"
-						alt=""
-						fetchpriority="high"
-						class="h-auto w-full"
-					/>
-				</div>
-				<div class="reveal relative lg:mt-28 lg:mr-[14%]" style="--i: 4">
-					<TryQuestion />
-				</div>
-			</div>
-		</section>
-
-		<!-- How it works -->
-		<section
-			aria-labelledby="how-title"
-			class="mx-auto mt-16 grid max-w-[1200px] gap-6 px-2 sm:mt-24 sm:px-0 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,2fr)] lg:gap-12"
-		>
-			<div class="flex flex-col gap-3 lg:pt-6">
-				<h2
-					id="how-title"
-					class="text-[clamp(1.6rem,3.6vw,2.25rem)] leading-tight font-semibold tracking-[-0.03em] text-balance"
-				>
-					How it works
-				</h2>
-				<p class="max-w-md leading-relaxed text-pretty text-muted-foreground">
-					It feels like the real test. Then it tells you what to practise next.
-				</p>
-			</div>
-			<!-- One answer-sheet strip: numbered rows, each shading one more bubble than the last -->
-			<ol class="card-surface flex flex-col divide-y">
-				{#each steps as step, i (step.title)}
-					<li
-						class="grid grid-cols-[2rem_auto] items-center gap-x-3 gap-y-3 px-5 py-5 sm:grid-cols-[2.25rem_auto_minmax(0,1fr)] sm:items-start sm:gap-x-7 sm:px-7 sm:py-6"
-					>
-						<span
-							class="text-lg leading-none font-semibold text-muted-foreground tabular sm:pt-1.5"
-							aria-hidden="true"
-						>
-							{i + 1}.
-						</span>
-						<span class="flex gap-2 sm:pt-0.5" aria-hidden="true">
-							{#each [0, 1, 2] as b (b)}
-								<span class="relative h-7 w-10 rounded-[50%] border-[1.5px] border-foreground/30">
-									{#if b <= i}
-										<span
-											class="absolute -inset-px animate-fill rounded-[50%] bg-brand motion-reduce:animate-none"
-											style:animation-delay="{200 + bubbleOrder(i, b) * 110}ms"
-											style:animation-fill-mode="backwards"
-											style:animation-timeline="view()"
-											style:animation-range="cover {20 + b * 5}% cover {26 + b * 5}%"
-										></span>
-									{/if}
-								</span>
-							{/each}
-						</span>
-						<div class="col-span-2 flex max-w-[36rem] flex-col gap-1.5 sm:col-span-1">
-							<h3 class="text-lg leading-snug font-semibold tracking-[-0.02em] text-balance">
-								<span class="sr-only">Step {i + 1}:</span>
-								{step.title}
-							</h3>
-							<p class="text-[0.9375rem] leading-relaxed text-pretty text-muted-foreground">
-								{step.text}
-							</p>
-						</div>
-					</li>
-				{/each}
-			</ol>
-		</section>
-
-		<!-- What's inside -->
-		<section
-			aria-labelledby="inside-title"
-			class="mx-auto mt-16 flex max-w-[1200px] flex-col gap-6 px-2 sm:mt-24 sm:px-0"
-		>
-			<div class="flex flex-col gap-3">
-				<h2
-					id="inside-title"
-					class="text-[clamp(1.6rem,3.6vw,2.25rem)] leading-tight font-semibold tracking-[-0.03em] text-balance"
-				>
-					What's inside
-				</h2>
-				<p class="max-w-xl leading-relaxed text-pretty text-muted-foreground">
-					Two entrance exams with four subjects each. A full mock exam has 60 questions per subject,
-					and you can do up to 1,200 questions a day.
-				</p>
-			</div>
-
-			<div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-				<article class="card-surface flex flex-col gap-4 p-5 sm:p-6">
-					<div class="flex items-center justify-between gap-3">
-						<h3 class="text-xl font-semibold tracking-[-0.02em]">UPCAT</h3>
-						<Badge>Open now</Badge>
-					</div>
-					<p class="text-sm leading-relaxed text-muted-foreground">
-						For Grade 12 students. Questions come from a hand-checked bank and are tagged by topic.
-					</p>
-					<ul class="flex flex-col divide-y">
-						{#each upcat as subject (subject.slug)}
-							<li class="flex min-h-11 items-center gap-3 py-2 text-[0.9375rem]">
-								<span
-									class="size-2.5 shrink-0 rounded-full"
-									style:background-color={subject.color}
-									aria-hidden="true"
-								></span>
-								{subject.name}
-							</li>
-						{/each}
-					</ul>
-				</article>
-
-				<article
-					class="flex flex-col gap-4 rounded-[var(--radius-card)] border border-dashed border-input p-5 sm:p-6"
-				>
-					<div class="flex items-center justify-between gap-3">
-						<h3 class="text-xl font-semibold tracking-[-0.02em]">PSHS NCE</h3>
-						<Badge variant="secondary">Coming soon</Badge>
-					</div>
-					<p class="text-sm leading-relaxed text-muted-foreground">
-						For Grade 6 pupils. Its question bank is still being prepared, so these exams are not
-						open yet.
-					</p>
-					<ul class="flex flex-col divide-y text-muted-foreground">
-						{#each pshs as subject (subject.slug)}
-							<li class="flex min-h-11 items-center gap-3 py-2 text-[0.9375rem]">
-								<span
-									class="size-2.5 shrink-0 rounded-full opacity-60"
-									style:background-color={subject.color}
-									aria-hidden="true"
-								></span>
-								{subject.name}
-							</li>
-						{/each}
-					</ul>
-				</article>
-			</div>
-		</section>
-
-		<!-- Closing call to action -->
-		<section
-			aria-labelledby="cta-title"
-			class="relative mx-auto mt-16 max-w-[1200px] overflow-hidden rounded-[28px] bg-(image:--hero-gradient) px-6 pt-10 pb-36 sm:mt-24 sm:px-10 sm:py-14"
-		>
-			<div class="relative z-10 flex max-w-lg flex-col items-start gap-4">
-				<h2
-					id="cta-title"
-					class="text-[clamp(1.6rem,3.6vw,2.25rem)] leading-tight font-semibold tracking-[-0.03em] text-balance"
-				>
-					Your first mock exam is free. So is every one after it.
-				</h2>
-				<p class="leading-relaxed text-pretty text-foreground/75">
-					Sign up with just your email and a password.
-				</p>
-				<div class="flex flex-wrap items-center gap-2.5">
-					<Button href={resolve('signup')} class="h-12 rounded-full px-6 text-base">
-						Sign up free
-						<ArrowRight data-icon="inline-end" />
-					</Button>
-					<Button
-						href={resolve('login')}
-						variant="ghost"
-						class="h-12 rounded-full bg-card/70 px-6 text-base hover:bg-card"
-					>
-						Log in
-					</Button>
-				</div>
-			</div>
-			<Bloom
-				size={150}
-				spin
-				class="absolute -right-6 -bottom-10 sm:top-1/2 sm:right-12 sm:bottom-auto sm:-translate-y-1/2"
-			/>
-			<Bloom
-				size={56}
-				hue="chalk"
-				class="absolute right-36 bottom-6 sm:top-10 sm:right-56 sm:bottom-auto"
-			/>
-		</section>
-
-		<footer
-			class="mx-auto mt-16 flex max-w-[1200px] flex-col gap-5 border-t px-2 pt-8 text-sm text-muted-foreground sm:flex-row sm:items-start sm:justify-between sm:px-0"
-		>
-			<div class="flex flex-col gap-3">
-				<Logo wordmark size={28} />
-				<p class="max-w-sm leading-relaxed">
-					Free UPCAT and PSHS NCE mock exams for Filipino students. Not affiliated with UP, PSHS or
-					DOST.
-				</p>
-			</div>
-			<nav aria-label="Footer" class="-ml-3 flex gap-1 sm:ml-0">
-				<a
-					href={resolve('login')}
-					class="inline-flex min-h-11 items-center rounded-md px-3 hover:text-foreground"
-				>
-					Log in
-				</a>
-				<a
-					href={resolve('signup')}
-					class="inline-flex min-h-11 items-center rounded-md px-3 hover:text-foreground"
-				>
-					Sign up
-				</a>
-			</nav>
-		</footer>
+		<div class="gutter mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+			<TryQuestionSheet class="bg-transparent px-0 sm:px-0" />
+			<HowItWorks />
+			<WhyDifferent />
+			<WhatsInside />
+			<Faq />
+			<ClosingCta class="mt-8" />
+		</div>
 	</main>
+
+	<div class="gutter mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+		<LandingFooter class="mt-16" />
+	</div>
+
+	<OvalStrip />
 </div>
+
+<style>
+	.landing {
+		--board: #18382d;
+		--board-scrim: #0f241d;
+		--board-panel: #21473a;
+		--chalk: #edf2ef;
+		--chalk-muted: #a9bfb4;
+		--chalk-yellow: #f2d06b;
+		--lit-green: #4cc28a;
+		overflow-x: clip;
+	}
+
+	.skip:focus {
+		background: var(--board, #18382d);
+		color: var(--chalk, #edf2ef);
+		outline: 2px solid var(--lit-green, #4cc28a);
+		outline-offset: 2px;
+	}
+
+	/*
+	 * Two backdrops cross-fade: a soft scrim over the board, paper everywhere else. The scrim is the
+	 * header's own background, so the header text sits on it for contrast checkers too (on a sibling
+	 * layer they measured the chalk text against the page's paper behind the header). Its strength
+	 * is a registered property, so it fades like the paper layer's opacity does.
+	 */
+	@property --board-scrim-alpha {
+		syntax: '<percentage>';
+		inherits: false;
+		initial-value: 0%;
+	}
+	.site-header {
+		background-image: linear-gradient(
+			180deg,
+			color-mix(in oklab, var(--board-scrim, #0f241d) var(--board-scrim-alpha, 0%), transparent),
+			transparent
+		);
+		transition: --board-scrim-alpha 220ms var(--ease-standard, ease);
+	}
+	.site-header[data-board] {
+		--board-scrim-alpha: 62%;
+	}
+	.layer {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+		transition: opacity 220ms var(--ease-standard, ease);
+	}
+	.site-header[data-board] .paper-layer {
+		opacity: 0;
+	}
+
+	/* Over the board, the shared tokens are remapped so Logo and Button read light-on-board. */
+	.site-header[data-board] {
+		--foreground: var(--chalk, #edf2ef);
+		--muted: var(--board-panel, #21473a);
+		--primary: var(--chalk, #edf2ef);
+		--primary-foreground: var(--board-scrim, #0f241d);
+		--ring: var(--lit-green, #4cc28a);
+	}
+
+	/* The oval strip rail (48px at right: 4px) shows from 1280x640; keep content clear of it. */
+	@media (min-width: 1280px) and (min-height: 640px) {
+		.gutter {
+			padding-inline: max(2rem, calc(3.5rem - (100vw - 90rem) / 2));
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.site-header,
+		.layer {
+			transition: none;
+		}
+	}
+</style>

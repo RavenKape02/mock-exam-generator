@@ -1,0 +1,227 @@
+import type { Clerk } from '@clerk/clerk-js';
+import { resolve } from '$app/paths';
+import { getPublicConfig } from '#lib/api/public-config.js';
+import { CLERK_JS_PATH, CLERK_UI_PATH } from '#lib/auth/clerk-scripts.js';
+
+declare global {
+	interface Window {
+		__internal_ClerkUICtor?: unknown;
+	}
+}
+
+// Both scripts come from the app's Clerk domain at pinned versions (see clerk-scripts.ts).
+
+/**
+ * Add a script from the app's Clerk domain; resolves once it has run. It is CORS-anonymous, as
+ * the API's preload of it is, so the browser reuses the preloaded copy.
+ */
+function loadScript(src: string, attributes: Record<string, string> = {}) {
+	return new Promise<void>((done, fail) => {
+		const script = document.createElement('script');
+		script.src = src;
+		script.async = true;
+		script.crossOrigin = 'anonymous';
+		for (const [name, value] of Object.entries(attributes)) script.setAttribute(name, value);
+		script.onload = () => done();
+		script.onerror = () => fail(new Error('Could not load the log-in service.'));
+		document.head.appendChild(script);
+	});
+}
+
+/**
+ * Clerk's browser build makes the one instance itself, as `window.Clerk`, reading the
+ * publishable key from its own script tag.
+ */
+async function loadClerkJs(domain: string, publishableKey: string): Promise<Clerk> {
+	const existing = (window as { Clerk?: Clerk }).Clerk;
+	if (existing) return existing;
+	await loadScript(`https://${domain}${CLERK_JS_PATH}`, {
+		'data-clerk-publishable-key': publishableKey
+	});
+	const clerk = (window as { Clerk?: Clerk }).Clerk;
+	if (!clerk) throw new Error('Could not load the log-in service.');
+	return clerk;
+}
+
+/** Read a colour token from app.css so Clerk matches the current theme (light or dark). */
+function token(name: string, fallback: string) {
+	const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+	return value || fallback;
+}
+
+/** Clerk's prebuilt screens ship as a separate bundle served from the app's Clerk domain. */
+function loadUiBundle(domain: string) {
+	if (window.__internal_ClerkUICtor) return Promise.resolve();
+	return loadScript(`https://${domain}${CLERK_UI_PATH}`).catch(() => {
+		throw new Error('Could not load the sign-in screen.');
+	});
+}
+
+function appearance() {
+	return {
+		variables: {
+			colorPrimary: token('--primary', '#18171d'),
+			colorPrimaryForeground: token('--primary-foreground', '#ffffff'),
+			colorForeground: token('--foreground', '#18171d'),
+			colorMutedForeground: token('--muted-foreground', '#5c6862'),
+			colorBackground: token('--card', '#ffffff'),
+			colorInput: token('--card', '#ffffff'),
+			colorInputForeground: token('--foreground', '#18171d'),
+			colorDanger: token('--destructive', '#b42318'),
+			colorBorder: token('--input', '#d6ded9'),
+			colorRing: token('--ring', '#1f8a5b'),
+			borderRadius: '0.75rem',
+			fontFamily: 'inherit',
+			fontSize: '1rem'
+		},
+		// Element styles use the app's CSS variables so they follow light/dark mode live and
+		// match the app's own pills (buttons) and rounded-xl inputs.
+		elements: {
+			// Clerk's header shows on every step but the first (see app.css), where the page's own
+			// heading stands in for it. Clerk's card blends into the form column.
+			rootBox: { width: '100%' },
+			cardBox: {
+				width: '100%',
+				maxWidth: 'none',
+				background: 'transparent',
+				boxShadow: 'none',
+				border: 'none',
+				borderRadius: 0,
+				overflow: 'visible'
+			},
+			card: {
+				background: 'transparent',
+				boxShadow: 'none',
+				border: 'none',
+				padding: 0,
+				gap: '1.25rem'
+			},
+			// Clerk draws these outlines as a faint shadow and zeroes the border with a more specific
+			// rule, so '&&' (doubled class) is needed for the app's visible 1px border to win.
+			socialButtonsBlockButton: {
+				'&&': {
+					minHeight: '2.75rem',
+					borderRadius: '9999px',
+					border: '1px solid var(--input)',
+					background: 'var(--card)',
+					boxShadow: 'none'
+				},
+				'&&:hover': { background: 'var(--muted)' }
+			},
+			socialButtonsBlockButtonText: {
+				fontSize: '1rem',
+				fontWeight: 500,
+				color: 'var(--foreground)'
+			},
+			dividerLine: { background: 'var(--border)' },
+			dividerText: { color: 'var(--muted-foreground)', fontSize: '0.875rem' },
+			formFieldLabel: { fontSize: '1rem', fontWeight: 500, color: 'var(--foreground)' },
+			formFieldInput: {
+				'&&': {
+					minHeight: '2.75rem',
+					fontSize: '1rem',
+					paddingInline: '0.875rem',
+					borderRadius: '0.75rem',
+					border: '1px solid var(--input)',
+					background: 'var(--card)',
+					color: 'var(--foreground)',
+					boxShadow: 'none'
+				},
+				'&&:focus, &&:focus-visible': {
+					borderColor: 'var(--ring)',
+					boxShadow: '0 0 0 3px color-mix(in oklab, var(--ring) 30%, transparent)'
+				}
+			},
+			// The emailed-code boxes: Clerk outlines them with a faint shadow that all but vanishes
+			// on the card, so each box gets the app's input border colour instead ('&&' for the same
+			// reason as the buttons below). Clerk's own focus ring still wins on the focused box.
+			otpCodeFieldInput: { '&&': { boxShadow: '0 0 0 1px var(--input)' } },
+			formButtonPrimary: {
+				minHeight: '2.75rem',
+				borderRadius: '9999px',
+				fontSize: '1rem',
+				fontWeight: 500,
+				textTransform: 'none',
+				background: 'var(--primary)',
+				color: 'var(--primary-foreground)',
+				boxShadow: 'none',
+				'&:hover': { background: 'var(--primary)', opacity: 0.9 },
+				'&::after': { display: 'none' }
+			},
+			buttonArrowIcon: { display: 'none' },
+			footer: {
+				background: 'transparent',
+				backgroundImage: 'none',
+				border: 'none',
+				marginTop: '0.5rem',
+				paddingInline: 0
+			},
+			footerAction: { justifyContent: 'center' },
+			footerActionText: { fontSize: '1rem', color: 'var(--muted-foreground)' },
+			footerActionLink: {
+				fontSize: '1rem',
+				fontWeight: 500,
+				color: 'var(--foreground)',
+				textDecoration: 'underline',
+				textUnderlineOffset: '4px'
+			}
+		}
+	};
+}
+
+/** Clerk's Frontend API host, encoded in the publishable key ("pk_test_<base64 host$>"). */
+function frontendApiHost(publishableKey: string): string {
+	return atob(publishableKey.split('_')[2]).slice(0, -1);
+}
+
+async function start(withUi: boolean): Promise<Clerk> {
+	const { clerkPublishableKey: publishableKey } = await getPublicConfig();
+	if (!publishableKey) throw new Error('Log-in is not set up on this server yet.');
+	const domain = frontendApiHost(publishableKey);
+	const [clerk] = await Promise.all([
+		loadClerkJs(domain, publishableKey),
+		withUi ? loadUiBundle(domain) : undefined
+	]);
+	await clerk.load({
+		...(withUi && { ui: { ClerkUI: window.__internal_ClerkUICtor }, appearance: appearance() }),
+		signInUrl: resolve('login'),
+		signUpUrl: resolve('signup'),
+		signInFallbackRedirectUrl: resolve('app'),
+		signUpFallbackRedirectUrl: resolve('app')
+	} as Parameters<Clerk['load']>[0]);
+	return clerk;
+}
+
+/** The one Clerk instance of this page visit, and whether it has the sign-in screens. */
+let instance: { loading: Promise<Clerk>; withUi: boolean } | undefined;
+
+function load(withUi: boolean): Promise<Clerk> {
+	const loading = start(withUi).catch((error: unknown) => {
+		instance = undefined;
+		throw error;
+	});
+	instance = { loading, withUi };
+	return loading;
+}
+
+/**
+ * Clerk without its prebuilt screens: the session and its tokens only. For app and admin
+ * pages, which never show a sign-in form. Later callers share the same instance.
+ */
+export function getClerk(): Promise<Clerk> {
+	return instance?.loading ?? load(false);
+}
+
+/**
+ * Clerk with its prebuilt sign-in and sign-up screens, for the log-in and sign-up pages.
+ *
+ * Clerk takes its screens only when it first loads. If this page visit already loaded it
+ * without them (an in-app link to log in), a full reload starts again with them.
+ */
+export function getClerkUI(): Promise<Clerk> {
+	if (instance && !instance.withUi) {
+		location.reload();
+		return new Promise<never>(() => {});
+	}
+	return instance?.loading ?? load(true);
+}

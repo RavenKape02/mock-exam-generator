@@ -44,6 +44,9 @@
 	);
 	const ys = (v: number) => PAD.top + (1 - v / 100) * (height - PAD.top - PAD.bottom);
 	const labels = $derived(series[0]?.points.map((p) => p.label) ?? []);
+	// An image cannot hold links, so a chart with linked points is a labelled group instead.
+	// Each link carries its own name; the axis text is then only visual.
+	const linked = $derived(series.some((s) => s.points.some((p) => p.href)));
 </script>
 
 <figure class="w-full" bind:clientWidth={width}>
@@ -52,33 +55,35 @@
 		width="100%"
 		{height}
 		class="block overflow-visible"
-		role="img"
+		role={linked ? 'group' : 'img'}
 		aria-label={label}
 	>
-		{#each ticks as t (t)}
-			<line
-				x1={PAD.left}
-				x2={W - PAD.right}
-				y1={ys(t)}
-				y2={ys(t)}
-				stroke="var(--border)"
-				stroke-width="1"
-			/>
-			<text
-				x={PAD.left - 8}
-				y={ys(t)}
-				dy="0.32em"
-				text-anchor="end"
-				class="fill-muted-foreground text-xs tabular">{t}</text
-			>
-		{/each}
-		{#each labels as l, i (i)}
-			{#if !sparse || i % 2 === 0 || i === labels.length - 1}
-				<text x={xs(i)} y={height - 8} text-anchor="middle" class="fill-muted-foreground text-xs"
-					>{l}</text
+		<g aria-hidden={linked ? 'true' : undefined}>
+			{#each ticks as t (t)}
+				<line
+					x1={PAD.left}
+					x2={W - PAD.right}
+					y1={ys(t)}
+					y2={ys(t)}
+					stroke="var(--border)"
+					stroke-width="1"
+				/>
+				<text
+					x={PAD.left - 8}
+					y={ys(t)}
+					dy="0.32em"
+					text-anchor="end"
+					class="fill-muted-foreground text-xs tabular">{t}</text
 				>
-			{/if}
-		{/each}
+			{/each}
+			{#each labels as l, i (i)}
+				{#if !sparse || i % 2 === 0 || i === labels.length - 1}
+					<text x={xs(i)} y={height - 8} text-anchor="middle" class="fill-muted-foreground text-xs"
+						>{l}</text
+					>
+				{/if}
+			{/each}
+		</g>
 		{#each series as s (s.name)}
 			<polyline
 				points={s.points.map((p, i) => `${xs(i)},${ys(p.value)}`).join(' ')}

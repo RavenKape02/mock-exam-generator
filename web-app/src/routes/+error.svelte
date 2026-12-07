@@ -11,7 +11,6 @@
 
 <svelte:head>
 	<title>{notFound ? 'Page not found' : 'Error'} · Oplan Aral</title>
-	<meta name="robots" content="noindex" />
 </svelte:head>
 
 <div class="flex min-h-dvh flex-col bg-background px-3 py-3 sm:px-6">

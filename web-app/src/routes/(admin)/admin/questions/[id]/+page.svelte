@@ -1,11 +1,12 @@
 <script lang="ts">
-	// A4 Question detail, with D5 Remove question.
-	import { resolve, asset } from '$app/paths';
-	import { goto } from '$app/navigation';
+	// A4 Question detail, with D5 Remove question (and Restore, which undoes it).
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import Pencil from '@lucide/svelte/icons/pencil';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import Trash from '@lucide/svelte/icons/trash';
-	import SearchX from '@lucide/svelte/icons/search-x';
 	import Workflow from '@lucide/svelte/icons/workflow';
+	import LoadError from '#lib/components/common/LoadError.svelte';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import BackLink from '#lib/components/admin/BackLink.svelte';
 	import RichText from '#lib/components/exam/RichText.svelte';
@@ -13,83 +14,228 @@
 	import OutcomeBadge from '#lib/components/admin/OutcomeBadge.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
+	import * as Field from '#lib/components/ui/field/index.js';
+	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import Modal from '#lib/components/common/Modal.svelte';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import { SUBJECTS } from '#lib/data/mock.js';
-	import { getAdminQuestion, subjectQuestions } from '#lib/data/questions.js';
+	import { ApiError } from '#lib/api/client.js';
+	import {
+		getQuestion,
+		removeQuestion,
+		restoreQuestion,
+		type AuditEntry,
+		type QuestionStatus
+	} from '#lib/api/admin.js';
+	import { resource } from '#lib/api/resource.svelte.js';
+	import { SUBJECTS } from '#lib/data/subjects.js';
 	import { topicName } from '#lib/data/topics.js';
+	import { LEVELS } from '#lib/data/levels.js';
 	import { cn } from '#lib/utils.js';
-	import { runLabel } from '#lib/components/admin/format.js';
-	import { figureSize } from '#lib/data/figures.js';
+	import { formatDate, runLabel } from '#lib/components/admin/format.js';
+	import QuestionReports from './QuestionReports.svelte';
 	import type { PageProps } from './$types';
 
 	let { params }: PageProps = $props();
 
-	const q = $derived(getAdminQuestion(params.id));
+	const detail = resource((signal) => getQuestion(params.id, signal));
+	const q = $derived(detail.current?.id === params.id ? detail.current : undefined);
+
 	const isPool = $derived(q?.source === 'pool');
-	const passage = $derived(
-		q?.passageId
-			? subjectQuestions(q.subject)?.passages.find((p) => p.id === q.passageId)
+	const passage = $derived(q?.passage ?? null);
+	const passageTitle = $derived(
+		passage
+			? (passage.title ?? passage.text.split('\n')[0].replace(/[“”"]/g, '').trim())
 			: undefined
 	);
-	const passageTitle = $derived(passage?.text.split('\n')[0].replace(/[“”"]/g, '').trim());
-	const listHref = $derived(isPool ? resolve('admin/pool') : resolve('admin/bank'));
-	const listName = $derived(isPool ? 'Ready pool' : 'Question bank');
-	const llm2Differs = $derived(isPool && q?.llm2Answer !== undefined && q.llm2Answer !== q.key);
+	// Opened from the report queue: the back link returns there and Edit comes back to Reports.
+	const fromReports = $derived(page.url.searchParams.get('from') === 'reports');
+	const listHref = $derived(
+		fromReports ? resolve('admin/reports') : isPool ? resolve('admin/pool') : resolve('admin/bank')
+	);
+	const listName = $derived(fromReports ? 'Reports' : isPool ? 'Ready pool' : 'Question bank');
+	const llm1Key = $derived(q?.check?.llm1Key ?? q?.key);
+	const llm2Answer = $derived(q?.check?.llm2Answer ?? q?.llm2Answer ?? null);
+	const llm2Differs = $derived(isPool && !!llm2Answer && llm2Answer !== llm1Key);
+	const removed = $derived(q?.status === 'removed');
 
+	const STATUS_LABELS: Record<QuestionStatus, string> = {
+		active: 'Active',
+		inactive: 'Inactive',
+		flagged: 'Flagged',
+		removed: 'Removed'
+	};
+	const ACTIONS: Record<string, string> = {
+		'question.edit': 'Edited',
+		'question.remove': 'Removed',
+		'question.restore': 'Restored',
+		'item.label': 'Labelled',
+		'report.resolve': 'Report resolved',
+		'report.dismiss': 'Report dismissed'
+	};
+	const actionLabel = (entry: AuditEntry) => ACTIONS[entry.action] ?? entry.action;
+
+	const failure = (error: unknown) =>
+		error instanceof ApiError
+			? error.message
+			: 'Something went wrong. Check your connection, then try again.';
+
+	// ---- Remove and restore ----
 	let removeOpen = $state(false);
+	let reason = $state('');
+	let busy = $state(false);
+	let actionError = $state('');
 
-	function remove() {
-		removeOpen = false;
-		goto(listHref);
+	function askToRemove() {
+		reason = '';
+		actionError = '';
+		removeOpen = true;
+	}
+
+	async function remove() {
+		if (!q) return;
+		busy = true;
+		actionError = '';
+		try {
+			await removeQuestion(q.id, reason.trim() || undefined);
+			removeOpen = false;
+			detail.retry();
+		} catch (error) {
+			actionError = failure(error);
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function restore() {
+		if (!q) return;
+		busy = true;
+		actionError = '';
+		try {
+			await restoreQuestion(q.id);
+			detail.retry();
+		} catch (error) {
+			actionError = failure(error);
+		} finally {
+			busy = false;
+		}
 	}
 </script>
 
 <svelte:head>
-	<title>{q ? `Question ${q.id}` : 'Question not found'} · Oplan Aral admin</title>
+	<title
+		>{q ? `Question ${q.id}` : detail.error ? 'Question not found' : 'Question'} · Oplan Aral admin</title
+	>
 </svelte:head>
 
-{#if !q}
+{#if detail.error && !q}
 	<BackLink href={resolve('admin/bank')} label="Question bank" />
-	<Empty.Root class="card-surface mt-3 py-16">
-		<Empty.Header>
-			<Empty.Media variant="icon"><SearchX /></Empty.Media>
-			<Empty.Title>Question not found</Empty.Title>
-			<Empty.Description
-				>No question has the ID “{params.id}”. It may have been removed.</Empty.Description
-			>
-		</Empty.Header>
-		<Empty.Content>
-			<Button href={resolve('admin/bank')} class="h-11 rounded-full px-5">Go to the bank</Button>
-		</Empty.Content>
-	</Empty.Root>
+	<LoadError
+		class="mt-3"
+		error={detail.error}
+		title="We could not load this question"
+		heading
+		notFound={{
+			title: 'Question not found',
+			description: `No question has the ID “${params.id}”.`
+		}}
+		onretry={detail.retry}
+	>
+		{#snippet actions()}
+			<Button href={resolve('admin/bank')} variant="ghost" class="h-11 rounded-full px-5">
+				Go to the bank
+			</Button>
+		{/snippet}
+	</LoadError>
+{:else if !q}
+	<!-- Loading: the question card and its side panels in grey -->
+	<div aria-busy="true">
+		<div class="flex flex-col gap-2 pt-12 pb-5" aria-hidden="true">
+			<div class="h-9 w-64 max-w-[85%] rounded-lg bg-muted motion-safe:animate-pulse"></div>
+			<div class="h-4 w-80 max-w-[90%] rounded bg-muted motion-safe:animate-pulse"></div>
+		</div>
+		<div class="grid items-start gap-3.5 lg:grid-cols-12" aria-hidden="true">
+			<div class="card-surface flex flex-col gap-5 p-[18px] md:p-6 lg:col-span-8">
+				<div class="flex items-center gap-3">
+					<div class="size-9 rounded-xl bg-muted motion-safe:animate-pulse"></div>
+					<div class="h-4 w-40 rounded bg-muted motion-safe:animate-pulse"></div>
+				</div>
+				<div class="flex flex-col gap-2">
+					<div class="h-5 w-full rounded bg-muted motion-safe:animate-pulse"></div>
+					<div class="h-5 w-3/4 rounded bg-muted motion-safe:animate-pulse"></div>
+				</div>
+				{#each [0, 1, 2, 3] as row (row)}
+					<div class="flex min-h-12 items-center gap-3 rounded-2xl border px-3 py-2.5">
+						<div class="size-8 rounded-full bg-muted motion-safe:animate-pulse"></div>
+						<div class="h-4 w-1/2 rounded bg-muted motion-safe:animate-pulse"></div>
+					</div>
+				{/each}
+			</div>
+			<div class="card-surface flex flex-col gap-3 p-[18px] lg:col-span-4">
+				<div class="mb-1 h-5 w-20 rounded bg-muted motion-safe:animate-pulse"></div>
+				{#each [0, 1, 2, 3, 4, 5] as row (row)}
+					<div class="h-4 w-full rounded bg-muted motion-safe:animate-pulse"></div>
+				{/each}
+			</div>
+		</div>
+		<span class="sr-only" role="status">Loading the question</span>
+	</div>
 {:else}
 	<BackLink href={listHref} label={listName} />
 
 	<PageHeader
 		title="Question {q.id}"
-		description="{SUBJECTS[q.subject].name} · {topicName(q.subject, q.topic)} · {q.exam} {isPool
-			? 'ready pool'
-			: 'bank'}"
+		description="{SUBJECTS[q.subject].name} · {topicName(q.level, q.subject, q.topic)} · {LEVELS[
+			q.level
+		].name} {isPool ? 'ready pool' : 'bank'}"
 	>
 		{#snippet actions()}
 			<Button
-				href={resolve(`admin/questions/${q.id}/edit`)}
+				href="{resolve(`admin/questions/${q.id}/edit`)}{fromReports ? '?from=reports' : ''}"
 				class="h-11 rounded-full px-5 has-data-[icon=inline-start]:pl-4"
 			>
 				<Pencil data-icon="inline-start" />
 				Edit
 			</Button>
-			<Button
-				variant="destructive"
-				class="h-11 rounded-full px-5 has-data-[icon=inline-start]:pl-4"
-				onclick={() => (removeOpen = true)}
-			>
-				<Trash data-icon="inline-start" />
-				Remove
-			</Button>
+			{#if removed}
+				<Button
+					variant="outline"
+					class="h-11 rounded-full px-5 has-data-[icon=inline-start]:pl-4"
+					onclick={restore}
+					disabled={busy}
+				>
+					<RotateCcw data-icon="inline-start" />
+					{busy ? 'Restoring…' : 'Restore'}
+				</Button>
+			{:else}
+				<Button
+					variant="destructive"
+					class="h-11 rounded-full px-5 has-data-[icon=inline-start]:pl-4"
+					onclick={askToRemove}
+				>
+					<Trash data-icon="inline-start" />
+					Remove
+				</Button>
+			{/if}
 		{/snippet}
 	</PageHeader>
+
+	{#if removed || (actionError && !removeOpen)}
+		<div
+			class="reveal mb-3.5 flex flex-col gap-1 rounded-2xl bg-muted px-4 py-3 text-sm"
+			role={actionError ? 'alert' : undefined}
+		>
+			{#if removed}
+				<p>
+					<span class="font-medium">This question is removed.</span>
+					<span class="text-muted-foreground">
+						Students no longer get it; past exams and reviews keep it. Restore puts it back.
+					</span>
+				</p>
+			{/if}
+			{#if actionError && !removeOpen}
+				<p class="text-destructive">{actionError}</p>
+			{/if}
+		</div>
+	{/if}
 
 	<div class="grid items-start gap-3.5 lg:grid-cols-12">
 		<article
@@ -99,7 +245,7 @@
 			<header class="flex items-center gap-3">
 				<SubjectTile subject={q.subject} />
 				<div class="min-w-0">
-					<p class="truncate text-sm font-medium">{topicName(q.subject, q.topic)}</p>
+					<p class="truncate text-sm font-medium">{topicName(q.level, q.subject, q.topic)}</p>
 					<p class="truncate text-xs text-muted-foreground">{SUBJECTS[q.subject].name}</p>
 				</div>
 			</header>
@@ -128,13 +274,12 @@
 			</section>
 
 			{#if q.figure}
-				{@const size = figureSize(q.figure)}
 				<figure class="overflow-hidden rounded-2xl border bg-card">
 					<img
-						src={asset(q.figure as Parameters<typeof asset>[0])}
-						alt="Figure for question {q.id}"
-						width={size.width}
-						height={size.height}
+						src={q.figure.url}
+						alt={q.figure.alt || `Figure for question ${q.id}`}
+						width={q.figure.width}
+						height={q.figure.height}
 						loading="lazy"
 						class="mx-auto h-auto max-h-[26rem] w-auto max-w-full"
 					/>
@@ -146,7 +291,7 @@
 				<ol class="flex flex-col gap-2">
 					{#each q.options as option (option.label)}
 						{@const isKey = option.label === q.key}
-						{@const isLlm2 = isPool && option.label === q.llm2Answer}
+						{@const isLlm2 = isPool && option.label === llm2Answer}
 						<li
 							class={cn(
 								'flex min-h-12 items-center gap-3 rounded-2xl border px-3 py-2.5 text-sm',
@@ -211,17 +356,21 @@
 						<dt class="text-muted-foreground">Kind</dt>
 						<dd class="text-right font-medium">{q.kind === 'variant' ? 'Variant' : 'New'}</dd>
 						<dt class="text-muted-foreground">LLM 1's key</dt>
-						<dd class="text-right font-medium">{q.key}</dd>
+						<dd class="text-right font-medium">{llm1Key}</dd>
 						<dt class="text-muted-foreground">LLM 2's answer</dt>
 						<dd class={cn('text-right font-medium', llm2Differs && 'text-warning')}>
-							{q.llm2Answer}
+							{llm2Answer ?? 'None'}
 						</dd>
 					</dl>
 					<p class="mt-4 text-xs leading-relaxed text-muted-foreground">
 						{#if q.outcome === 'agreed'}
 							LLM 2 answered blind and picked the same option, so the question went to the pool.
 						{:else}
-							LLM 2 picked a different option, so a bank question on {topicName(q.subject, q.topic)}
+							LLM 2 picked a different option, so a bank question on {topicName(
+								q.level,
+								q.subject,
+								q.topic
+							)}
 							took this one's place in the exam.
 						{/if}
 					</p>
@@ -238,40 +387,99 @@
 				</section>
 			{/if}
 
+			{#key q.id}
+				<QuestionReports questionId={q.id} onclosed={detail.retry} i={2} />
+			{/key}
+
 			<section class="card-surface reveal p-[18px]" style="--i: 3" aria-labelledby="details-title">
 				<h2 id="details-title" class="mb-4 text-sm font-semibold">Details</h2>
 				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 text-[13px]">
 					<dt class="text-muted-foreground">ID</dt>
 					<dd class="truncate text-right font-medium tabular">{q.id}</dd>
-					<dt class="text-muted-foreground">Exam</dt>
-					<dd class="text-right font-medium">{q.exam}</dd>
+					<dt class="text-muted-foreground">Level</dt>
+					<dd class="text-right font-medium">{LEVELS[q.level].name}</dd>
 					<dt class="text-muted-foreground">Subject</dt>
 					<dd class="text-right font-medium">{SUBJECTS[q.subject].name}</dd>
 					<dt class="text-muted-foreground">Topic</dt>
-					<dd class="text-right font-medium">{topicName(q.subject, q.topic)}</dd>
+					<dd class="text-right font-medium">{topicName(q.level, q.subject, q.topic)}</dd>
 					<dt class="text-muted-foreground">Source</dt>
 					<dd class="text-right font-medium">{listName}</dd>
 					<dt class="text-muted-foreground">Figure</dt>
 					<dd class="text-right font-medium">{q.figure ? 'Yes' : 'None'}</dd>
 					<dt class="text-muted-foreground">Passage</dt>
 					<dd class="truncate text-right font-medium">{passageTitle ?? 'None'}</dd>
+					<dt class="text-muted-foreground">Status</dt>
+					<dd class="text-right font-medium">{STATUS_LABELS[q.status]}</dd>
+					<dt class="text-muted-foreground">Key</dt>
+					<dd class="text-right font-medium">
+						{q.keySource === 'fixed' ? 'Fixed by an admin' : 'As printed'}
+					</dd>
+					<dt class="text-muted-foreground">Used in exams</dt>
+					<dd class="text-right font-medium tabular">{q.usedInExams}</dd>
+					{#if q.editedAt}
+						<dt class="text-muted-foreground">Last edited</dt>
+						<dd class="text-right font-medium">{formatDate(q.editedAt)}</dd>
+					{/if}
 				</dl>
 			</section>
+
+			{#if q.auditLog.length}
+				<section
+					class="card-surface reveal p-[18px]"
+					style="--i: 4"
+					aria-labelledby="history-title"
+				>
+					<h2 id="history-title" class="mb-3 text-sm font-semibold">History</h2>
+					<ol class="flex flex-col gap-2 text-[13px]">
+						{#each q.auditLog as entry (entry.id)}
+							<li class="flex items-baseline justify-between gap-3">
+								<span class="font-medium">{actionLabel(entry)}</span>
+								<span class="text-xs text-muted-foreground tabular">
+									{formatDate(entry.createdAt)}
+								</span>
+							</li>
+						{/each}
+					</ol>
+				</section>
+			{/if}
 		</aside>
 	</div>
 
 	<Modal
 		bind:open={removeOpen}
+		dismissable={!busy}
 		title="Remove this question?"
 		description="Students will no longer get this question. {q.id} leaves the {isPool
 			? 'ready pool'
-			: 'question bank'}."
+			: 'question bank'}. Past exams keep it, and you can restore it later."
 	>
+		<Field.Field>
+			<Field.Label for="remove-reason">Reason (optional)</Field.Label>
+			<Textarea
+				id="remove-reason"
+				bind:value={reason}
+				maxlength={1000}
+				placeholder="For example, a student reported the key is wrong."
+				class="min-h-20 rounded-xl px-3.5 py-2.5 md:text-base"
+				disabled={busy}
+			/>
+			<Field.Description>Kept in the question's history.</Field.Description>
+		</Field.Field>
+		{#if actionError}
+			<p class="text-sm text-destructive" role="alert">{actionError}</p>
+		{/if}
 		{#snippet actions()}
-			<Button variant="outline" class="h-11 rounded-full px-5" onclick={() => (removeOpen = false)}>
+			<Button
+				variant="outline"
+				class="h-11 rounded-full px-5"
+				onclick={() => (removeOpen = false)}
+				disabled={busy}
+			>
 				Cancel
 			</Button>
-			<Button variant="destructive" class="h-11 rounded-full px-5" onclick={remove}>Remove</Button>
+			<Button variant="destructive" class="h-11 rounded-full px-5" onclick={remove} disabled={busy}>
+				{busy ? 'Removing…' : actionError ? 'Try again' : 'Remove'}
+			</Button>
 		{/snippet}
 	</Modal>
 {/if}

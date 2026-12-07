@@ -37,6 +37,17 @@
 		if (open && !dialog.open) dialog.showModal();
 		else if (!open && dialog.open) dialog.close();
 	}
+
+	// A click whose target is the <dialog> itself may be on the backdrop or on the dialog's own
+	// padding or the gaps between its children. Only a press and release both outside the box
+	// close it, so a click beside a field, or a text selection dragged out of an input, does not.
+	let pressedOutside = false;
+	function isOutside(dialog: HTMLDialogElement, e: MouseEvent) {
+		const box = dialog.getBoundingClientRect();
+		return (
+			e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom
+		);
+	}
 </script>
 
 <dialog
@@ -52,8 +63,13 @@
 	oncancel={(e) => {
 		if (!dismissable) e.preventDefault();
 	}}
+	onpointerdown={(e) => {
+		pressedOutside = e.target === e.currentTarget && isOutside(e.currentTarget, e);
+	}}
 	onclick={(e) => {
-		if (dismissable && e.target === e.currentTarget) e.currentTarget.close();
+		const outside = e.target === e.currentTarget && isOutside(e.currentTarget, e);
+		if (dismissable && pressedOutside && outside) e.currentTarget.close();
+		pressedOutside = false;
 	}}
 	class={cn(
 		'flex-col gap-5 overflow-y-auto bg-card p-6 text-card-foreground shadow-lift open:flex',

@@ -1,0 +1,107 @@
+"""The signed-in user's own account: profile, settings and deletion."""
+
+from __future__ import annotations
+
+import logging
+from datetime import timedelta
+
+from fastapi import APIRouter, Response
+from sqlalchemy import delete, func, select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import Session
+
+from oplan_api.auth.deps import CurrentUser, is_admin
+from oplan_api.db import DbSession
+from oplan_api.deps import AppSettings
+from oplan_api.errors import AppError
+from oplan_api.http_client import HttpClient
+from oplan_api.models import DeletedUser, Exam, User
+from oplan_api.rate_limit import WriteRateLimit
+from oplan_api.schemas.me import DeleteAccount, Me, SettingsPatch, UserSettings
+from oplan_api.services.clerk_admin import ClerkAdminError, delete_clerk_user
+from oplan_api.services.usage import usage_for
+
+logger = logging.getLogger(__name__)
+router = APIRouter(tags=["me"])
+
+# Session tokens last about a minute, so a deleted account's tombstone only
+# needs to outlive them; older ones are dropped on the next deletion.
+TOMBSTONE_TTL = timedelta(days=1)
+
+
+def settings_of(user: User) -> UserSettings:
+    return UserSettings(
+        default_count=user.default_count, timer_on_by_default=user.timer_on_by_default
+    )
+
+
+def done_exam_count(db: Session, user_id: str) -> int:
+    """Submitted exams only; in-progress and abandoned ones do not count."""
+    return (
+        db.scalar(
+            select(func.count())
+            .select_from(Exam)
+            .where(Exam.user_id == user_id, Exam.status == "done")
+        )
+        or 0
+    )
+
+
+@router.get("/me")
+def read_me(user: CurrentUser, db: DbSession, settings: AppSettings) -> Me:
+    """Role, test-account flag, settings, today's usage and the number of finished exams."""
+    return Me(
+        role="admin" if is_admin(user.clerk_id, settings) else "student",
+        is_test_account=user.is_test_account,
+        settings=settings_of(user),
+        usage=usage_for(db, user.clerk_id, settings),
+        exam_count=done_exam_count(db, user.clerk_id),
+    )
+
+
+@router.patch("/me/settings", dependencies=[WriteRateLimit])
+def update_settings(changes: SettingsPatch, user: CurrentUser, db: DbSession) -> UserSettings:
+    """Change the default question count and/or whether the timer starts on."""
+    for name in changes.model_fields_set:
+        setattr(user, name, getattr(changes, name))
+    db.commit()
+    return settings_of(user)
+
+
+@router.delete("/me", status_code=204, responses={502: {"description": "Clerk failed"}})
+def delete_me(
+    _confirm: DeleteAccount,
+    user: CurrentUser,
+    db: DbSession,
+    settings: AppSettings,
+    http: HttpClient,
+) -> Response:
+    """Delete the account: every row of this user here, then the user at Clerk.
+
+    The rows go first (cascading to exams, answers, results, seen questions,
+    usage and question reports) but are only committed once Clerk confirms. If Clerk fails,
+    nothing is deleted and the answer is 502 ``clerk_failed``. A tombstone
+    written in the same transaction stops the account's still-valid session
+    tokens from re-creating the user (``current_user``).
+    """
+    user_id = user.clerk_id
+    db.execute(delete(User).where(User.clerk_id == user_id))
+    db.execute(delete(DeletedUser).where(DeletedUser.deleted_at < func.now() - TOMBSTONE_TTL))
+    db.execute(insert(DeletedUser).values(clerk_id=user_id).on_conflict_do_nothing())
+    db.flush()
+    try:
+        delete_clerk_user(
+            http,
+            settings.clerk_secret_key.get_secret_value() if settings.clerk_secret_key else None,
+            user_id,
+        )
+    except ClerkAdminError as exc:
+        db.rollback()
+        logger.warning("account deletion rolled back: %s", exc)
+        raise AppError(
+            502,
+            "clerk_failed",
+            "We could not delete your account right now. Nothing was deleted; please try again.",
+        ) from None
+    db.commit()
+    return Response(status_code=204)

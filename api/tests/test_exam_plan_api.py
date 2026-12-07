@@ -1,0 +1,124 @@
+from fastapi.testclient import TestClient
+from sqlalchemy import update
+from sqlalchemy.orm import Session
+
+from oplan_api.models import ExamTopicResult, Level
+from oplan_api.services.timeutil import utc_now
+from tests.factories import make_exam, make_question, make_topic, make_user, seeded_subject
+from tests.tokens import TokenFactory
+
+USER = "user_planner1"
+
+
+def add_bank(session: Session, level: str = "college", per_topic: int = 30) -> dict[str, list]:
+    """Two made-up topics with ``per_topic`` questions in every subject of the level."""
+    slugs = (
+        ["math", "science", "reading", "language"]
+        if level == "college"
+        else ["science", "math", "english", "abstract"]
+    )
+    topics: dict[str, list] = {}
+    for slug in slugs:
+        subject = seeded_subject(session, level, slug)
+        topics[slug] = [make_topic(session, subject, sort_order=i) for i in (1, 2)]
+        for topic in topics[slug]:
+            for _ in range(per_topic):
+                make_question(session, topic)
+    return topics
+
+
+def get_plan(client: TestClient, tokens: TokenFactory, **params) -> dict:
+    query = {"level": "college", **params}
+    response = client.get("/api/exams/plan", params=query, headers=tokens.headers(USER))
+    assert response.status_code == 200, response.json()
+    return response.json()
+
+
+def test_plan_for_a_new_user_splits_evenly(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session
+) -> None:
+    add_bank(db_session)
+
+    body = get_plan(auth_client, tokens, perSubject=20)
+
+    assert [s["slug"] for s in body["subjects"]] == ["math", "science", "reading", "language"]
+    for subject in body["subjects"]:
+        assert [t["count"] for t in subject["topics"]] == [10, 10]
+        assert all(t["missed"] is None for t in subject["topics"])
+        assert subject["total"] == 20
+        assert subject["minutes"] == 20
+    assert body["total"] == 80
+    assert body["minutes"] == 80
+    assert body["usage"]["left"] == 1200
+
+
+def test_plan_defaults_to_the_users_count_and_a_full_exam(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session
+) -> None:
+    add_bank(db_session)
+    make_user(db_session, clerk_id=USER, default_count=10)
+
+    body = get_plan(auth_client, tokens)
+
+    assert body["total"] == 40
+
+
+def test_plan_for_one_subject_leans_on_weak_topics(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session
+) -> None:
+    topics = add_bank(db_session)
+    user = make_user(db_session, clerk_id=USER)
+    math = seeded_subject(db_session, slug="math")
+    exam = make_exam(db_session, user, status="done", submitted_at=utc_now())
+    weak, strong = topics["math"]
+    for topic, correct in ((weak, 0), (strong, 10)):
+        db_session.add(
+            ExamTopicResult(
+                exam_id=exam.id,
+                user_id=USER,
+                subject_id=math.id,
+                topic_id=topic.id,
+                correct=correct,
+                total=10,
+            )
+        )
+    db_session.flush()
+
+    body = get_plan(auth_client, tokens, type="subject", subject="math", perSubject=20)
+
+    (subject,) = body["subjects"]
+    assert [(t["count"], t["missed"]) for t in subject["topics"]] == [(15, 1.0), (5, 0.0)]
+
+
+def test_plan_reports_a_short_subject(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session
+) -> None:
+    add_bank(db_session, per_topic=4)
+
+    body = get_plan(auth_client, tokens, type="subject", subject="science", perSubject=10)
+
+    assert body["subjects"][0]["total"] == 8
+    assert body["minutes"] == 8
+
+
+def test_plan_rejects_bad_requests(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session
+) -> None:
+    headers = tokens.headers(USER)
+
+    def status(**params) -> tuple[int, str]:
+        response = auth_client.get("/api/exams/plan", params=params, headers=headers)
+        return response.status_code, response.json()["code"]
+
+    assert status(level="college", perSubject=15) == (422, "validation")
+    assert status(level="college", type="subject") == (422, "validation")
+    assert status(level="college", subject="math") == (422, "validation")
+    assert status(level="college", type="subject", subject="abstract") == (422, "validation")
+    assert status(level="middle_school") == (422, "validation")
+
+    db_session.execute(update(Level).where(Level.slug == "high_school").values(is_open=False))
+    assert status(level="high_school") == (422, "level_closed")
+
+
+def test_plan_needs_a_token(auth_client: TestClient) -> None:
+    assert auth_client.get("/api/exams/plan", params={"level": "college"}).status_code == 401

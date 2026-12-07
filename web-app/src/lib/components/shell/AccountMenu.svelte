@@ -7,8 +7,9 @@
 	import Settings from '@lucide/svelte/icons/settings';
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import LogOut from '@lucide/svelte/icons/log-out';
-	import { prototype } from '#lib/state/prototype.svelte.js';
-	import { student } from '#lib/data/mock.js';
+	import { getClerk } from '#lib/auth/clerk.js';
+	import { account, forgetAdmin, initialsOf } from '#lib/state/account.svelte.js';
+	import { theme } from '#lib/state/theme.svelte.js';
 	import type { ShellVariant } from './nav.js';
 	import { cn } from '#lib/utils.js';
 
@@ -22,8 +23,25 @@
 
 	const id = $props.id();
 
-	const email = $derived(variant === 'admin' ? 'researcher@example.com' : student.email);
-	const initials = $derived(variant === 'admin' ? 'RC' : student.initials);
+	const email = $derived(account.email);
+	const initials = $derived(initialsOf(account.email));
+	// The admin link shows only to admins; the server checks admin access on every call anyway.
+	const canSwitch = $derived(variant === 'admin' || account.me?.role === 'admin');
+
+	let signingOut = $state(false);
+
+	// Sign out of Clerk, then a full page load of the landing page, which also drops everything
+	// this visit kept in memory (the user's /me, their exams).
+	async function signOut() {
+		signingOut = true;
+		forgetAdmin();
+		try {
+			const clerk = await getClerk();
+			await clerk.signOut();
+		} finally {
+			location.assign(resolve(''));
+		}
+	}
 
 	// Links navigate on the client, so close the menu ourselves.
 	const close = (e: MouseEvent) =>
@@ -41,8 +59,8 @@
 		'bg-sidebar-primary text-sidebar-primary-foreground',
 		placement === 'rail' && 'ring-2 ring-sidebar-accent'
 	)}
-	aria-label="Account menu"
 >
+	<span class="sr-only">Account menu,</span>
 	{initials}
 </button>
 
@@ -63,13 +81,18 @@
 		<span class="text-xs text-muted-foreground"
 			>{variant === 'admin' ? 'Researcher' : 'Student'}</span
 		>
-		<span class="truncate text-sm font-medium">{email}</span>
+		{#if email}
+			<span class="truncate text-sm font-medium">{email}</span>
+		{:else}
+			<span class="my-0.5 h-4 w-40 rounded bg-muted motion-safe:animate-pulse" aria-hidden="true"
+			></span>
+		{/if}
 	</div>
 	<hr class="my-1 border-border" />
 	<ul class="flex flex-col">
 		<li>
-			<button type="button" class={item} onclick={() => prototype.toggleTheme()}>
-				{#if prototype.theme === 'dark'}
+			<button type="button" class={item} onclick={() => theme.toggle()}>
+				{#if theme.current === 'dark'}
 					<Sun /> Light mode
 				{:else}
 					<Moon /> Dark mode
@@ -81,13 +104,18 @@
 				<a href={resolve('app/settings')} class={item} onclick={close}><Settings /> Settings</a>
 			</li>
 		{/if}
-		<li>
-			<a href={resolve(variant === 'admin' ? 'app' : 'admin')} class={item} onclick={close}>
-				<ArrowLeftRight />
-				{variant === 'admin' ? 'Switch to student view' : 'Switch to admin view'}
-			</a>
-		</li>
+		{#if canSwitch}
+			<li>
+				<a href={resolve(variant === 'admin' ? 'app' : 'admin')} class={item} onclick={close}>
+					<ArrowLeftRight />
+					{variant === 'admin' ? 'Switch to student view' : 'Switch to admin view'}
+				</a>
+			</li>
+		{/if}
 	</ul>
 	<hr class="my-1 border-border" />
-	<a href={resolve('')} class={item} onclick={close}><LogOut /> Log out</a>
+	<button type="button" class={item} onclick={signOut} disabled={signingOut}>
+		<LogOut />
+		{signingOut ? 'Logging out…' : 'Log out'}
+	</button>
 </div>

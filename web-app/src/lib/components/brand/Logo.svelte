@@ -9,11 +9,11 @@
 	}
 
 	let { wordmark = false, size = 36, class: className }: Props = $props();
-	const uid = $props.id();
-	const gradientId = `oplan-mark-${uid}`;
+	const PETALS = [0, 45, 90, 135, 180, 225, 270, 315];
 </script>
 
-<!-- The mark is a row of answer-sheet bubbles, the middle one shaded. -->
+<!-- The mark is the brand Bloom: eight white petals around a chalk-yellow centre, like a shaded
+     answer bubble. src/lib/assets/favicon.svg and static/ icons are the same drawing. -->
 <span class={cn('inline-flex items-center gap-2.5', className)}>
 	<svg
 		width={size}
@@ -24,16 +24,13 @@
 		aria-label={wordmark ? undefined : 'Oplan Aral'}
 		class="shrink-0"
 	>
-		<defs>
-			<linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-				<stop offset="0" stop-color="#3fae7b" />
-				<stop offset="1" stop-color="#16352b" />
-			</linearGradient>
-		</defs>
-		<rect width="40" height="40" rx="13" fill="url(#{gradientId})" />
-		<circle cx="11" cy="20" r="4.2" fill="none" stroke="#fff" stroke-width="2" opacity="0.85" />
-		<circle cx="20" cy="20" r="5.2" fill="#fff" />
-		<circle cx="29" cy="20" r="4.2" fill="none" stroke="#fff" stroke-width="2" opacity="0.85" />
+		<rect width="40" height="40" rx="11" fill="#1f8a5b" />
+		<g fill="#fff">
+			{#each PETALS as angle (angle)}
+				<ellipse cx="20" cy="11.2" rx="3.4" ry="6.2" transform="rotate({angle} 20 20)" />
+			{/each}
+		</g>
+		<circle cx="20" cy="20" r="4.4" fill="#f2d06b" stroke="#1f8a5b" stroke-width="1.6" />
 	</svg>
 	{#if wordmark}
 		<span class="text-[1.05rem] font-semibold tracking-[-0.02em] text-foreground">Oplan Aral</span>

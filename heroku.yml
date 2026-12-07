@@ -1,0 +1,15 @@
+# Heroku container stack (`heroku stack:set container`). `git push heroku` builds the
+# Dockerfile, runs the release phase, then starts the web dyno. Runbook: docs/DEPLOY.md.
+build:
+  docker:
+    web: Dockerfile
+
+# Runs once per deploy, after the build and before the new dynos start. If a migration
+# fails, the release fails and the previous release keeps serving traffic.
+release:
+  image: web
+  command:
+    - alembic upgrade head
+
+# No `run` section: the web dyno uses the Dockerfile's CMD (uvicorn on $PORT), so the
+# start command lives in one place.

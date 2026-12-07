@@ -1,0 +1,7 @@
+{
+  "source": "hero-end.png (last frame of hero-scrub.mp4; see hero-end.png.json for the generating models and prompts)",
+  "derived_by": "design/landing/scripts/make_plates.py (Python, Pillow): crop of the OVAL_IN_FRAME region of hero-end.png",
+  "purpose": "The same board patch with the oval wiped to a faint chalk haze; laid over the footage when the oval lifts off (ScrubHero.svelte).",
+  "generated_by_ai": false,
+  "contains_text": false
+}

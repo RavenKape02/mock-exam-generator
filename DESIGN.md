@@ -1,6 +1,6 @@
 ---
 name: Oplan Aral
-description: Free UPCAT and PSHS NCE mock exams, drawn as a calm chalkboard-green study desk with a shaded answer sheet at its heart.
+description: Free college and high school entrance mock exams, drawn as a calm chalkboard-green study desk with a shaded answer sheet at its heart.
 colors:
   chalkboard-green: "#1f8a5b"
   chalkboard-green-deep: "#14603f"
@@ -217,7 +217,7 @@ A cool green-grey classroom with one chalkboard green, one chalk yellow, ink for
 - **Hairline** (`hairline`) and **Field Line** (`field-line`): dividers and card-internal lines; input and scrollbar strokes.
 
 ### Data colours
-- **Subjects**: Math uses Chalkboard Green, Science amber (`subject-science`), Reading blue (`subject-reading`), Language pink (`subject-language`). They appear as 8px dots before subject names, as bar fills, and as chart lines.
+- **Subjects**: Math uses Chalkboard Green, Science amber (`subject-science`), Reading blue (`subject-reading`), Language pink (`subject-language`). The high school level reuses them: English takes the reading blue and Abstract Reasoning the language pink (each level has four subjects, so no two on one screen share a colour). They appear as 8px dots before subject names, as bar fills, and as chart lines.
 - **States**: `success`, `warning`, `danger`, each with a pale `-wash` partner for backgrounds. Right answers are success green, wrong answers danger red, flags and "Weak" chips are warning amber.
 
 ### Named Rules
@@ -237,7 +237,7 @@ A cool green-grey classroom with one chalkboard green, one chalk yellow, ink for
 ### Hierarchy
 - **Display** (600, `clamp(2.1rem, 6.4vw, 3.75rem)`, line-height 1.04, -0.04em): the landing-page promise only.
 - **Headline** (600, `clamp(1.6rem, 3.6vw, 2.25rem)`, -0.03em): landing-page section headings and the closing call to sign up.
-- **Page Title** (600, `clamp(1.5rem, 3vw, 2rem)`, -0.03em): the title at the top of every app screen ("Settings", "UPCAT full mock exam"). The dashboard hero card uses a slightly smaller clamp (1.375rem to 1.75rem).
+- **Page Title** (600, `clamp(1.5rem, 3vw, 2rem)`, -0.03em): the title at the top of every app screen ("Settings", "College entrance full mock exam"). The dashboard hero card uses a slightly smaller clamp (1.375rem to 1.75rem).
 - **Title** (600, 0.875rem, -0.01em): the small heading at the top-left of every card ("Last score", "Answer sheet").
 - **Question** (500, `clamp(1rem, ... , 1.125rem)`, 1.5): the question stem on the exam screen. Options sit at 15px with snug leading.
 - **Body** (400, 1rem, 1.625): paragraphs. Landing paragraphs keep to about 34rem; page descriptions to 60ch.
@@ -332,7 +332,7 @@ A card listing every question as a numbered oval, grouped under each subject's c
 ### Do:
 - **Do** put the main action in an ink pill at least 44px tall, and keep one per area.
 - **Do** put content on white 22px cards with the card shadow, on the Classroom Ground.
-- **Do** colour data by subject: Math green, Science amber, Reading blue, Language pink.
+- **Do** colour data by subject: Math green, Science amber, Reading (and English) blue, Language (and Abstract Reasoning) pink.
 - **Do** use tabular figures for every score, count and timer.
 - **Do** animate only to explain a change: bubbles fill (100ms), bars grow (380ms), indicators slide (380ms spring), cards reveal with a 40ms stagger capped at six items. Respect reduced motion.
 - **Do** define every new colour for both light and dark under the same token name.

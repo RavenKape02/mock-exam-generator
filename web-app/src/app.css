@@ -193,6 +193,11 @@
 }
 
 @theme {
+	/* Type floor: the smallest text (meta, captions, chart labels) is 13px, not Tailwind's 12px,
+	   so it stays readable on low-end phones (panel feedback, 2026-11). */
+	--text-xs: 0.8125rem;
+	--text-xs--line-height: calc(1.125 / 0.8125);
+
 	/* Motion: small changes fast, bigger movement a bit longer (docs/PROTOTYPE_PLAN.md) */
 	--ease-standard: cubic-bezier(0.2, 0, 0, 1);
 	--ease-enter: cubic-bezier(0, 0, 0, 1);
@@ -324,6 +329,14 @@
 
 @utility tabular {
 	font-variant-numeric: tabular-nums;
+}
+
+/* Clerk's log-in and sign-up forms: the page's own heading replaces Clerk's on the first step
+   only. Later steps (the password, the emailed code, a new device) keep Clerk's header, which
+   says what to do and shows the email with its edit link. Unlayered, so it beats Clerk's styles. */
+.cl-signIn-start .cl-header,
+.cl-signUp-start .cl-header {
+	display: none;
 }
 
 /* Page change: a quick cross-fade through the View Transitions API */

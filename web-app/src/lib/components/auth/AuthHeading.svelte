@@ -25,7 +25,7 @@
 		{title}
 	</h1>
 	{#if children}
-		<p class="text-[0.9375rem] leading-relaxed text-pretty text-muted-foreground">
+		<p class="text-base leading-relaxed text-pretty text-muted-foreground">
 			{@render children()}
 		</p>
 	{/if}

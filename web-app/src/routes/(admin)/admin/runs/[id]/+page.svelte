@@ -2,25 +2,28 @@
 	// A6 Run detail: results per subject and topic, and the questions LLM 2 disagreed on.
 	import { resolve } from '$app/paths';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import SearchX from '@lucide/svelte/icons/search-x';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import LoadError from '#lib/components/common/LoadError.svelte';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import BackLink from '#lib/components/admin/BackLink.svelte';
 	import SubjectTile from '#lib/components/admin/SubjectTile.svelte';
 	import * as Table from '#lib/components/ui/table/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import { getRun, SUBJECTS } from '#lib/data/mock.js';
-	import { getAdminQuestion } from '#lib/data/questions.js';
+	import { getRun, type RunTopicRow } from '#lib/api/admin.js';
+	import { resource } from '#lib/api/resource.svelte.js';
+	import { SUBJECTS } from '#lib/data/subjects.js';
+	import { LEVELS } from '#lib/data/levels.js';
 	import { topicName } from '#lib/data/topics.js';
-	import type { AdminQuestion, RunTopicRow, SubjectSlug } from '#lib/types.js';
+	import type { SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
 	import { formatDate, plainText, runLabel } from '#lib/components/admin/format.js';
 	import type { PageProps } from './$types';
 
 	let { params }: PageProps = $props();
 
-	const run = $derived(getRun(params.id));
+	const detail = resource((signal) => getRun(params.id, signal));
+	const run = $derived(detail.current?.id === params.id ? detail.current : undefined);
 
 	const groups = $derived.by(() => {
 		const bySubject: { subject: SubjectSlug; rows: RunTopicRow[] }[] = [];
@@ -32,37 +35,68 @@
 		return bySubject;
 	});
 
-	const disagreed = $derived(
-		(run?.disagreementIds ?? [])
-			.map((id) => getAdminQuestion(id))
-			.filter((q): q is AdminQuestion => q !== undefined)
-	);
+	const disagreed = $derived(run?.disagreementQuestions ?? []);
 
 	const agreed = $derived(run ? run.generated - run.disagreements : 0);
-	const agreedShare = $derived(run ? (agreed / run.generated) * 100 : 0);
+	const agreedShare = $derived(run && run.generated ? (agreed / run.generated) * 100 : 0);
+
+	const STATUS: Record<string, string> = { running: 'Running', done: 'Done', failed: 'Failed' };
 
 	const head = 'px-3 text-xs font-medium text-muted-foreground';
 </script>
 
 <svelte:head>
-	<title>{run ? runLabel(run.id) : 'Run not found'} · Oplan Aral admin</title>
+	<title>{run ? runLabel(run.id) : detail.error ? 'Run not found' : 'Run'} · Oplan Aral admin</title
+	>
 </svelte:head>
 
 <BackLink href={resolve('admin/runs')} label="Runs" />
 
-{#if !run}
-	<Empty.Root class="card-surface mt-3 py-16">
-		<Empty.Header>
-			<Empty.Media variant="icon"><SearchX /></Empty.Media>
-			<Empty.Title>Run not found</Empty.Title>
-			<Empty.Description>No run has the ID “{params.id}”.</Empty.Description>
-		</Empty.Header>
-		<Empty.Content>
-			<Button href={resolve('admin/runs')} class="h-11 rounded-full px-5">See all runs</Button>
-		</Empty.Content>
-	</Empty.Root>
+{#if detail.error && !run}
+	<LoadError
+		class="mt-3"
+		error={detail.error}
+		title="We could not load this run"
+		heading
+		notFound={{ title: 'Run not found', description: `No run has the ID “${params.id}”.` }}
+		onretry={detail.retry}
+	>
+		{#snippet actions()}
+			<Button href={resolve('admin/runs')} variant="ghost" class="h-11 rounded-full px-5">
+				See all runs
+			</Button>
+		{/snippet}
+	</LoadError>
+{:else if !run}
+	<!-- Loading: the summary, topic table and disagreements in grey -->
+	<div aria-busy="true">
+		<div class="flex flex-col gap-2 pt-3 pb-5" aria-hidden="true">
+			<div class="h-9 w-40 rounded-lg bg-muted motion-safe:animate-pulse"></div>
+			<div class="h-4 w-56 rounded bg-muted motion-safe:animate-pulse"></div>
+		</div>
+		<div class="grid items-start gap-3.5 lg:grid-cols-12" aria-hidden="true">
+			<div class="card-surface flex flex-col gap-3 p-4 lg:col-span-8">
+				<div class="mb-1 h-5 w-44 rounded bg-muted motion-safe:animate-pulse"></div>
+				{#each [0, 1, 2, 3, 4, 5] as row (row)}
+					<div class="h-9 w-full rounded-lg bg-muted motion-safe:animate-pulse"></div>
+				{/each}
+			</div>
+			<div class="card-surface flex flex-col gap-3 p-[18px] lg:col-span-4">
+				<div class="mb-1 h-5 w-24 rounded bg-muted motion-safe:animate-pulse"></div>
+				<div class="h-12 w-full rounded-lg bg-muted motion-safe:animate-pulse"></div>
+				<div class="h-2 w-full rounded-full bg-muted motion-safe:animate-pulse"></div>
+			</div>
+		</div>
+		<span class="sr-only" role="status">Loading the run</span>
+	</div>
 {:else}
-	<PageHeader title={runLabel(run.id)} description="{run.exam} · {formatDate(run.date)}" />
+	<PageHeader
+		title={runLabel(run.id)}
+		description="{LEVELS[run.level].name} · {formatDate(run.date)} · {STATUS[run.status] ??
+			run.status}{run.countsForExperiment
+			? ''
+			: ' · trial, not counted'} · LLM 1 {run.llm1Model}, LLM 2 {run.llm2Model}"
+	/>
 
 	<div class="grid items-start gap-3.5 lg:grid-cols-12">
 		<section
@@ -141,7 +175,7 @@
 							</Table.Row>
 							{#each group.rows as row (row.topic)}
 								<Table.Row class="border-border/70">
-									<Table.Cell class="px-3 py-3 text-[13px]">{row.topic}</Table.Cell>
+									<Table.Cell class="px-3 py-3 text-[13px]">{row.name}</Table.Cell>
 									<Table.Cell class="px-3 py-3 text-right text-[13px] tabular"
 										>{row.generated}</Table.Cell
 									>
@@ -177,7 +211,7 @@
 						<ul class="flex flex-col divide-y rounded-2xl bg-muted/60">
 							{#each group.rows as row (row.topic)}
 								<li class="flex flex-col gap-0.5 px-3 py-2.5">
-									<span class="text-[13px] font-medium">{row.topic}</span>
+									<span class="text-[13px] font-medium">{row.name}</span>
 									<span class="flex flex-wrap gap-x-3 text-xs text-muted-foreground tabular">
 										<span>{row.generated} generated</span>
 										<span>{row.agreed} agreed</span>
@@ -200,7 +234,7 @@
 		>
 			<div class="flex items-baseline justify-between gap-3 px-4 pt-4 pb-1">
 				<h2 id="disagreements-title" class="text-sm font-semibold">Disagreements</h2>
-				{#if disagreed.length > 0}
+				{#if disagreed.length > 0 && disagreed.length < run.disagreements}
 					<span class="text-xs text-muted-foreground tabular">
 						{disagreed.length} of {run.disagreements} on record
 					</span>
@@ -211,20 +245,15 @@
 				<Empty.Root class="py-10">
 					<Empty.Header>
 						<Empty.Media variant="icon"><CircleCheck /></Empty.Media>
-						<Empty.Title>No question records</Empty.Title>
+						<Empty.Title>
+							{run.disagreements ? 'No question records' : 'No disagreements'}
+						</Empty.Title>
 						<Empty.Description>
-							This prototype keeps the disagreed questions for runs 036 and 037 only.
+							{run.disagreements
+								? `LLM 2 disagreed ${run.disagreements} times, but those questions are not on record.`
+								: 'LLM 2 agreed with every question in this run.'}
 						</Empty.Description>
 					</Empty.Header>
-					<Empty.Content>
-						<Button
-							variant="outline"
-							href={resolve('admin/runs/run-037')}
-							class="h-11 rounded-full px-4"
-						>
-							Open Run 037
-						</Button>
-					</Empty.Content>
 				</Empty.Root>
 			{:else}
 				<ul class="flex flex-col p-1.5">
@@ -240,12 +269,12 @@
 										{plainText(q.stem)}
 									</span>
 									<span class="truncate text-xs text-muted-foreground">
-										<span class="tabular">{q.id}</span> · {topicName(q.subject, q.topic)}
+										<span class="tabular">{q.id}</span> · {topicName(q.level, q.subject, q.topic)}
 									</span>
 									<span class="text-xs tabular">
 										Key <span class="font-semibold">{q.key}</span>
 										<span class="text-muted-foreground">·</span>
-										LLM 2 <span class="font-semibold text-warning">{q.llm2Answer}</span>
+										LLM 2 <span class="font-semibold text-warning">{q.llm2Answer ?? 'none'}</span>
 									</span>
 								</span>
 								<ChevronRight

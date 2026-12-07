@@ -1,0 +1,46 @@
+# The Docker build context is the whole repo, and the GitHub repo is public, so this file
+# works as an allow-list: ignore everything, then let in only what the image needs
+# (web-app/ to build the pages, api/ to run them), then drop what must never ship.
+
+*
+
+!web-app/
+!api/
+
+# Secrets: every .env file, wherever it sits (web-app/.env.local, api/.env, ...)
+**/.env
+**/.env.*
+**/.clerk
+
+# Question bank sources and archives. The bank lives outside the repo (../Paper); these
+# catch a copy that lands inside it by mistake. Not a bare "bank" pattern: that would also
+# drop the admin route web-app/src/routes/(admin)/admin/bank.
+**/Question Bank PDF
+**/Question Bank
+**/*.zip
+
+# Installed packages and build output (rebuilt inside the image)
+**/node_modules
+**/.venv
+web-app/build
+web-app/.svelte-kit
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+
+# Tool and editor state
+**/.git
+**/.serena
+**/.claude
+**/.playwright-mcp
+**/.wrangler
+**/.vscode
+**/.DS_Store
+**/Thumbs.db
+
+# Not needed at runtime
+api/tests
+api/compose.yaml
+api/docker

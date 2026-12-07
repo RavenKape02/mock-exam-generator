@@ -4,18 +4,24 @@
 	import { onMount } from 'svelte';
 	import favicon from '#lib/assets/favicon.svg';
 	import { afterNavigate, onNavigate } from '$app/navigation';
+	import { asset } from '$app/paths';
+	import { page } from '$app/state';
 	import { smoothWindow } from '#lib/motion/smooth-scroll.js';
+	import { preloadAllPages } from '#lib/navigation/preload.js';
 	import type Lenis from 'lenis';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 
-	// Smooth page scrolling (Lenis). SvelteKit moves the page itself on navigation, so Lenis is
-	// told where the page now is instead of gliding back from the old position.
-	let lenis: Lenis | undefined;
+	// Smooth page scrolling (Lenis), on devices with a mouse or trackpad once the page is idle.
+	// SvelteKit moves the page itself on navigation, so Lenis is told where the page now is
+	// instead of gliding back from the old position.
+	let lenis: Lenis | null = null;
 	onMount(() => {
-		lenis = smoothWindow();
-		return () => lenis?.destroy();
+		const stopSmoothing = smoothWindow((l) => (lenis = l));
+		// Pages behind log-in, and the log-in pages, start this once they have their content.
+		if (page.route.id === '/(marketing)') preloadAllPages();
+		return stopSmoothing;
 	});
 	afterNavigate(() => {
 		lenis?.resize();
@@ -40,7 +46,10 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href={favicon} />
+	<!-- The SVG for modern browsers, the ICO for old ones, the PNG for phone home screens. -->
+	<link rel="icon" href={asset('favicon.ico')} sizes="32x32" />
+	<link rel="icon" href={favicon} type="image/svg+xml" />
+	<link rel="apple-touch-icon" href={asset('apple-touch-icon.png')} />
 </svelte:head>
 
 {@render children()}

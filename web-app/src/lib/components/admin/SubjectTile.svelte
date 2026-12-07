@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Rounded icon tile tinted with the subject's colour (the reference's file-type tiles).
-	import { SUBJECTS } from '#lib/data/mock.js';
+	import { SUBJECTS } from '#lib/data/subjects.js';
 	import type { SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
 	import { SUBJECT_ICONS } from './format.js';

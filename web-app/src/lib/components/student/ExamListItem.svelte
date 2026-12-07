@@ -2,7 +2,8 @@
 	// One finished exam as a tappable row: score tile, title, date line, chevron.
 	// Used for recent exams on the dashboard (S1) and as the phone layout of history (S4).
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import { SUBJECTS, examScore, examTitle } from '#lib/data/mock.js';
+	import { examScore, examTitle } from '#lib/data/exams.js';
+	import { SUBJECTS } from '#lib/data/subjects.js';
 	import type { ExamRecord } from '#lib/types.js';
 	import { SHORT_SUBJECT, examMeta, percent } from './format.js';
 

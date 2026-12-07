@@ -5,7 +5,9 @@ import TrendingUp from '@lucide/svelte/icons/trending-up';
 import Library from '@lucide/svelte/icons/library';
 import Layers from '@lucide/svelte/icons/layers';
 import Workflow from '@lucide/svelte/icons/workflow';
+import MessageSquareWarning from '@lucide/svelte/icons/message-square-warning';
 import { resolve } from '$app/paths';
+import { openReports } from '#lib/state/reports.svelte.js';
 import type { Component } from 'svelte';
 
 export type ShellVariant = 'student' | 'admin';
@@ -18,6 +20,10 @@ export interface NavItem {
 	path: string;
 	href: string;
 	icon: Component;
+	/** A count to show on the item (e.g. open reports); hidden while null or 0 */
+	badge?: () => number | null;
+	/** What the count means, for screen readers: "3 open" */
+	badgeLabel?: (count: number) => string;
 }
 
 export const NAV: Record<ShellVariant, NavItem[]> = {
@@ -73,6 +79,15 @@ export const NAV: Record<ShellVariant, NavItem[]> = {
 			path: 'admin/runs',
 			href: resolve('admin/runs'),
 			icon: Workflow
+		},
+		{
+			label: 'Reports',
+			short: 'Reports',
+			path: 'admin/reports',
+			href: resolve('admin/reports'),
+			icon: MessageSquareWarning,
+			badge: () => openReports.count,
+			badgeLabel: (count) => `${count} open`
 		}
 	]
 };

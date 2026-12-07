@@ -1,88 +1,89 @@
 <script lang="ts">
-	// S7 Progress: score trend per subject (points open Results), accuracy per topic across all
-	// exams, and the weakest topics. ?preview=empty shows the page before the first exam.
+	// S7 Progress for the chosen level: score trend per subject (points open Results), accuracy
+	// per topic across all exams, and the weakest topics.
 	import { resolve } from '$app/paths';
 	import Plus from '@lucide/svelte/icons/plus';
+	import LoadError from '#lib/components/common/LoadError.svelte';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import Segmented from '#lib/components/common/Segmented.svelte';
 	import BarList from '#lib/components/data-viz/BarList.svelte';
 	import TrendChart from '#lib/components/data-viz/TrendChart.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
+	import LevelSwitch from '#lib/components/student/LevelSwitch.svelte';
 	import Panel from '#lib/components/student/Panel.svelte';
 	import { SHORT_SUBJECT, percent, shortDate } from '#lib/components/student/format.js';
-	import { previewEmpty } from '#lib/components/student/preview.js';
 	import { pill } from '#lib/components/student/styles.js';
-	import { EXAM_SUBJECTS, SUBJECTS, exams } from '#lib/data/mock.js';
+	import { getProgress, type TrendPoint } from '#lib/api/insights.js';
+	import { resource } from '#lib/api/resource.svelte.js';
+	import { LEVELS } from '#lib/data/levels.js';
+	import { SUBJECTS } from '#lib/data/subjects.js';
 	import { topicName } from '#lib/data/topics.js';
-	import type { ExamRecord, SubjectSlug } from '#lib/types.js';
+	import { studyLevel } from '#lib/state/level.svelte.js';
+	import type { SubjectSlug } from '#lib/types.js';
+	import { cn } from '#lib/utils.js';
+	import type { PageProps } from './$types';
+
+	let { data: pageData }: PageProps = $props();
 
 	type View = 'all' | SubjectSlug;
 
-	const SUBJECT_ORDER = EXAM_SUBJECTS.UPCAT;
+	const report = resource((signal) => getProgress(studyLevel.current, signal));
+	const data = $derived(report.current);
+	const level = $derived(studyLevel.current);
 
-	let view = $state<View>('all');
+	// Picking a subject sets it; another level has other subjects, so it starts again from all.
+	let view = $derived<View>(studyLevel.current && 'all');
 
-	const fresh = $derived(previewEmpty());
-	/** Oldest first */
-	const done = exams.filter((e) => e.status === 'done').toReversed();
-	const fullExams = done.filter((e) => e.type === 'full');
+	/** The level's subjects in its own order */
+	const subjectOrder = $derived(data?.subjects.map((s) => s.slug) ?? []);
+	const fresh = $derived(!!data && data.subjects.every((s) => s.trend.length === 0));
 
-	const point = (e: ExamRecord, slug: SubjectSlug) => {
-		const s = e.subjects.find((x) => x.slug === slug)!;
-		return {
-			label: shortDate(e.date),
-			value: percent(s.correct, s.total),
-			href: resolve(`app/exams/${e.id}/results`)
-		};
-	};
+	// A full exam has every subject, so it is in every trend; a one-subject exam is in one.
+	const fullIds = $derived.by(() => {
+		if (!data?.subjects.length) return new Set<string>();
+		const [first, ...rest] = data.subjects;
+		return new Set(
+			first.trend
+				.map((p) => p.examId)
+				.filter((id) => rest.every((s) => s.trend.some((p) => p.examId === id)))
+		);
+	});
+
+	const point = (p: TrendPoint) => ({
+		label: shortDate(p.date),
+		value: p.percent,
+		href: resolve(`app/exams/${p.examId}/results`)
+	});
 
 	// All subjects: one line each across full exams. One subject: every exam that had it.
 	const series = $derived(
-		view === 'all'
-			? SUBJECT_ORDER.map((slug) => ({
-					name: SUBJECTS[slug].name,
-					color: SUBJECTS[slug].color,
-					points: fullExams.map((e) => point(e, slug))
-				}))
-			: [
-					{
-						name: SUBJECTS[view].name,
-						color: SUBJECTS[view].color,
-						points: done
-							.filter((e) => e.subjects.some((s) => s.slug === view))
-							.map((e) => point(e, view as SubjectSlug))
-					}
-				]
+		(data?.subjects ?? [])
+			.filter((s) => view === 'all' || s.slug === view)
+			.map((s) => ({
+				name: SUBJECTS[s.slug].name,
+				color: SUBJECTS[s.slug].color,
+				points: (view === 'all' ? s.trend.filter((p) => fullIds.has(p.examId)) : s.trend).map(point)
+			}))
 	);
+	const hasPoints = $derived(series.some((s) => s.points.length > 0));
 
 	// Topic accuracy across every exam that has topic results.
-	const topicTotals = (() => {
-		const sums: Record<
-			string,
-			{ subject: SubjectSlug; topic: string; correct: number; total: number }
-		> = {};
-		for (const e of done) {
-			for (const t of e.topics) {
-				const key = `${t.subject}/${t.topic}`;
-				sums[key] ??= { subject: t.subject, topic: t.topic, correct: 0, total: 0 };
-				sums[key].correct += t.correct;
-				sums[key].total += t.total;
-			}
-		}
-		return Object.values(sums).map((t) => ({
+	const topicTotals = $derived(
+		(data?.topics ?? []).map((t) => ({
 			...t,
-			name: topicName(t.subject, t.topic),
+			name: topicName(level, t.subject, t.topic),
 			percent: percent(t.correct, t.total)
-		}));
-	})();
+		}))
+	);
 
-	const weakest = [...topicTotals].sort((a, b) => a.percent - b.percent).slice(0, 4);
+	const weakest = $derived(data?.weakest ?? []);
 	const isWeak = (subject: SubjectSlug, topic: string) =>
 		weakest.some((w) => w.subject === subject && w.topic === topic);
 
 	const groups = $derived(
-		SUBJECT_ORDER.filter((slug) => view === 'all' || view === slug)
+		subjectOrder
+			.filter((slug) => view === 'all' || view === slug)
 			.map((slug) => ({
 				slug,
 				rows: topicTotals
@@ -103,10 +104,7 @@
 	<title>Progress · Oplan Aral</title>
 </svelte:head>
 
-<PageHeader
-	title="Progress"
-	description="How your scores changed from exam to exam, and which topics still need work."
->
+<PageHeader title={pageData.head.title} description={pageData.head.description}>
 	{#snippet actions()}
 		<Button href={resolve('app/exams/new')} class={pill}>
 			<Plus data-icon="inline-start" />
@@ -115,7 +113,20 @@
 	{/snippet}
 </PageHeader>
 
-{#if fresh}
+<div
+	class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-1 pb-3 md:pt-0 md:pb-3.5"
+>
+	<p class="text-sm text-muted-foreground">
+		Showing your {LEVELS[level].name.toLowerCase()} exams
+	</p>
+	<LevelSwitch />
+</div>
+
+{#if report.error}
+	<LoadError error={report.error} title="We could not load your progress" onretry={report.retry} />
+{:else if !data}
+	{@render skeleton()}
+{:else if fresh}
 	<Panel i={1}>
 		<Empty.Root class="py-10">
 			<Empty.Header>
@@ -129,7 +140,8 @@
 				</Empty.Media>
 				<Empty.Title class="text-base font-semibold">Nothing to show yet</Empty.Title>
 				<Empty.Description>
-					Finish an exam to see your score trend and how you do in each topic.
+					Finish a {LEVELS[level].name.toLowerCase()} exam to see your score trend and how you do in each
+					topic.
 				</Empty.Description>
 			</Empty.Header>
 			<Empty.Content>
@@ -138,7 +150,13 @@
 		</Empty.Root>
 	</Panel>
 {:else}
-	<div class="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-12">
+	<div
+		class={cn(
+			'grid grid-cols-1 gap-3.5 transition-opacity duration-150 md:grid-cols-2 lg:grid-cols-12',
+			report.loading && 'opacity-60'
+		)}
+		aria-busy={report.loading}
+	>
 		<!-- Score trend -->
 		<Panel title="Score trend" i={1} class="md:col-span-2 lg:col-span-8">
 			<div class="-mx-1 mb-4 overflow-x-auto px-1 pb-1">
@@ -147,15 +165,25 @@
 					bind:value={view}
 					options={[
 						{ value: 'all', label: 'All subjects' },
-						...SUBJECT_ORDER.map((slug) => ({ value: slug, label: SHORT_SUBJECT[slug] }))
+						...subjectOrder.map((slug) => ({ value: slug, label: SHORT_SUBJECT[slug] }))
 					]}
 				/>
 			</div>
-			<TrendChart
-				{series}
-				height={220}
-				label="Score per {view === 'all' ? 'subject' : SUBJECTS[view].name} across exams"
-			/>
+			{#if hasPoints}
+				<TrendChart
+					{series}
+					height={220}
+					label="Score per {view === 'all' ? 'subject' : SUBJECTS[view].name} across exams"
+				/>
+			{:else}
+				<p
+					class="grid h-[220px] place-items-center rounded-2xl bg-muted px-6 text-center text-sm text-muted-foreground"
+				>
+					{view === 'all'
+						? 'No full exams yet. Pick a subject to see your one-subject exams.'
+						: `No exams with ${SUBJECTS[view].name} yet.`}
+				</p>
+			{/if}
 			<p class="mt-3 text-xs text-muted-foreground">
 				{view === 'all'
 					? 'Full exams only. Pick a subject to include your one-subject exams.'
@@ -208,3 +236,39 @@
 		</Panel>
 	</div>
 {/if}
+
+<!-- Loading: the page's own grid with grey blocks where the chart, topics and bars go -->
+{#snippet skeleton()}
+	<div class="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-12" aria-busy="true">
+		<div
+			class="card-surface flex flex-col gap-4 p-4 sm:p-[18px] md:col-span-2 lg:col-span-8"
+			aria-hidden="true"
+		>
+			<div class="h-5 w-28 rounded bg-muted motion-safe:animate-pulse"></div>
+			<div class="h-11 w-full max-w-md rounded-full bg-muted motion-safe:animate-pulse"></div>
+			<div class="h-[220px] w-full rounded-2xl bg-muted motion-safe:animate-pulse"></div>
+		</div>
+		<div
+			class="card-surface flex flex-col gap-2 p-4 sm:p-[18px] md:col-span-2 lg:col-span-4 lg:self-start"
+			aria-hidden="true"
+		>
+			<div class="mb-1 h-5 w-32 rounded bg-muted motion-safe:animate-pulse"></div>
+			{#each [0, 1, 2, 3] as row (row)}
+				<div class="h-[60px] rounded-[14px] bg-muted motion-safe:animate-pulse"></div>
+			{/each}
+		</div>
+		<div
+			class="card-surface flex flex-col gap-4 p-4 sm:p-[18px] md:col-span-2 lg:col-span-12"
+			aria-hidden="true"
+		>
+			<div class="h-5 w-36 rounded bg-muted motion-safe:animate-pulse"></div>
+			{#each [0, 1, 2, 3] as row (row)}
+				<div class="flex flex-col gap-1.5">
+					<div class="h-3.5 w-1/3 rounded bg-muted motion-safe:animate-pulse"></div>
+					<div class="h-2 w-full rounded-full bg-muted motion-safe:animate-pulse"></div>
+				</div>
+			{/each}
+		</div>
+		<span class="sr-only" role="status">Loading your progress</span>
+	</div>
+{/snippet}

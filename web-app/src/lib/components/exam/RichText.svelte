@@ -1,5 +1,6 @@
 <script lang="ts">
-	// Question, option and explanation text from the bank: paragraphs, underlined words, subscripts.
+	// Question, option and explanation text from the bank: paragraphs, underlined words, sub- and
+	// superscripts.
 	import { cn } from '#lib/utils.js';
 	import { parseText } from './exam.js';
 
@@ -19,8 +20,9 @@
 
 {#snippet segments(list: ReturnType<typeof parseText>[number])}
 	{#each list as seg, i (i)}
-		{#if seg.sub}<sub>{seg.text}</sub>{:else if seg.underline}<u
-				class="decoration-brand decoration-2 underline-offset-[0.22em]">{seg.text}</u
+		{#if seg.sub}<sub>{seg.text}</sub>{:else if seg.sup}<sup>{seg.text}</sup
+			>{:else if seg.underline}<u class="decoration-brand decoration-2 underline-offset-[0.22em]"
+				>{seg.text}</u
 			>{:else}{seg.text}{/if}
 	{/each}
 {/snippet}

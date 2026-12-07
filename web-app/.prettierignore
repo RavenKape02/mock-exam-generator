@@ -7,3 +7,10 @@ bun.lockb
 
 # Miscellaneous
 /static/
+
+# Tool output and notes (Playwright MCP snapshots, Serena memories)
+.playwright-mcp/
+.serena/
+
+# Prompt sidecars written by design/assets/generate.py
+src/lib/assets/**/*.json

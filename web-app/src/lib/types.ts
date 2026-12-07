@@ -1,6 +1,9 @@
-export type ExamName = 'UPCAT' | 'PSHS NCE';
+/** An entrance-exam level, as the API names it. Labels live in data/levels.ts. */
+export type ExamLevel = 'college' | 'high_school';
 export type ExamType = 'full' | 'subject';
 export type SubjectSlug = 'math' | 'science' | 'reading' | 'language' | 'english' | 'abstract';
+/** Questions per subject a student can pick. */
+export type QuestionCount = 10 | 20 | 30 | 40 | 50 | 60;
 
 export interface Subject {
 	slug: SubjectSlug;
@@ -17,32 +20,43 @@ export interface Topic {
 }
 
 export interface Option {
+	/** 'A' to 'E'; a question has 2 to 5 options. */
 	label: string;
 	text: string;
 }
 
-export interface Question {
+/** A question's figure, served straight from the public figures domain (Cloudflare R2). */
+export interface FigureRef {
+	url: string;
+	/** Stored pixel size, so the image reserves its space before it loads. */
+	width: number;
+	height: number;
+	alt: string | null;
+}
+
+/** A question as the exam paper sends it: never with its key or explanation. */
+export interface PaperQuestion {
 	id: string;
 	topic: string;
 	passageId: string | null;
 	stem: string;
-	figure: string | null;
+	figure: FigureRef | null;
 	options: Option[];
+	/** Id of the question this one builds on; the two are always served together. */
+	dependsOn: string | null;
+}
+
+/** A question with its answer, as review and the admin screens get it. */
+export interface Question extends PaperQuestion {
 	key: string;
+	/** null when nobody has written one yet ("No explanation yet") */
 	explanation: string | null;
 }
 
 export interface Passage {
 	id: string;
+	title: string | null;
 	text: string;
-}
-
-export interface SubjectQuestions {
-	slug: SubjectSlug;
-	name: string;
-	topics: Topic[];
-	passages: Passage[];
-	questions: Question[];
 }
 
 export interface SubjectScore {
@@ -60,20 +74,36 @@ export interface TopicScore {
 
 export interface ExamRecord {
 	id: string;
-	exam: ExamName;
+	level: ExamLevel;
 	type: ExamType;
 	/** Set when type is 'subject'. */
 	subject?: SubjectSlug;
-	perSubject: number;
-	/** ISO date */
-	date: string;
-	status: 'done' | 'in-progress';
+	perSubject: QuestionCount;
+	/** Questions actually served; can be fewer than planned when a topic runs short. */
+	questionCount: number;
 	timed: boolean;
+	status: 'done' | 'in-progress';
+	/** ISO timestamps */
+	createdAt: string;
+	submittedAt: string | null;
+	/** ISO day in Manila time (YYYY-MM-DD) */
+	date: string;
+	/** Empty while the exam is in progress */
 	subjects: SubjectScore[];
 	topics: TopicScore[];
-	/** For in-progress exams */
+	/** Questions with an answer: saved so far while in progress, graded once done */
 	answered?: number;
-	timeLeftMin?: number;
+	/** In-progress exams only; null when untimed */
+	msLeft?: number | null;
+}
+
+/** The daily question limit: questions used today, the limit, what is left and when it resets. */
+export interface Usage {
+	usedToday: number;
+	dailyLimit: number;
+	left: number;
+	/** ISO timestamp of the next Manila midnight */
+	resetsAt: string;
 }
 
 export type QuestionSource = 'bank' | 'pool';
@@ -82,11 +112,11 @@ export type QuestionKind = 'new' | 'variant';
 export interface AdminQuestion {
 	id: string;
 	source: QuestionSource;
-	exam: ExamName;
+	level: ExamLevel;
 	subject: SubjectSlug;
 	topic: string;
 	stem: string;
-	figure: string | null;
+	figure: FigureRef | null;
 	passageId: string | null;
 	options: Option[];
 	key: string;
@@ -108,7 +138,7 @@ export interface RunTopicRow {
 
 export interface Run {
 	id: string;
-	exam: ExamName;
+	level: ExamLevel;
 	date: string;
 	generated: number;
 	disagreements: number;

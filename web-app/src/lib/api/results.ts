@@ -1,0 +1,52 @@
+// A graded exam: its results and, for the review page, its answers.
+
+import type { ExamRecord, Passage, Question, SubjectSlug } from '#lib/types.js';
+import type { ScorePoint } from './insights.js';
+import type { MyReport } from './reports.js';
+import { api } from './client.js';
+
+/** An exam's record plus the score of the last finished exam like it, to show the change. */
+export interface ExamDetail extends ExamRecord {
+	/** Same level, type and subject, finished before this one; null for the first */
+	previous: ScorePoint | null;
+}
+
+/** One exam. Abandoned exams are not found (404), as in the exam list. */
+export function getExam(id: string, signal?: AbortSignal): Promise<ExamDetail> {
+	return api<ExamDetail>(`exams/${encodeURIComponent(id)}`, { signal });
+}
+
+/** One numbered question with its key, its explanation and the answer given. */
+export interface ReviewItem {
+	/** Position in the whole exam, from 0 */
+	index: number;
+	/** Number in the whole exam, from 1 (index + 1) */
+	n: number;
+	subject: SubjectSlug;
+	question: Question;
+	/** The label chosen; null when left blank */
+	chosen: string | null;
+	correct: boolean;
+	/** Your open report on this question (from this exam or another), or null */
+	report: MyReport | null;
+}
+
+export interface ReviewSection {
+	slug: SubjectSlug;
+	items: ReviewItem[];
+}
+
+export interface Review {
+	record: ExamRecord;
+	sections: ReviewSection[];
+	/** Passages by id, sent once and referenced by each question's `passageId` */
+	passages: Record<string, Passage>;
+}
+
+/**
+ * Every question of a finished exam with its key and explanation. An exam still in progress
+ * is 409 `exam_not_done`, a discarded one 409 `exam_abandoned`.
+ */
+export function getReview(id: string, signal?: AbortSignal): Promise<Review> {
+	return api<Review>(`exams/${encodeURIComponent(id)}/review`, { signal });
+}

@@ -12,12 +12,12 @@ const dateFormat = new Intl.DateTimeFormat('en-US', {
 	month: 'short',
 	day: 'numeric',
 	year: 'numeric',
-	timeZone: 'UTC'
+	timeZone: 'Asia/Manila'
 });
 
-/** "2026-10-30" → "Oct 30, 2026" */
+/** "2026-10-30" or an ISO timestamp → "Oct 30, 2026", in Manila time */
 export function formatDate(iso: string): string {
-	return dateFormat.format(new Date(`${iso}T00:00:00Z`));
+	return dateFormat.format(new Date(iso));
 }
 
 export function formatNumber(n: number): string {
@@ -48,6 +48,5 @@ export const SUBJECT_ICONS: Record<SubjectSlug, Component> = {
 	abstract: Shapes
 };
 
-/** Pixel sizes of the figures in static/figures, so images reserve their space. */
-
-export const OPTION_LABELS = ['A', 'B', 'C', 'D'] as const;
+/** Option letters the editor offers: questions have 2 to 5 options (some banks print an E). */
+export const OPTION_LABELS = ['A', 'B', 'C', 'D', 'E'] as const;

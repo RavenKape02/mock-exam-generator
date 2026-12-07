@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Subject rows with an icon tile, a count and a bar scaled to the largest count
 	// (the reference's storage categories).
-	import { SUBJECTS } from '#lib/data/mock.js';
+	import { SUBJECTS } from '#lib/data/subjects.js';
 	import type { SubjectSlug } from '#lib/types.js';
 	import SubjectTile from './SubjectTile.svelte';
 	import { formatNumber } from './format.js';
