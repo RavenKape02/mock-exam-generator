@@ -1,4 +1,4 @@
-"""The signed-in user's own account: profile, settings and deletion."""
+"""The signed-in user's own account: profile, settings, data download and deletion."""
 
 from __future__ import annotations
 
@@ -18,7 +18,10 @@ from oplan_api.http_client import HttpClient
 from oplan_api.models import DeletedUser, Exam, User
 from oplan_api.rate_limit import WriteRateLimit
 from oplan_api.schemas.me import DeleteAccount, Me, SettingsPatch, UserSettings
+from oplan_api.schemas.my_data import MyData
 from oplan_api.services.clerk_admin import ClerkAdminError, delete_clerk_user
+from oplan_api.services.my_data import build_my_data
+from oplan_api.services.timeutil import local_day, utc_now
 from oplan_api.services.usage import usage_for
 
 logger = logging.getLogger(__name__)
@@ -71,6 +74,23 @@ def update_settings(changes: SettingsPatch, user: CurrentUser, db: DbSession) ->
         setattr(user, name, getattr(changes, name))
     db.commit()
     return settings_of(user)
+
+
+@router.get("/me/export")
+def export_me(
+    response: Response, user: CurrentUser, db: DbSession, settings: AppSettings
+) -> MyData:
+    """What the server stores about you, as a JSON file to keep ("Download my data").
+
+    Only your own rows, and no question text or right answers: questions are named
+    by id, and an exam's answers appear once it is submitted. The file name carries
+    the Philippine date. It is personal data, so nothing may cache it.
+    """
+    now = utc_now()
+    filename = f"oplan-aral-my-data-{local_day(now, settings.tz).isoformat()}.json"
+    response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response.headers["Cache-Control"] = "no-store"
+    return build_my_data(db, user, settings.tz, now)
 
 
 @router.delete(
