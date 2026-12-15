@@ -2,6 +2,7 @@
 	// S7 Progress for the chosen level: score trend per subject (points open Results), accuracy
 	// per topic across all exams, and the weakest topics with a link to retry the level's mistakes.
 	import { resolve } from '$app/paths';
+	import Bookmark from '@lucide/svelte/icons/bookmark';
 	import Plus from '@lucide/svelte/icons/plus';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import LoadError from '#lib/components/common/LoadError.svelte';
@@ -109,6 +110,11 @@
 
 <PageHeader title={pageData.head.title} description={pageData.head.description}>
 	{#snippet actions()}
+		<!-- The level's saved questions; the count shows once the report has loaded -->
+		<Button href={resolve('app/saved')} variant="ghost" class={pill}>
+			<Bookmark data-icon="inline-start" />
+			Saved questions{data ? ` (${data.saved})` : ''}
+		</Button>
 		<Button href={resolve('app/exams/new')} class={pill}>
 			<Plus data-icon="inline-start" />
 			Start an exam

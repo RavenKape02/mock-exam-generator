@@ -2,9 +2,11 @@
 	// S6 Answer review, once the exam has loaded: each question with your answer, the correct
 	// one and the explanation. The page around it loads the review and shows the other states.
 	import { onMount, tick, untrack } from 'svelte';
-	import { MediaQuery } from 'svelte/reactivity';
+	import { MediaQuery, SvelteSet } from 'svelte/reactivity';
 	import { resolve } from '$app/paths';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import Bookmark from '@lucide/svelte/icons/bookmark';
+	import BookmarkCheck from '@lucide/svelte/icons/bookmark-check';
 	import Check from '@lucide/svelte/icons/check';
 	import X from '@lucide/svelte/icons/x';
 	import Flag from '@lucide/svelte/icons/flag';
@@ -34,7 +36,9 @@
 		type BubbleStatus,
 		type ExamItem
 	} from '#lib/components/exam/exam.js';
+	import { ApiError } from '#lib/api/client.js';
 	import type { Review } from '#lib/api/results.js';
+	import { saveItem, unsaveItem } from '#lib/api/saved.js';
 	import type { MyReport } from '#lib/api/reports.js';
 	import { OUTCOME_SENTENCES, studentOutcome } from '#lib/data/reports.js';
 	import type ReportDialogComponent from './ReportDialog.svelte';
@@ -328,10 +332,70 @@
 		});
 	}
 
-	function saved(item: ExamItem<Question>, report: MyReport) {
+	function reportSaved(item: ExamItem<Question>, report: MyReport) {
 		reports[item.question.id] = report;
 		thanked = item.question.id;
 		thanks = "Thanks. We'll check this question.";
+	}
+
+	/** Read `message` out, even when it is the same as the last one. */
+	async function announce(message: string) {
+		announcement = '';
+		await tick();
+		announcement = message;
+	}
+
+	// ---- Saving a question -----------------------------------------------------------------
+	/** Saved questions by id, as shown: a tap flips it at once, before the server answers. */
+	const savedIds = new SvelteSet<string>(
+		data.sections.flatMap((s) => s.items.filter((i) => i.saved).map((i) => i.question.id))
+	);
+	// Bookkeeping only (nothing renders from it), so plain objects keyed by question id.
+	/** Saved or not, as the server last confirmed. */
+	const confirmedSaved: Record<string, boolean> = Object.fromEntries(
+		[...savedIds].map((id) => [id, true])
+	);
+	/** Each question's requests run one after another, so they reach the server in tap order. */
+	const saveQueue: Record<string, Promise<void>> = {};
+	/** The latest tap per question: only its outcome is read out. */
+	const latestTap: Record<string, number> = {};
+	let taps = 0;
+
+	function toggleSaved(item: ExamItem<Question>) {
+		const id = item.question.id;
+		const want = !savedIds.has(id);
+		if (want) savedIds.add(id);
+		else savedIds.delete(id);
+		const tap = ++taps;
+		latestTap[id] = tap;
+		const run = async () => {
+			try {
+				// A quick second tap can undo the first before it is sent: nothing to send then.
+				if (!!confirmedSaved[id] !== want) {
+					if (want) await saveItem(examId, item.index);
+					else await unsaveItem(examId, item.index);
+					confirmedSaved[id] = want;
+				}
+				if (latestTap[id] === tap) {
+					void announce(
+						want ? 'Saved to your saved questions.' : 'Removed from your saved questions.'
+					);
+				}
+			} catch (error) {
+				// Only the latest tap puts the button back; a later one already says what is wanted.
+				if (latestTap[id] !== tap) return;
+				if (confirmedSaved[id]) savedIds.add(id);
+				else savedIds.delete(id);
+				void announce(
+					error instanceof ApiError && error.status !== 0
+						? error.message
+						: want
+							? "We couldn't save that. Check your connection, then try again."
+							: "We couldn't remove that. Check your connection, then try again."
+				);
+			}
+		};
+		saveQueue[id] = (saveQueue[id] ?? Promise.resolve()).then(run);
 	}
 
 	const LABELS: Record<Result, string> = {
@@ -550,12 +614,32 @@
 							{/if}
 						</div>
 					{/if}
-					<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+					<div class="flex flex-wrap items-center gap-x-1 gap-y-1">
+						<!-- A toggle: its name stays "Save question {n}" and aria-pressed says whether it is
+						     saved; the icon fills once it is. -->
+						<Button
+							variant="ghost"
+							aria-pressed={savedIds.has(item.question.id)}
+							class={cn(
+								'-ml-3 h-11 rounded-full px-3 text-[0.8125rem] font-medium',
+								savedIds.has(item.question.id)
+									? 'text-foreground'
+									: 'text-muted-foreground hover:text-foreground'
+							)}
+							onclick={() => toggleSaved(item)}
+						>
+							{#if savedIds.has(item.question.id)}
+								<BookmarkCheck data-icon="inline-start" class="fill-brand-soft text-brand" />
+							{:else}
+								<Bookmark data-icon="inline-start" />
+							{/if}
+							Save<span class="sr-only"> question {item.n}</span>
+						</Button>
 						<Button
 							variant="ghost"
 							aria-haspopup="dialog"
 							class={cn(
-								'-ml-3 h-11 rounded-full px-3 text-[0.8125rem] font-medium',
+								'h-11 rounded-full px-3 text-[0.8125rem] font-medium',
 								mine?.status === 'open'
 									? 'text-foreground'
 									: 'text-muted-foreground hover:text-foreground'
@@ -642,7 +726,7 @@
 				// Only an open report is changed; after a closed one the student starts a new report
 				report: reports[item.question.id]?.status === 'open' ? reports[item.question.id] : null
 			}}
-			onsaved={(report) => saved(item, report)}
+			onsaved={(report) => reportSaved(item, report)}
 		/>
 	{/key}
 {/if}

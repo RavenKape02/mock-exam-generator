@@ -4,6 +4,7 @@
 	// one-subject mock exams, or practice; a practice row carries a "Practice" badge.
 	import { resolve } from '$app/paths';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import Bookmark from '@lucide/svelte/icons/bookmark';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Plus from '@lucide/svelte/icons/plus';
 	import LoadError from '#lib/components/common/LoadError.svelte';
@@ -125,6 +126,11 @@
 
 <PageHeader title={data.head.title} description={data.head.description}>
 	{#snippet actions()}
+		<!-- No count here: this list has every level, and saved questions are counted per level -->
+		<Button href={resolve('app/saved')} variant="ghost" class={pill}>
+			<Bookmark data-icon="inline-start" />
+			Saved questions
+		</Button>
 		<Button href={resolve('app/exams/new')} class={pill}>
 			<Plus data-icon="inline-start" />
 			New exam

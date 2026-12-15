@@ -29,6 +29,8 @@ export interface ReviewItem {
 	correct: boolean;
 	/** The student had flagged this question when the exam was submitted */
 	flagged: boolean;
+	/** The question is in your saved questions (saved from this exam or another) */
+	saved: boolean;
 	/**
 	 * The key this answer was first graded with, set when the key was corrected after the exam.
 	 * `question.key` and `correct` then use the corrected key.

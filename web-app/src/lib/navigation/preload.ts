@@ -21,6 +21,7 @@ const PAGES: RouteId[] = [
 	'/(student)/app/exams/[id]/results',
 	'/(student)/app/exams/[id]/review',
 	'/(student)/app/progress',
+	'/(student)/app/saved',
 	'/(student)/app/settings',
 	'/(admin)/admin',
 	'/(admin)/admin/bank',

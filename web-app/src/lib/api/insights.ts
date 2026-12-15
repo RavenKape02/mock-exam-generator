@@ -55,6 +55,8 @@ export interface ProgressReport {
 	 * can be retried now
 	 */
 	mistakes: number;
+	/** Your saved questions of the level */
+	saved: number;
 }
 
 export function getProgress(level: ExamLevel, signal?: AbortSignal): Promise<ProgressReport> {
