@@ -2,8 +2,9 @@
 
 College files have ``exam`` and no ``level``, give no section or page data,
 and some leave out ``passage_id`` and ``depends_on`` entirely, so those are
-read with ``.get()``. A figure is a path string such as ``figures/x.webp``,
-relative to the file, with no alt text.
+read with ``.get()``. A figure is a path string such as ``figures/x.webp``
+(no alt text) or an object ``{"file": "figures/x.webp", "alt": "..."}``,
+relative to the file. ``flags`` is an optional list of notes.
 """
 
 from __future__ import annotations
@@ -15,12 +16,14 @@ from oplan_api.loader.errors import BankFormatError
 from oplan_api.loader.jsonfields import (
     load_json_object,
     opt_str,
+    opt_str_list,
+    read_figure,
     read_options,
     req_list,
     req_object,
     req_str,
 )
-from oplan_api.loader.shapes import BankFile, BankPassage, BankQuestion, BankTopic, FigureUse
+from oplan_api.loader.shapes import BankFile, BankPassage, BankQuestion, BankTopic
 
 LEVEL = "college"
 
@@ -68,7 +71,6 @@ def _passage(raw: Any, rel_path: str) -> BankPassage:
 def _question(raw: Any, index: int, base: Path, rel_path: str) -> BankQuestion:
     record = req_object(raw, f"{rel_path} question {index + 1}")
     where = f"{rel_path} question {record.get('id', index + 1)!r}"
-    figure = opt_str(record, "figure", where)
     return BankQuestion(
         id=req_str(record, "id", where),
         topic=req_str(record, "topic", where),
@@ -79,5 +81,6 @@ def _question(raw: Any, index: int, base: Path, rel_path: str) -> BankQuestion:
         explanation=opt_str(record, "explanation", where),
         passage_id=opt_str(record, "passage_id", where),
         depends_on=opt_str(record, "depends_on", where),
-        figure=FigureUse((base / figure).resolve(), None) if figure else None,
+        figure=read_figure(record.get("figure"), base, where),
+        flags=opt_str_list(record, "flags", where),
     )

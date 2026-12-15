@@ -57,6 +57,57 @@ def test_college_figure_string_becomes_a_figure_use(bank: Path) -> None:
     assert second.figure.alt is None
 
 
+def test_college_figure_object_keeps_its_alt(bank: Path) -> None:
+    edit_file(
+        bank,
+        MATH,
+        lambda d: d["questions"][1].update(
+            figure={"file": "figures/c-math-2.webp", "alt": "A right triangle"}
+        ),
+    )
+    figure = read_college_file(bank / MATH, MATH, "upcat").questions[1].figure
+    assert figure is not None
+    assert figure.path == (bank / "UPCAT/bank/figures/c-math-2.webp").resolve()
+    assert (figure.figure_id, figure.alt) == ("c-math-2", "A right triangle")
+
+
+def test_college_figure_object_with_null_alt_has_no_alt(bank: Path) -> None:
+    edit_file(
+        bank,
+        MATH,
+        lambda d: d["questions"][1].update(figure={"file": "figures/c-math-2.webp", "alt": None}),
+    )
+    figure = read_college_file(bank / MATH, MATH, "upcat").questions[1].figure
+    assert figure is not None
+    assert (figure.figure_id, figure.alt) == ("c-math-2", None)
+
+
+def test_college_flags_are_optional(bank: Path) -> None:
+    flag = "judge: unusable as printed (the figure is missing)"
+    edit_file(bank, MATH, lambda d: d["questions"][1].update(flags=[flag]))
+    math = read_college_file(bank / MATH, MATH, "upcat")
+    assert math.questions[0].flags == []
+    assert math.questions[1].flags == [flag]
+
+
+def test_college_flags_must_be_strings(bank: Path) -> None:
+    edit_file(bank, MATH, lambda d: d["questions"][0].update(flags=["ok", 3]))
+    with pytest.raises(BankFormatError, match="'flags' must be a list of strings"):
+        read_college_file(bank / MATH, MATH, "upcat")
+
+
+def test_college_figure_object_without_file_is_rejected(bank: Path) -> None:
+    edit_file(bank, MATH, lambda d: d["questions"][1].update(figure={"alt": "A triangle"}))
+    with pytest.raises(BankFormatError, match="'file' must be a non-empty string"):
+        read_college_file(bank / MATH, MATH, "upcat")
+
+
+def test_college_figure_of_another_type_is_rejected(bank: Path) -> None:
+    edit_file(bank, MATH, lambda d: d["questions"][1].update(figure=["figures/c-math-2.webp"]))
+    with pytest.raises(BankFormatError, match="'figure' must be a path"):
+        read_college_file(bank / MATH, MATH, "upcat")
+
+
 def test_college_file_with_a_high_school_level_is_rejected(bank: Path) -> None:
     edit_file(bank, MATH, lambda d: d.update(level="high_school"))
     with pytest.raises(BankFormatError, match="level"):

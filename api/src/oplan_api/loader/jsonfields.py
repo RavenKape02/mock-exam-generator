@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from oplan_api.loader.errors import BankFormatError
+from oplan_api.loader.shapes import FigureUse
 
 
 def load_json_object(path: Path, rel_path: str) -> dict[str, Any]:
@@ -77,3 +78,31 @@ def read_options(record: dict[str, Any], where: str) -> list[dict[str, str]]:
         text = opt_str(option, "text", f"{where} option {index}") or ""
         options.append({"label": label, "text": text})
     return options
+
+
+def opt_str_list(record: dict[str, Any], key: str, where: str) -> list[str]:
+    """A list of strings; a missing key or null counts as an empty list."""
+    value = record.get(key)
+    if value is None:
+        return []
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise BankFormatError(f"{where}: '{key}' must be a list of strings")
+    return list(value)
+
+
+def read_figure(raw: Any, base: Path, where: str) -> FigureUse | None:
+    """A question's figure, relative to the bank file's folder ``base``.
+
+    Either a path string (``"figures/x.webp"``, no alt text) or an object
+    ``{"file": "figures/x.webp", "alt": "..." | null}``. Null or an empty
+    string means no figure.
+    """
+    if raw is None or raw == "":
+        return None
+    if isinstance(raw, str):
+        return FigureUse((base / raw).resolve(), None)
+    if not isinstance(raw, dict):
+        raise BankFormatError(f"{where}: 'figure' must be a path, an object or null")
+    figure_where = f"{where} figure"
+    path = (base / req_str(raw, "file", figure_where)).resolve()
+    return FigureUse(path, opt_str(raw, "alt", figure_where))
