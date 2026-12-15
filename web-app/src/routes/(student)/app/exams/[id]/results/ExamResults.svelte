@@ -12,7 +12,7 @@
 	import ScoreRing from '#lib/components/data-viz/ScoreRing.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import Panel from '#lib/components/student/Panel.svelte';
-	import { longDate, percent, shortDate } from '#lib/components/student/format.js';
+	import { longDate, percent, shortDate, timeUsed } from '#lib/components/student/format.js';
 	import { cardLink, pill } from '#lib/components/student/styles.js';
 	import type { ExamDetail } from '#lib/api/results.js';
 	import { examScore, examTitle, weakTopics } from '#lib/data/exams.js';
@@ -68,6 +68,17 @@
 	// The next exam gives extra questions to the topics missed most in the last one.
 	const focus = $derived(weakTopics(exam, 3));
 
+	// "Finished October 29, 2026 · 60 questions per subject · Used 52 of 60 min"
+	const description = $derived(
+		[
+			`Finished ${longDate(exam.date)}`,
+			`${exam.perSubject} questions${exam.type === 'full' ? ' per subject' : ''}`,
+			timeUsed(exam)
+		]
+			.filter(Boolean)
+			.join(' · ')
+	);
+
 	const changeText = $derived.by(() => {
 		if (change === null || !previous)
 			return 'Your first exam of this kind. Later ones compare here.';
@@ -77,12 +88,7 @@
 	});
 </script>
 
-<PageHeader
-	title={examTitle(exam)}
-	description="Finished {longDate(exam.date)} · {exam.perSubject} questions{exam.type === 'full'
-		? ' per subject'
-		: ''} · {exam.timed ? 'Timed' : 'Untimed'}"
->
+<PageHeader title={examTitle(exam)} {description} descriptionClass="tabular">
 	{#snippet actions()}
 		<Button
 			variant="outline"

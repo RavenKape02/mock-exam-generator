@@ -1,15 +1,18 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { cn } from '#lib/utils.js';
 	import { gateHeaderShownFor } from './page-header.js';
 
 	interface Props {
 		title: string;
 		description?: string;
+		/** Extra classes for the description line, e.g. `tabular` when it carries figures */
+		descriptionClass?: string;
 		/** Buttons or controls on the right */
 		actions?: Snippet;
 	}
 
-	let { title, description, actions }: Props = $props();
+	let { title, description, descriptionClass, actions }: Props = $props();
 
 	// When the auth gate showed this heading while it checked the session, the entrance carries on
 	// from where the gate's copy had got to (a negative delay starts it partway; once past its end
@@ -28,7 +31,9 @@
 			{title}
 		</h1>
 		{#if description}
-			<p class="mt-1.5 max-w-[60ch] text-sm text-muted-foreground">{description}</p>
+			<p class={cn('mt-1.5 max-w-[60ch] text-sm text-muted-foreground', descriptionClass)}>
+				{description}
+			</p>
 		{/if}
 	</div>
 	{#if actions}

@@ -87,6 +87,12 @@ export interface ExamRecord {
 	/** Questions actually served; can be fewer than planned when a topic runs short. */
 	questionCount: number;
 	timed: boolean;
+	/** Started timed and the time limit held to the end: never turned off, never held past zero */
+	timedThroughout: boolean;
+	/** Time allowed: the sum of the sections' minutes, whether or not the timer is on */
+	minutes: number;
+	/** Time the timed exam took. Null unless the exam is done, a mock and timed throughout */
+	msUsed: number | null;
 	status: 'done' | 'in-progress';
 	/** ISO timestamps */
 	createdAt: string;
