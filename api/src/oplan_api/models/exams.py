@@ -34,8 +34,9 @@ class Exam(Base):
 
     The daily limit is charged when it starts. ``exams_one_in_progress`` allows
     a single in-progress exam per user (resume or abandon). Only a submit sets
-    ``status = 'done'`` and marks its questions as seen; an abandoned exam
-    does not. The timer runs on the client; the server keeps the start
+    ``status = 'done'`` and marks all its questions as seen; an abandoned exam
+    marks only what was answered, flagged or open (a practice Check marks its
+    item at once). The timer runs on the client; the server keeps the start
     (``created_at``) and submit times, never lets the time left go back up,
     and charges the time that passes while the page keeps saving
     (``services/progress.py`` ``server_ms_left``). ``timer_interrupted`` marks

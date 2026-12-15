@@ -10,13 +10,14 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Response
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from oplan_api.auth.deps import CurrentUser
 from oplan_api.db import DbSession
 from oplan_api.deps import AppSettings
 from oplan_api.errors import AppError
-from oplan_api.models import Exam
+from oplan_api.models import Answer, Exam, ExamItem
 from oplan_api.rate_limit import WriteRateLimit
 from oplan_api.schemas.check import CheckIn, CheckResult
 from oplan_api.schemas.paper import Paper, ProgressSave
@@ -33,8 +34,9 @@ from oplan_api.services.exam_state import (
     abandon_exam,
     require_in_progress,
 )
-from oplan_api.services.paper import load_paper
+from oplan_api.services.paper import load_paper, saved_progress
 from oplan_api.services.progress import ProgressError, ProgressStaleError, save_progress
+from oplan_api.services.seen import mark_seen
 from oplan_api.services.timeutil import utc_now
 
 router = APIRouter(tags=["exams"])
@@ -150,16 +152,47 @@ def check_answer(
     return result
 
 
+def seen_at_discard(db: Session, exam: Exam) -> list[str]:
+    """The questions a discarded exam marks seen: answered, flagged or open at ``current``.
+
+    Read from the saved progress; an exam never saved opens at question 0, so
+    that one counts. Ids that are not in the exam are ignored, and so are
+    questions the exam already has an answer row for: a practice Check marked
+    those seen already (R13).
+    """
+    progress = saved_progress(exam)
+    ids = {qid for qid, chosen in progress.answers.items() if chosen is not None}
+    ids.update(progress.flags)
+    checked = select(Answer.question_id).where(
+        Answer.exam_id == exam.id, Answer.question_id == ExamItem.question_id
+    )
+    return list(
+        db.scalars(
+            select(ExamItem.question_id)
+            .where(
+                ExamItem.exam_id == exam.id,
+                or_(ExamItem.question_id.in_(ids), ExamItem.position == progress.current),
+                ~checked.exists(),
+            )
+            .order_by(ExamItem.position)
+        )
+    )
+
+
 @router.delete("/exams/{exam_id}", status_code=204, dependencies=[WriteRateLimit])
 def delete_exam(exam_id: str, user: CurrentUser, db: DbSession) -> Response:
     """Abandon an in-progress exam. Repeating it is harmless; a submitted exam is 409.
 
-    The questions it charged to today's limit stay charged.
+    The questions it charged to today's limit stay charged. The questions the
+    student saw (answered, flagged or open) count as seen, so they do not come
+    back as new; the rest of the paper stays unseen. A repeat marks nothing.
     """
     exam = exam_or_404(db, user.clerk_id, exam_id, lock=True)
     try:
-        abandon_exam(exam)
+        abandoned = abandon_exam(exam)
     except ExamDoneError:
         raise exam_done() from None
+    if abandoned:
+        mark_seen(db, user.clerk_id, seen_at_discard(db, exam), utc_now())
     db.commit()
     return Response(status_code=204)

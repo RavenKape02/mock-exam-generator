@@ -66,9 +66,10 @@ class ExamTopicResult(Base):
 
 
 class SeenQuestion(Base):
-    """A question a user has seen in a submitted exam (abandoned exams do not count).
+    """A question a user has seen: in a submitted exam, at a practice Check, or at a discard.
 
-    The builder prefers unseen questions, then the least recently seen.
+    An abandoned exam marks only what was answered, flagged or open. The
+    builder prefers unseen questions, then the least recently seen.
     """
 
     __tablename__ = "seen_questions"

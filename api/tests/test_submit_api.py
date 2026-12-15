@@ -421,7 +421,9 @@ def test_an_abandoned_exam_cannot_be_submitted(
 
     assert response.status_code == 409
     assert response.json()["code"] == "exam_abandoned"
-    assert db_session.scalars(select(SeenQuestion).where(SeenQuestion.user_id == USER)).all() == []
+    # Only the discard marked anything: the question open at the time, once.
+    seen = db_session.scalars(select(SeenQuestion).where(SeenQuestion.user_id == USER)).all()
+    assert [(row.question_id, row.times_seen) for row in seen] == [(built.ids[0], 1)]
 
 
 def test_someone_elses_or_a_made_up_exam_is_not_found(
