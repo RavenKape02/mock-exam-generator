@@ -15,6 +15,9 @@ Rules that came out of the fixes (keep them):
 - shadcn RadioGroup.Item / Switch are buttons: a wrapping or `for=` label is not counted by axe/HTMLCS. Give
   them `aria-label` (radios) or `aria-labelledby` the Field.Label id (switches). Ids must not contain spaces.
 - TrendChart: `role="group"` when points are links (an `img` cannot hold links), axis text aria-hidden.
+  With 2+ series (a11y F6) each line gets a dash and a marker shape by index (`DASHES`, `SHAPES`, the
+  `marker` snippet: circle/solid, square/dashed, diamond/dotted, triangle/dash-dot); the legend draws the
+  same line + marker in a small aria-hidden svg. One series stays solid with circles.
 - Shaded ovals (AnswerSheet, OptionBubble): the oval itself gets the fill colour with `delay-100` so the number
   sits on a real background after the 100ms fill animation (HTMLCS cannot see the absolutely positioned fill).
 - AnswerSheet (a11y F6): any oval whose status is `wrong` (review, or a checked practice answer) gets the

@@ -326,7 +326,7 @@ A card listing every question as a numbered oval, grouped under each subject's c
 ### Data Viz
 - **Score ring:** a thick arc that fills from Chalkboard Glow to Chalkboard Green, with the percentage and "166 of 240" in the middle.
 - **Bars:** 6–8px rounded tracks in Muted Slate, filled in the subject colour, growing from the left (380ms). Percent and "5/12" sit right-aligned in tabular figures.
-- **Trend chart:** a single brand-green line with hollow dots on a light grid.
+- **Trend chart:** a single brand-green line with hollow dots on a light grid. With several subjects, each line also has its own dash and marker shape (solid with circles, dashed with squares, dotted with diamonds, dash-dot with triangles), and the key shows the same line and marker beside each name, so the lines differ without colour.
 - **Count-up numbers:** big stats count up from zero in 600ms using pure CSS.
 
 ## Do's and Don'ts
