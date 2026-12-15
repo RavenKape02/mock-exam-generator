@@ -192,6 +192,68 @@ def test_pool_filters_by_kind_and_outcome(
     )
 
 
+def test_filter_by_explanation_true_and_false(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, topic: Topic
+) -> None:
+    explained = make_question(db_session, topic, id="e-has", explanation="Because.")
+    missing = make_question(db_session, topic, id="e-missing")
+
+    assert listed(auth_client, tokens, explanation="true") == [explained.id]
+    assert listed(auth_client, tokens, explanation="false") == [missing.id]
+    assert listed(auth_client, tokens) == [explained.id, missing.id]
+    body = get(auth_client, tokens, "/questions", explanation="false").json()
+    assert body["total"] == 1
+
+
+def test_blank_explanation_is_saved_as_none_and_counts_as_missing(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, topic: Topic
+) -> None:
+    question = make_question(db_session, topic, explanation="Because.")
+    assert listed(auth_client, tokens, explanation="false") == []
+
+    response = auth_client.patch(
+        f"/api/admin/questions/{question.id}",
+        json=edit_body(topic, explanation="   "),
+        headers=tokens.headers(ADMIN_ID),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["explanation"] is None
+    assert listed(auth_client, tokens, explanation="false") == [question.id]
+    assert listed(auth_client, tokens, explanation="true") == []
+
+
+def test_after_starts_after_that_id(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, topic: Topic
+) -> None:
+    ids = sorted(make_question(db_session, topic, id=f"after-{n}").id for n in range(4))
+
+    body = get(auth_client, tokens, "/questions", after=ids[1], limit=1).json()
+
+    assert [q["id"] for q in body["items"]] == [ids[2]]
+    assert body["total"] == 4  # the total ignores where the page starts
+    assert body["nextCursor"] is not None
+    # The id does not have to match the filters: it is a plain "id >" comparison.
+    assert listed(auth_client, tokens, after="after-") == ids
+    assert listed(auth_client, tokens, after=ids[-1]) == []
+
+
+def test_cursor_and_after_together_is_422(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, topic: Topic
+) -> None:
+    make_question(db_session, topic, id="both-1")
+    make_question(db_session, topic, id="both-2")
+    cursor = get(auth_client, tokens, "/questions", limit=1).json()["nextCursor"]
+
+    response = get(auth_client, tokens, "/questions", cursor=cursor, after="both-1")
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation"
+    assert response.json()["message"] == "Send a cursor or an id to start after, not both."
+    long_after = get(auth_client, tokens, "/questions", after="x" * 101)
+    assert long_after.status_code == 422
+
+
 @pytest.mark.parametrize(
     "params",
     [

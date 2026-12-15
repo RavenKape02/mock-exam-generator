@@ -39,6 +39,7 @@ def test_an_empty_database_lists_every_subject_with_zero(
     assert set(body["bankCounts"]) == {"college", "high_school"}
     assert set(body["bankCounts"]["college"].values()) == {0}
     assert body["poolCounts"] == body["bankCounts"]
+    assert body["explainedCounts"] == body["bankCounts"]
     assert body["runsPlanned"] == 40
     assert body["runsDone"] == 0
     assert body["latestRun"] is None
@@ -60,6 +61,33 @@ def test_bank_counts_only_active_bank_questions(
     assert counts["college"]["math"] == 2
     assert counts["college"]["science"] == 0
     assert counts["high_school"]["science"] == 1
+
+
+def test_explained_counts_per_subject_ignore_inactive_and_pool(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session
+) -> None:
+    math = make_topic(db_session, seeded_subject(db_session))
+    hs_science = make_topic(db_session, seeded_subject(db_session, "high_school", "science"))
+    make_question(db_session, math, explanation="Because.")
+    make_question(db_session, math, explanation="Also because.")
+    make_question(db_session, math)  # missing one
+    make_question(db_session, math, explanation="Hidden.", status="inactive")
+    make_question(db_session, math, explanation="Gone.", status="removed", removed_at=utc_now())
+    run = make_run(db_session, seeded_subject(db_session))
+    make_generated(db_session, run, math, explanation="Written by the pipeline.")  # not bank
+    make_question(db_session, hs_science, explanation="Because.")
+
+    body = overview(auth_client, tokens)
+
+    explained = body["explainedCounts"]
+    assert explained["college"]["math"] == 2
+    assert explained["college"]["science"] == 0
+    assert explained["high_school"]["science"] == 1
+    assert set(explained) == set(body["bankCounts"])
+    assert {level: set(subjects) for level, subjects in explained.items()} == {
+        level: set(subjects) for level, subjects in body["bankCounts"].items()
+    }
+    assert body["bankCounts"]["college"]["math"] == 3
 
 
 def test_the_pool_is_active_generated_questions_plus_fallbacks(

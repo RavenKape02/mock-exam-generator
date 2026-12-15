@@ -48,6 +48,7 @@ class QuestionFilter:
     status: str | None = None
     figure: bool | None = None
     passage: bool | None = None
+    explanation: bool | None = None  # True: has one; False: missing
     q: str | None = None  # words in the stem, or part of the id
 
 
@@ -78,6 +79,9 @@ def filter_clauses(filters: QuestionFilter) -> list[ColumnElement[bool]]:
     if filters.passage is not None:
         has = Question.passage_id.is_not(None)
         clauses.append(has if filters.passage else ~has)
+    if filters.explanation is not None:
+        has = Question.explanation.is_not(None)
+        clauses.append(has if filters.explanation else ~has)
     if filters.q:
         pattern = _like_pattern(filters.q.strip())
         clauses.append(
