@@ -17,6 +17,9 @@ Rules that came out of the fixes (keep them):
 - TrendChart: `role="group"` when points are links (an `img` cannot hold links), axis text aria-hidden.
 - Shaded ovals (AnswerSheet, OptionBubble): the oval itself gets the fill colour with `delay-100` so the number
   sits on a real background after the 100ms fill animation (HTMLCS cannot see the absolutely positioned fill).
+- AnswerSheet (a11y F6): any oval whose status is `wrong` (review, or a checked practice answer) gets the
+  `wrongBadge` snippet, a red X badge in the cell's top-left (the flag owns top-right); the key's "Wrong" oval
+  carries a smaller copy. aria-hidden: each oval's label already says "wrong".
 - Verify email uses one native `<Input autocomplete="one-time-code" inputmode="numeric">`, not bits-ui InputOTP
   (Lighthouse flags its paste handling).
 - A page's main content must not start invisible: an opacity-0 `reveal` on the panel holding the largest text

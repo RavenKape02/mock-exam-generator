@@ -321,7 +321,7 @@ Tactile ink pills.
 A full-width row drawn like a line of the answer sheet: a 32px lettered circle (A–D), the answer text, and on mouse devices a small keyboard-shortcut key on the right. Choosing it fills the circle with ink from 40% scale in 100ms and tints the row Soft Slate. In review, right rows turn Success Wash with a green fill, wrong rows Danger Wash with a red fill, and the correct key gets a dashed green outline.
 
 ### Answer Sheet (signature)
-A card listing every question as a numbered oval, grouped under each subject's colour dot with a "done / total" count. Blank ovals have a faint ink ring; answered ovals fill with ink; the current question gets a 2px brand-green ring with an offset. A small amber flag sits on the corner of flagged ovals. A key at the bottom explains the marks. In review the fills switch to green and red, and blanks become dashed.
+A card listing every question as a numbered oval, grouped under each subject's colour dot with a "done / total" count. Blank ovals have a faint ink ring; answered ovals fill with ink; the current question gets a 2px brand-green ring with an offset. A small amber flag sits on the corner of flagged ovals. A key at the bottom explains the marks. In review the fills switch to green and red, and blanks become dashed. Wrong ovals also carry a small red X badge in the top-left corner (in review, and on checked answers in a practice), so right and wrong differ without colour; the key's "Wrong" mark carries the same badge.
 
 ### Data Viz
 - **Score ring:** a thick arc that fills from Chalkboard Glow to Chalkboard Green, with the percentage and "166 of 240" in the middle.

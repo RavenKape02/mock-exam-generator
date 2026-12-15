@@ -1,7 +1,9 @@
 <script lang="ts" generics="Q extends PaperQuestion">
 	// The signature move: the exam's shaded answer sheet. One oval per question, grouped by
 	// subject. Taking the exam it shades as you answer; in review it shows right and wrong.
+	// A wrong oval also carries an X badge, so right and wrong never differ by colour alone.
 	import Flag from '@lucide/svelte/icons/flag';
+	import X from '@lucide/svelte/icons/x';
 	import { cn } from '#lib/utils.js';
 	import type { PaperQuestion } from '#lib/types.js';
 	import type { BubbleStatus, ExamItem, ExamSection } from './exam.js';
@@ -51,6 +53,20 @@
 		return parts.join(', ');
 	}
 </script>
+
+<!-- The X badge on a wrong oval. The arguments place and size the badge and its X. It is a
+     decoration: each oval's label already says "wrong". -->
+{#snippet wrongBadge(className: string, iconClass: string)}
+	<span
+		class={cn(
+			'absolute grid place-items-center rounded-full bg-danger text-background ring-card',
+			className
+		)}
+		aria-hidden="true"
+	>
+		<X class={iconClass} strokeWidth={3} />
+	</span>
+{/snippet}
 
 <nav aria-label="Answer sheet" class={cn('flex flex-col gap-4', className)}>
 	{#each sections as section (section.slug)}
@@ -106,6 +122,10 @@
 								{/if}
 								<span class={cn('relative', s !== 'blank' && 'text-background')}>{item.n}</span>
 							</span>
+							{#if s === 'wrong'}
+								<!-- Top-left, so it never meets the flag in the top-right corner -->
+								{@render wrongBadge('-top-0.5 -left-0.5 size-3.5 animate-fill ring-2', 'size-2.5')}
+							{/if}
 							{#if flagged(item)}
 								<!-- Tucked into the cell's corner, clear of the oval's edge (the list's
 								     padding leaves room for the 2px it pokes out). -->
@@ -134,7 +154,9 @@
 					<span class="h-2.5 w-3.5 rounded-[50%] bg-success"></span>Correct
 				</li>
 				<li class="flex items-center gap-1.5">
-					<span class="h-2.5 w-3.5 rounded-[50%] bg-danger"></span>Wrong
+					<span class="relative ml-1 h-2.5 w-3.5 rounded-[50%] bg-danger">
+						{@render wrongBadge('-top-1.5 -left-1.5 size-3 ring-[1.5px]', 'size-2')}
+					</span>Wrong
 				</li>
 			{/if}
 			<li class="flex items-center gap-1.5">
@@ -148,7 +170,9 @@
 				<span class="h-2.5 w-3.5 rounded-[50%] bg-success"></span>Correct
 			</li>
 			<li class="flex items-center gap-1.5">
-				<span class="h-2.5 w-3.5 rounded-[50%] bg-danger"></span>Wrong
+				<span class="relative ml-1 h-2.5 w-3.5 rounded-[50%] bg-danger">
+					{@render wrongBadge('-top-1.5 -left-1.5 size-3 ring-[1.5px]', 'size-2')}
+				</span>Wrong
 			</li>
 			<li class="flex items-center gap-1.5">
 				<span class="h-2.5 w-3.5 rounded-[50%] border border-dashed border-foreground/40"></span>Not
