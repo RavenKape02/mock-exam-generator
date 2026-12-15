@@ -2,9 +2,10 @@
 	// Question text plus its figure, if it has one.
 	import type { Question } from '#lib/types.js';
 	import RichText from './RichText.svelte';
+	import { questionLang } from './exam.js';
 
 	interface Props {
-		question: Pick<Question, 'stem' | 'figure'>;
+		question: Pick<Question, 'stem' | 'figure' | 'language'>;
 		id?: string;
 		/**
 		 * The figure is the page's main image (Take exam shows one question at a time), so it
@@ -25,6 +26,7 @@
 	<div {id}>
 		<RichText
 			text={question.stem}
+			lang={questionLang(question)}
 			class="max-w-[68ch] text-[clamp(1rem,0.95rem+0.3vw,1.125rem)] leading-normal font-medium tracking-[-0.01em]"
 		/>
 	</div>

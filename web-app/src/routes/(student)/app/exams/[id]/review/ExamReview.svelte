@@ -25,6 +25,7 @@
 	import { longDate } from '#lib/components/student/format.js';
 	import {
 		passageParts,
+		questionLang,
 		toSections,
 		type BubbleStatus,
 		type ExamItem
@@ -409,6 +410,7 @@
 							<OptionBubble
 								letter={option.label}
 								text={option.text}
+								lang={questionLang(item.question)}
 								review={option.label === given
 									? r === 'correct'
 										? 'correct'

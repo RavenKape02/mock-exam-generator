@@ -34,12 +34,17 @@ export interface FigureRef {
 	alt: string | null;
 }
 
+/** The language a question's stem and options are written in (explanations are English). */
+export type QuestionLanguage = 'en' | 'fil';
+
 /** A question as the exam paper sends it: never with its key or explanation. */
 export interface PaperQuestion {
 	id: string;
 	topic: string;
 	passageId: string | null;
 	stem: string;
+	/** `fil` makes screen readers read the stem and options with Filipino sounds. */
+	language: QuestionLanguage;
 	figure: FigureRef | null;
 	options: Option[];
 	/** Id of the question this one builds on; the two are always served together. */

@@ -18,7 +18,12 @@
 	import OptionBubble from '#lib/components/exam/OptionBubble.svelte';
 	import PassagePanel from '#lib/components/exam/PassagePanel.svelte';
 	import QuestionStem from '#lib/components/exam/QuestionStem.svelte';
-	import { toSections, type BubbleStatus, type ExamItem } from '#lib/components/exam/exam.js';
+	import {
+		questionLang,
+		toSections,
+		type BubbleStatus,
+		type ExamItem
+	} from '#lib/components/exam/exam.js';
 	import { ApiError } from '#lib/api/client.js';
 	import { saveProgress, submitExam, type Paper, type Progress } from '#lib/api/taking.js';
 	import { refreshMe } from '#lib/state/account.svelte.js';
@@ -688,6 +693,7 @@
 											name="answer-{item.question.id}"
 											letter={option.label}
 											text={option.text}
+											lang={questionLang(item.question)}
 											checked={answers[item.question.id] === option.label}
 											disabled={timeUp}
 											onselect={() => choose(option.label)}

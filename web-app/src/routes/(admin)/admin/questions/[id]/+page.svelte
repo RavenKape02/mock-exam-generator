@@ -10,6 +10,7 @@
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import BackLink from '#lib/components/admin/BackLink.svelte';
 	import RichText from '#lib/components/exam/RichText.svelte';
+	import { questionLang } from '#lib/components/exam/exam.js';
 	import SubjectTile from '#lib/components/admin/SubjectTile.svelte';
 	import OutcomeBadge from '#lib/components/admin/OutcomeBadge.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -56,6 +57,8 @@
 	const llm2Answer = $derived(q?.check?.llm2Answer ?? q?.llm2Answer ?? null);
 	const llm2Differs = $derived(isPool && !!llm2Answer && llm2Answer !== llm1Key);
 	const removed = $derived(q?.status === 'removed');
+	// The stem and options carry lang="fil" on Filipino questions; the explanation stays English.
+	const lang = $derived(q ? questionLang(q) : undefined);
 
 	const STATUS_LABELS: Record<QuestionStatus, string> = {
 		active: 'Active',
@@ -270,7 +273,7 @@
 			{/if}
 
 			<section aria-label="Question">
-				<RichText text={q.stem} class="max-w-[68ch] text-[15px] leading-relaxed" />
+				<RichText text={q.stem} {lang} class="max-w-[68ch] text-[15px] leading-relaxed" />
 			</section>
 
 			{#if q.figure}
@@ -310,7 +313,7 @@
 							>
 							<span class="min-w-0 flex-1">
 								<span class="sr-only">Option {option.label}: </span>
-								<RichText text={option.text} />
+								<RichText text={option.text} {lang} />
 							</span>
 							<span class="flex flex-none flex-wrap justify-end gap-1.5">
 								{#if isKey}
@@ -404,6 +407,8 @@
 					<dd class="text-right font-medium">{topicName(q.level, q.subject, q.topic)}</dd>
 					<dt class="text-muted-foreground">Source</dt>
 					<dd class="text-right font-medium">{listName}</dd>
+					<dt class="text-muted-foreground">Language</dt>
+					<dd class="text-right font-medium">{q.language === 'fil' ? 'Filipino' : 'English'}</dd>
 					<dt class="text-muted-foreground">Figure</dt>
 					<dd class="text-right font-medium">{q.figure ? 'Yes' : 'None'}</dd>
 					<dt class="text-muted-foreground">Passage</dt>

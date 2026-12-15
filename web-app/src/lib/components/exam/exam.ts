@@ -4,6 +4,14 @@ import { catalogLevel } from '#lib/api/catalog.svelte.js';
 import { SUBJECTS } from '#lib/data/subjects.js';
 import type { ExamLevel, PaperQuestion, Passage, SubjectSlug } from '#lib/types.js';
 
+/**
+ * The `lang` for a question's stem and options: `fil` for Filipino questions, else nothing, so
+ * English text keeps the page's language.
+ */
+export function questionLang(question: Pick<PaperQuestion, 'language'>): 'fil' | undefined {
+	return question.language === 'fil' ? 'fil' : undefined;
+}
+
 /** One numbered question. Take exam has paper questions; review has them with their keys. */
 export interface ExamItem<Q extends PaperQuestion = PaperQuestion> {
 	/** Position in the whole exam, from 0 */
