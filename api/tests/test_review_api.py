@@ -38,6 +38,7 @@ ITEM_KEYS = {
     "chosen",
     "correct",
     "flagged",
+    "saved",
     "originalKey",
     "editedAfter",
     "report",
@@ -113,6 +114,7 @@ def test_the_review_shows_every_answer_with_its_key_and_explanation(
     assert [i["report"] for i in items] == [None] * 5
     assert [(i["originalKey"], i["editedAfter"]) for i in items] == [(None, False)] * 5
     assert [i["flagged"] for i in items] == [False] * 5
+    assert [i["saved"] for i in items] == [False] * 5
     assert body["record"]["regraded"] is False
     assert [(i["chosen"], i["correct"]) for i in items] == [
         ("B", True),
@@ -152,6 +154,32 @@ def test_the_review_shows_which_questions_were_flagged_at_submit(
         (True, None, False),
         (True, None, False),
     ]
+
+
+def test_the_review_says_which_questions_are_saved_from_any_exam(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user, built: PaperExam
+) -> None:
+    submit(auth_client, tokens, built)
+    # A later exam repeats the fourth question; the student saves it from there.
+    science = db_session.get(Subject, built.questions[3].subject_id)
+    later = done_exam_of(db_session, user, science, [built.questions[3]])
+    other = make_user(db_session, clerk_id="user_reviewother1")
+    theirs = done_exam_of(db_session, other, science, [built.questions[2]])
+    for exam_id, sub in (
+        (built.exam.id, USER),
+        (later.exam.id, USER),
+        (theirs.exam.id, other.clerk_id),
+    ):
+        index = 1 if exam_id == built.exam.id else 0
+        saved = auth_client.put(
+            f"/api/exams/{exam_id}/items/{index}/saved", headers=tokens.headers(sub)
+        )
+        assert saved.status_code == 200
+
+    items = items_of(review(auth_client, tokens, built.exam.id).json())
+
+    # Another student's save of the third question is not this student's.
+    assert [i["saved"] for i in items] == [False, True, False, True, False]
 
 
 def test_the_review_keeps_the_key_the_exam_was_graded_with(

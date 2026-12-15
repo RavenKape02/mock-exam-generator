@@ -30,6 +30,7 @@ from oplan_api.schemas.review import Review, ReviewItem, ReviewQuestion, ReviewS
 from oplan_api.services.figures import figure_ref
 from oplan_api.services.records import exam_record
 from oplan_api.services.reports import my_reports_for
+from oplan_api.services.saved import saved_ids
 
 
 def _question(
@@ -68,7 +69,7 @@ def load_review(session: Session, exam: Exam, settings: Settings) -> Review:
     """Build the review of a done ``exam`` (record, sections, items with answers, passages).
 
     Each item also carries the exam owner's latest report on its question, if any,
-    with what happened to it.
+    with what happened to it, and whether the owner has saved the question.
     """
     sections = session.execute(
         select(ExamSection.position, Subject.slug)
@@ -90,7 +91,9 @@ def load_review(session: Session, exam: Exam, settings: Settings) -> Review:
         .order_by(ExamItem.position)
     ).all()
 
-    reports = my_reports_for(session, exam.user_id, [row[1].id for row in rows])
+    question_ids = [row[1].id for row in rows]
+    reports = my_reports_for(session, exam.user_id, question_ids)
+    saved = saved_ids(session, exam.user_id, question_ids)
     items: dict[int, list[ReviewItem]] = defaultdict(list)
     passage_ids: set[str] = set()
     for item, question, topic, subject, figure, answer in rows:
@@ -105,6 +108,7 @@ def load_review(session: Session, exam: Exam, settings: Settings) -> Review:
                 chosen=answer.chosen,
                 correct=answer.is_correct,
                 flagged=answer.flagged,
+                saved=question.id in saved,
                 original_key=answer.original_key,
                 edited_after=edited_after(question, answer, exam),
                 report=reports.get(question.id),

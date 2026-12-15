@@ -6,9 +6,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from oplan_api.models import Topic, User
+from oplan_api.models import SavedQuestion, Topic, User
 from oplan_api.services.topic_totals import TopicTotal, weakest
 from tests.factories import make_exam, make_question, make_topic, make_user, seeded_subject
+from tests.reports_factory import done_exam_of
 from tests.results_factory import answered_exam, done_exam, practice_exam
 from tests.tokens import TokenFactory
 
@@ -168,6 +169,7 @@ def test_progress_before_any_exam_is_empty(
     assert body["topics"] == []
     assert body["weakest"] == []
     assert body["mistakes"] == 0
+    assert body["saved"] == 0
 
 
 def test_progress_counts_the_mistakes_left_to_retry(
@@ -194,6 +196,38 @@ def test_progress_counts_the_mistakes_left_to_retry(
 
     assert body["mistakes"] == 2
     assert get(auth_client, tokens, "high_school").json()["mistakes"] == 0
+
+
+def test_progress_counts_the_saved_questions_of_the_level(
+    auth_client: TestClient,
+    tokens: TokenFactory,
+    db_session: Session,
+    user: User,
+    topics: dict[str, Topic],
+) -> None:
+    math = seeded_subject(db_session, slug="math")
+    english = seeded_subject(db_session, level="high_school", slug="english")
+    college = [make_question(db_session, topics["algebra"]) for _ in range(3)]
+    grammar = make_topic(db_session, english, slug="grammar")
+    high_school = [make_question(db_session, grammar)]
+    exams = [
+        done_exam_of(db_session, user, math, college),
+        done_exam_of(db_session, user, english, high_school),
+    ]
+    for paper, positions in zip(exams, ([0, 2], [0]), strict=True):
+        for position in positions:
+            db_session.add(
+                SavedQuestion(
+                    user_id=user.clerk_id,
+                    question_id=paper.questions[position].id,
+                    exam_id=paper.exam.id,
+                    position=position,
+                )
+            )
+    db_session.flush()
+
+    assert get(auth_client, tokens).json()["saved"] == 2
+    assert get(auth_client, tokens, "high_school").json()["saved"] == 1
 
 
 def test_progress_needs_a_known_level(

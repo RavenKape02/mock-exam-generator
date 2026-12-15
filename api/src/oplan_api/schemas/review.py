@@ -42,6 +42,8 @@ class ReviewItem(ApiModel):
 
     ``flagged`` is true when the student had flagged the question when the
     exam was submitted (always false for exams submitted before flags were kept).
+    ``saved`` is true when the student has this question in their saved
+    questions, saved from this exam or another one.
     """
 
     index: int
@@ -51,6 +53,7 @@ class ReviewItem(ApiModel):
     chosen: str | None
     correct: bool
     flagged: bool
+    saved: bool
     original_key: str | None
     edited_after: bool
     report: MyReport | None

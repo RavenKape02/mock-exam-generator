@@ -41,12 +41,14 @@ class ProgressReport(ApiModel):
 
     ``mistakes`` counts the questions whose latest answer in a done exam of the level
     was wrong or blank and that can be retried now (servable, in no in-progress exam).
+    ``saved`` is how many of the level's questions the student has saved.
     """
 
     subjects: list[SubjectTrend]
     topics: list[TopicScore]
     weakest: list[WeakTopic]
     mistakes: int
+    saved: int
 
 
 class Dashboard(ApiModel):

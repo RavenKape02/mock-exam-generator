@@ -31,6 +31,7 @@ from oplan_api.routers import (
     public,
     reports,
     results,
+    saved,
     taking,
 )
 from oplan_api.routers.health import app_version
@@ -100,6 +101,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(taking.router, prefix=API_PREFIX)
     app.include_router(results.router, prefix=API_PREFIX)
     app.include_router(reports.router, prefix=API_PREFIX)
+    app.include_router(saved.router, prefix=API_PREFIX)
     app.include_router(insights.router, prefix=API_PREFIX)
     app.include_router(admin.router, prefix=API_PREFIX)
     # Last: the web app answers whatever no API route matched.

@@ -404,3 +404,41 @@ def test_0028_adds_answer_flags_unflagged(db_connection: Connection) -> None:
 
     assert flagged() == ("NO", "false")
     command.upgrade(config, "head")
+
+
+def test_0029_adds_saved_questions_with_its_cascades(db_connection: Connection) -> None:
+    def foreign_keys() -> dict[str, str]:
+        rows = db_connection.execute(
+            text(
+                "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint"
+                " WHERE conrelid = 'saved_questions'::regclass AND contype IN ('f', 'p')"
+            )
+        )
+        return {name: definition for name, definition in rows}
+
+    config = alembic_config(db_connection)
+    command.downgrade(config, "0028")
+    assert "saved_questions" not in app_tables(db_connection)
+
+    command.upgrade(config, "0029")
+
+    assert foreign_keys() == {
+        "saved_questions_pkey": "PRIMARY KEY (user_id, question_id)",
+        "saved_questions_user_id_fkey": (
+            "FOREIGN KEY (user_id) REFERENCES users(clerk_id) ON DELETE CASCADE"
+        ),
+        "saved_questions_question_id_fkey": "FOREIGN KEY (question_id) REFERENCES questions(id)",
+        "saved_questions_exam_id_position_fkey": (
+            'FOREIGN KEY (exam_id, "position") REFERENCES exam_items(exam_id, "position")'
+            " ON DELETE CASCADE"
+        ),
+    }
+    indexes = db_connection.execute(
+        text("SELECT indexname FROM pg_indexes WHERE tablename = 'saved_questions'")
+    ).scalars()
+    assert set(indexes) == {
+        "saved_questions_pkey",
+        "saved_questions_user_idx",
+        "saved_questions_item_idx",
+    }
+    command.upgrade(config, "head")

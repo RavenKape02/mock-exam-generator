@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from oplan_api.models import Exam, ExamSubjectScore, Level, Subject
 from oplan_api.schemas.insights import ProgressReport, SubjectTrend, TrendPoint
 from oplan_api.services.mistakes import mistake_count
+from oplan_api.services.saved import saved_count
 from oplan_api.services.scoring import percent
 from oplan_api.services.timeutil import local_day
 from oplan_api.services.topic_totals import topic_totals, weakest
@@ -71,7 +72,8 @@ def progress_report(session: Session, user_id: str, level: str, tz: ZoneInfo) ->
     """Trends, topic totals and the weakest topics over every done exam of ``level``.
 
     ``mistakes`` is how many of the level's mistakes can be retried now
-    (``services/mistakes.py``), for the Progress page's retry button.
+    (``services/mistakes.py``), for the Progress page's retry button, and
+    ``saved`` how many of its questions are saved, for the saved questions link.
     """
     level_id = level_id_of(session, level)
     totals = topic_totals(session, user_id, level_id)
@@ -80,4 +82,5 @@ def progress_report(session: Session, user_id: str, level: str, tz: ZoneInfo) ->
         topics=[t.score() for t in totals],
         weakest=weakest(totals, WEAKEST_COUNT),
         mistakes=mistake_count(session, user_id, level_id),
+        saved=saved_count(session, user_id, level_id),
     )

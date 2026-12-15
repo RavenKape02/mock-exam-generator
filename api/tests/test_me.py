@@ -19,6 +19,7 @@ from oplan_api.models import (
     ExamSubjectScore,
     ExamTopicResult,
     QuestionReport,
+    SavedQuestion,
     SeenQuestion,
     UsageDay,
     User,
@@ -474,4 +475,32 @@ def test_delete_me_removes_the_students_question_reports(
     assert response.status_code == 204
     db_session.expunge_all()
     left = db_session.scalars(select(QuestionReport.reporter_id)).all()
+    assert left == [other.clerk_id]
+
+
+def test_delete_me_removes_the_students_saved_questions(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, doomed: User, clerk_calls
+) -> None:
+    subject = seeded_subject(db_session)
+    question = make_question(db_session, make_topic(db_session, subject))
+    other = make_user(db_session, clerk_id="user_bystander3")
+    for user in (doomed, other):
+        exam = make_exam(
+            db_session, user, status="done", submitted_at=func.now(), submit_reason="submit"
+        )
+        add_section(db_session, exam, subject)
+        add_item(db_session, exam, question, 0)
+        db_session.add(
+            SavedQuestion(
+                user_id=user.clerk_id, question_id=question.id, exam_id=exam.id, position=0
+            )
+        )
+    db_session.flush()
+    clerk_calls(lambda _request: httpx.Response(200))
+
+    response = delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"})
+
+    assert response.status_code == 204
+    db_session.expunge_all()
+    left = db_session.scalars(select(SavedQuestion.user_id)).all()
     assert left == [other.clerk_id]
