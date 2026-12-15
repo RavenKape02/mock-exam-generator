@@ -1264,7 +1264,7 @@
 							</li>
 						</ul>
 					</div>
-					<Button class="intro-start h-12 rounded-full px-6 text-[15px]" onclick={next}>
+					<Button class="intro-start h-12 rounded-full px-6 text-[0.9375rem]" onclick={next}>
 						{done ? 'Continue' : 'Start'}
 						{section.short}
 						<ArrowRight data-icon="inline-end" />

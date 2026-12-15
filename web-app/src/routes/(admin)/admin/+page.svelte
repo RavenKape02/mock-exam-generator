@@ -193,7 +193,7 @@
 			{#each bank as level, i (level.level)}
 				{#if i > 0}<Separator class="my-4" />{/if}
 				<div class="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5">
-					<h3 class="text-[13px] font-medium">{LEVELS[level.level].name}</h3>
+					<h3 class="text-xs font-medium">{LEVELS[level.level].name}</h3>
 					<span class="flex items-center gap-2 text-xs text-muted-foreground tabular">
 						{#if level.total}
 							<span>
@@ -232,19 +232,19 @@
 				>
 					<CountUp
 						value={data.runsDone}
-						class="text-[28px] leading-none font-semibold tracking-[-0.03em]"
+						class="text-[1.75rem] leading-none font-semibold tracking-[-0.03em]"
 					/>
 					<small class="mt-1 text-xs text-muted-foreground">of {data.runsPlanned} runs</small>
 				</ScoreRing>
 
 				<div class="min-w-44 flex-1">
 					{#if latest}
-						<p class="text-[13px] font-medium">
+						<p class="text-xs font-medium">
 							Latest: {runLabel(latest.id)}
 							<span class="font-normal text-muted-foreground">· {LEVELS[latest.level].name}</span>
 						</p>
 						<p class="text-xs text-muted-foreground">{formatDate(latest.date)}</p>
-						<dl class="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-[13px] tabular">
+						<dl class="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-xs tabular">
 							<dt class="text-muted-foreground">Generated</dt>
 							<dd class="text-right font-medium">{latest.generated}</dd>
 							<dt class="text-muted-foreground">Disagreements</dt>
@@ -256,7 +256,7 @@
 							<dd class="text-right font-medium">{latest.fallbacks}</dd>
 						</dl>
 					{:else}
-						<p class="text-[13px] font-medium">No runs yet</p>
+						<p class="text-xs font-medium">No runs yet</p>
 						<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
 							Runs show up here once the batch pipeline finishes one.
 						</p>
@@ -281,11 +281,11 @@
 			{#if poolTotal}
 				{#each pool.filter((l) => l.total > 0) as level, i (level.level)}
 					{#if i > 0}<Separator class="my-4" />{/if}
-					<h3 class="mb-3 text-[13px] font-medium">{LEVELS[level.level].name}</h3>
+					<h3 class="mb-3 text-xs font-medium">{LEVELS[level.level].name}</h3>
 					<CountBars rows={level.rows} unit="left" />
 				{/each}
 			{:else}
-				<p class="text-[13px] text-muted-foreground">
+				<p class="text-xs text-muted-foreground">
 					The pool is empty. Generated questions land here after a run checks them.
 				</p>
 			{/if}
@@ -383,7 +383,10 @@
 		>
 			<div class="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
 				<h2 id="study-title" class="text-sm font-semibold tracking-[-0.01em]">Study numbers</h2>
-				<Segmented label="Which accounts" options={accountOptions} bind:value={studyAccounts} />
+				<!-- With large text the row scrolls, never the page -->
+				<div class="-m-1 max-w-[calc(100%+0.5rem)] overflow-x-auto p-1">
+					<Segmented label="Which accounts" options={accountOptions} bind:value={studyAccounts} />
+				</div>
 			</div>
 			<p class="mb-5 max-w-[75ch] text-xs leading-relaxed text-muted-foreground">{studyNote}</p>
 			<span class="sr-only" role="status">{study.loading ? 'Loading the study numbers' : ''}</span>

@@ -8,7 +8,10 @@ The 404 page gets axe/HTMLCS only (Lighthouse cannot score a 404 status).
 Audit scripts live outside the repo (session scratchpad); serve with `bun run build` + `bun run preview --port 4173`.
 
 Rules that came out of the fixes (keep them):
-- Type floor: `--text-xs` is 13px in app.css `@theme` (not Tailwind's 12px). Auth pages: labels, body and
+- Font sizes are rem, never px (`no-restricted-syntax` in eslint.config.js rejects `text-[13px]` and `font-size: 13px`).
+- Large text: Segmented labels never wrap, so a switcher that is not `stretch` needs an `overflow-x-auto` row around it
+  (History filter, admin overview). Test by setting `html { font-size: 130% }` at 360px.
+- Type floor: `--text-xs` is 0.8125rem (13px at the default size) in app.css `@theme` (not Tailwind's 12px). Auth pages: labels, body and
   buttons 16px (`text-base`), small print 14px; the auth layout `<main>` bumps `[data-slot=field-label]` to text-base.
 - Buttons whose visible text differs from their name: no aria-label; put `<span class="sr-only">` text around
   the visible text so the name contains it (AccountMenu avatar, Take-exam "23 / 28" pill, admin runs bars).

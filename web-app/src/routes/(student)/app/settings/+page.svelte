@@ -161,7 +161,7 @@
 							>
 								{#each QUESTION_COUNTS as n (n)}
 									<span
-										class="invisible min-h-11 flex-1 px-3.5 text-[13px] font-medium pointer-fine:min-h-9"
+										class="invisible min-h-11 flex-1 px-1.5 text-xs font-medium pointer-fine:min-h-9"
 										>{n}</span
 									>
 								{/each}

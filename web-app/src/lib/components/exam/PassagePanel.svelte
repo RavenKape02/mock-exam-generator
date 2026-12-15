@@ -20,10 +20,13 @@
 
 <article aria-labelledby={headingId} class={cn('flex flex-col gap-3', className)}>
 	<header class="flex flex-col gap-0.5">
-		<h2 id={headingId} class="text-[15px] font-semibold tracking-[-0.01em] text-balance">
+		<h2 id={headingId} class="text-[0.9375rem] font-semibold tracking-[-0.01em] text-balance">
 			{parts.title ?? 'Reading passage'}
 		</h2>
 		{#if note}<p class="text-xs text-muted-foreground">{note}</p>{/if}
 	</header>
-	<RichText text={parts.body} class="max-w-[68ch] text-[15px] leading-relaxed text-foreground/90" />
+	<RichText
+		text={parts.body}
+		class="max-w-[68ch] text-[0.9375rem] leading-relaxed text-foreground/90"
+	/>
 </article>

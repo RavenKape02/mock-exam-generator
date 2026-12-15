@@ -393,7 +393,7 @@
 							<Field.Label
 								for="option-{label}"
 								class={cn(
-									'grid size-9 flex-none place-items-center rounded-full border-[1.5px] text-[13px] font-semibold',
+									'grid size-9 flex-none place-items-center rounded-full border-[1.5px] text-xs font-semibold',
 									form.key === label
 										? 'border-foreground bg-foreground text-background'
 										: 'border-input text-muted-foreground'

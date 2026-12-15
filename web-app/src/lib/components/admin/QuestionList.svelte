@@ -441,7 +441,7 @@
 					<Table.Body>
 						{#each shown as q (q.id)}
 							<Table.Row class="relative border-border/70">
-								<Table.Cell class="px-3 py-3 text-[13px] text-muted-foreground tabular">
+								<Table.Cell class="px-3 py-3 text-xs text-muted-foreground tabular">
 									<a
 										href={href(q)}
 										class="font-medium text-foreground after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-none"
@@ -457,9 +457,7 @@
 											aria-hidden="true"
 										></span>
 										<span class="flex min-w-0 flex-col">
-											<span class="truncate text-[13px]"
-												>{topicName(q.level, q.subject, q.topic)}</span
-											>
+											<span class="truncate text-xs">{topicName(q.level, q.subject, q.topic)}</span>
 											<span class="truncate text-xs text-muted-foreground">
 												{SUBJECTS[q.subject].name}
 											</span>
@@ -468,14 +466,14 @@
 								</Table.Cell>
 								<Table.Cell class="px-3 py-3">
 									<span class="flex min-w-0 items-center gap-2">
-										<span class="block min-w-0 truncate text-[13px]">{plainText(q.stem)}</span>
+										<span class="block min-w-0 truncate text-xs">{plainText(q.stem)}</span>
 										{@render statusBadge(q)}
 									</span>
 								</Table.Cell>
 								{#if isPool}
 									<Table.Cell class="px-3 py-3">{@render kindBadge(q)}</Table.Cell>
 									<Table.Cell
-										class="hidden px-3 py-3 text-[13px] text-muted-foreground tabular xl:table-cell"
+										class="hidden px-3 py-3 text-xs text-muted-foreground tabular xl:table-cell"
 									>
 										{q.runId ? runLabel(q.runId) : ''}
 									</Table.Cell>
@@ -506,7 +504,7 @@
 						>
 							<SubjectTile subject={q.subject} class="mt-0.5" />
 							<span class="flex min-w-0 flex-1 flex-col gap-1">
-								<span class="line-clamp-2 text-[13px] leading-snug font-medium">
+								<span class="line-clamp-2 text-xs leading-snug font-medium">
 									{plainText(q.stem)}
 								</span>
 								<span class="truncate text-xs text-muted-foreground">

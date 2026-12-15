@@ -326,22 +326,25 @@
 				></span>
 			{/if}
 		</h2>
-		{#if live}
-			<!-- Four options: on a 320px phone they only fit with tighter padding -->
-			<Segmented label="Show" bind:value={filter} options={FILTERS} class={filterFit} />
-		{:else}
-			<div
-				class="inline-flex flex-none rounded-full bg-muted p-[3px] motion-safe:animate-pulse"
-				aria-hidden="true"
-			>
-				{#each FILTERS as option (option.value)}
-					<span
-						class="invisible grid min-h-11 place-items-center px-2 text-[0.8125rem] font-medium whitespace-nowrap @[19rem]:px-3.5 pointer-fine:min-h-9"
-						>{option.label}</span
-					>
-				{/each}
-			</div>
-		{/if}
+		<!-- With large text the row scrolls, never the page -->
+		<div class="-m-1 max-w-[calc(100%+0.5rem)] overflow-x-auto p-1">
+			{#if live}
+				<!-- Four options: on a 320px phone they only fit with tighter padding -->
+				<Segmented label="Show" bind:value={filter} options={FILTERS} class={filterFit} />
+			{:else}
+				<div
+					class="inline-flex flex-none rounded-full bg-muted p-[3px] motion-safe:animate-pulse"
+					aria-hidden="true"
+				>
+					{#each FILTERS as option (option.value)}
+						<span
+							class="invisible grid min-h-11 place-items-center px-2 text-[0.8125rem] font-medium whitespace-nowrap @[19rem]:px-3.5 pointer-fine:min-h-9"
+							>{option.label}</span
+						>
+					{/each}
+				</div>
+			{/if}
+		</div>
 	</div>
 {/snippet}
 

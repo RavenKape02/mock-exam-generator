@@ -175,16 +175,14 @@
 							</Table.Row>
 							{#each group.rows as row (row.topic)}
 								<Table.Row class="border-border/70">
-									<Table.Cell class="px-3 py-3 text-[13px]">{row.name}</Table.Cell>
-									<Table.Cell class="px-3 py-3 text-right text-[13px] tabular"
+									<Table.Cell class="px-3 py-3 text-xs">{row.name}</Table.Cell>
+									<Table.Cell class="px-3 py-3 text-right text-xs tabular"
 										>{row.generated}</Table.Cell
 									>
-									<Table.Cell class="px-3 py-3 text-right text-[13px] tabular"
-										>{row.agreed}</Table.Cell
-									>
+									<Table.Cell class="px-3 py-3 text-right text-xs tabular">{row.agreed}</Table.Cell>
 									<Table.Cell
 										class={cn(
-											'px-3 py-3 text-right text-[13px] tabular',
+											'px-3 py-3 text-right text-xs tabular',
 											row.replaced > 0 ? 'font-medium text-warning' : 'text-muted-foreground'
 										)}
 									>
@@ -211,7 +209,7 @@
 						<ul class="flex flex-col divide-y rounded-2xl bg-muted/60">
 							{#each group.rows as row (row.topic)}
 								<li class="flex flex-col gap-0.5 px-3 py-2.5">
-									<span class="text-[13px] font-medium">{row.name}</span>
+									<span class="text-xs font-medium">{row.name}</span>
 									<span class="flex flex-wrap gap-x-3 text-xs text-muted-foreground tabular">
 										<span>{row.generated} generated</span>
 										<span>{row.agreed} agreed</span>
@@ -265,7 +263,7 @@
 							>
 								<SubjectTile subject={q.subject} class="mt-0.5" />
 								<span class="flex min-w-0 flex-1 flex-col gap-1">
-									<span class="line-clamp-2 text-[13px] leading-snug font-medium">
+									<span class="line-clamp-2 text-xs leading-snug font-medium">
 										{plainText(q.stem)}
 									</span>
 									<span class="truncate text-xs text-muted-foreground">

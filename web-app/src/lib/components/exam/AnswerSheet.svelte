@@ -72,7 +72,7 @@
 	{#each sections as section (section.slug)}
 		{@const done = section.items.filter((i) => status(i) !== 'blank').length}
 		<section aria-label={section.name} class="flex flex-col gap-1.5">
-			<h3 class="flex items-center gap-2 px-0.5 text-[13px] font-medium">
+			<h3 class="flex items-center gap-2 px-0.5 text-xs font-medium">
 				<span class="size-2 flex-none rounded-full" style:background={section.color}></span>
 				<span class="min-w-0 flex-1 truncate">{section.name}</span>
 				<span class="text-xs text-muted-foreground tabular">
@@ -95,7 +95,7 @@
 						>
 							<span
 								class={cn(
-									'relative grid h-7.5 w-10 place-items-center rounded-[50%] border-[1.5px] text-[12.5px] font-semibold tabular transition-[border-color,box-shadow,background-color] duration-150',
+									'relative grid h-7.5 w-10 place-items-center rounded-[50%] border-[1.5px] text-[0.78125rem] font-semibold tabular transition-[border-color,box-shadow,background-color] duration-150',
 									s === 'blank'
 										? 'border-foreground/30 text-muted-foreground group-hover:border-foreground/60'
 										: // The oval itself takes the fill once the fill animation ends, so the number

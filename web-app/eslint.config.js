@@ -8,6 +8,10 @@ import ts from 'typescript-eslint';
 
 const gitignorePath = path.resolve(import.meta.dirname, '.gitignore');
 
+// A font size in px ignores the text size set on the phone or in the browser (AGENTS.md, rule 5).
+// Covers text-[13px], text-[length:13px], [font-size:13px], clamp() with px, and <style> blocks.
+const pxFontSize = String.raw`/(text-\[|font-size:)[^\];]*\dpx/`;
+
 export default defineConfig(
 	includeIgnoreFile(gitignorePath),
 	js.configs.recommended,
@@ -34,8 +38,20 @@ export default defineConfig(
 		}
 	},
 	{
-		// Override or add rule settings here, such as:
-		// 'svelte/button-has-type': 'error'
-		rules: {}
+		files: ['src/**'],
+		rules: {
+			'no-restricted-syntax': [
+				'error',
+				...[
+					`Literal[value=${pxFontSize}]`,
+					`TemplateElement[value.raw=${pxFontSize}]`,
+					`SvelteLiteral[value=${pxFontSize}]`,
+					`SvelteStyleElement > SvelteText[value=${pxFontSize}]`
+				].map((selector) => ({
+					selector,
+					message: 'Font sizes in rem, never px: use text-xs or text-[0.9375rem], not text-[13px].'
+				}))
+			]
+		}
 	}
 );

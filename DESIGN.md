@@ -239,11 +239,13 @@ A cool green-grey classroom with one chalkboard green, one chalk yellow, ink for
 - **Headline** (600, `clamp(1.6rem, 3.6vw, 2.25rem)`, -0.03em): landing-page section headings and the closing call to sign up.
 - **Page Title** (600, `clamp(1.5rem, 3vw, 2rem)`, -0.03em): the title at the top of every app screen ("Settings", "College entrance full mock exam"). The dashboard hero card uses a slightly smaller clamp (1.375rem to 1.75rem).
 - **Title** (600, 0.875rem, -0.01em): the small heading at the top-left of every card ("Last score", "Answer sheet").
-- **Question** (500, `clamp(1rem, ... , 1.125rem)`, 1.5): the question stem on the exam screen. Options sit at 15px with snug leading.
+- **Question** (500, `clamp(1rem, ... , 1.125rem)`, 1.5): the question stem on the exam screen. Options sit at 0.9375rem (15px at the default size) with snug leading.
 - **Body** (400, 1rem, 1.625): paragraphs. Landing paragraphs keep to about 34rem; page descriptions to 60ch.
-- **Label** (500, 13px, tabular numbers): segmented controls, answer-sheet section names, bubble numbers. Meta text drops to 12px in Muted Ink.
+- **Label** (500, 0.8125rem, `text-xs`, tabular numbers): segmented controls, answer-sheet section names, bubble numbers. Meta text is the same size in Muted Ink.
 
 ### Named Rules
+**The Rem Type Rule.** Every font size is in rem, never px, so all text grows together when a student sets a larger text size on their phone or browser. Px stays for hairlines, rings, radii and fixed artwork.
+
 **The Tabular Numbers Rule.** Any number that counts, scores or ticks (percentages, "5/12", the timer, "960 of 1,200") uses tabular figures so digits never jump.
 
 **The Sentence Case Rule.** Headings, buttons and labels are in sentence case. No all-caps labels, no letter-spaced small caps.
@@ -289,7 +291,7 @@ The answer-sheet oval is the one non-circular shape: a 40 by 30px ellipse (`bord
 ### Buttons
 Tactile ink pills.
 - **Shape:** full pill, 44px tall (48px for the landing hero pair).
-- **Primary:** ink background, white text, 15px medium label, 20px side padding, optional trailing arrow icon. Hover lightens to 80% ink; pressed moves down 1px.
+- **Primary:** ink background, white text, 0.9375rem medium label, 20px side padding, optional trailing arrow icon. Hover lightens to 80% ink; pressed moves down 1px.
 - **Hero primary:** adds the lift shadow and rises 1px on hover with the spring easing.
 - **Ghost:** no fill, ink text; hovers to Muted Slate. On gradient fields it sits on a 70% white fill.
 - **Destructive:** pale red wash with danger-red text and icon ("Delete account").
@@ -308,13 +310,13 @@ Tactile ink pills.
 - **Hero card:** the dashboard and results hero cards and the landing hero use the mint-to-chalk-yellow gradient field instead of white, with Bloom or clay art on the right.
 
 ### Inputs / Fields
-- **Style:** 44px tall, 19.6px radius, Field Line stroke, transparent fill (Muted Slate when read-only), 14px side padding, 16px text so phones do not zoom.
+- **Style:** 44px tall, 19.6px radius, Field Line stroke, transparent fill (Muted Slate when read-only), 14px side padding, 1rem (16px) text so phones do not zoom.
 - **Focus:** stroke turns brand green with a 3px green ring at half strength.
 - **Error / Disabled:** danger stroke and danger ring; disabled at half opacity.
 
 ### Navigation
 - **Desktop rail:** 64px wide Rail Green column with 26px radius, logo tile at the top, four 44px round icon links, Settings and avatar at the bottom. The current page sits on a chalk-yellow circle that slides between items (380ms, spring). Idle icons are Rail Chalk Text and turn white on hover. Labels appear as tooltips to the right on hover or focus.
-- **Phone tab bar:** fixed solid white bar with a top hairline. Each tab is an icon over a 12px label; the active tab turns brand green and its icon sits on a Chalkboard Wash pill.
+- **Phone tab bar:** fixed solid white bar with a top hairline. Each tab is an icon over a 0.8125rem label; the active tab turns brand green and its icon sits on a Chalkboard Wash pill.
 - **Segmented control:** Soft Slate pill track with a white thumb that slides under the chosen option (380ms, spring). Used for subject tabs on the exam, question counts and theme in Settings.
 
 ### Answer Option (signature)

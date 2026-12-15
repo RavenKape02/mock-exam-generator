@@ -348,7 +348,7 @@
 						>
 							<span
 								class={cn(
-									'grid size-8 flex-none place-items-center rounded-full border-[1.5px] text-[13px] font-semibold',
+									'grid size-8 flex-none place-items-center rounded-full border-[1.5px] text-xs font-semibold',
 									isKey
 										? 'border-foreground bg-foreground text-background'
 										: 'border-input text-muted-foreground'
@@ -399,7 +399,7 @@
 						<h2 id="check-title" class="text-sm font-semibold">Check</h2>
 						<OutcomeBadge outcome={q.outcome} />
 					</div>
-					<dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2.5 text-[13px]">
+					<dl class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-2.5 text-xs">
 						<dt class="text-muted-foreground">Kind</dt>
 						<dd class="text-right font-medium">{q.kind === 'variant' ? 'Variant' : 'New'}</dd>
 						<dt class="text-muted-foreground">LLM 1's key</dt>
@@ -485,7 +485,7 @@
 
 			<section class="card-surface reveal p-[18px]" style="--i: 4" aria-labelledby="details-title">
 				<h2 id="details-title" class="mb-4 text-sm font-semibold">Details</h2>
-				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 text-[13px]">
+				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 text-xs">
 					<dt class="text-muted-foreground">ID</dt>
 					<dd class="truncate text-right font-medium tabular">{q.id}</dd>
 					<dt class="text-muted-foreground">Level</dt>
@@ -524,7 +524,7 @@
 					aria-labelledby="history-title"
 				>
 					<h2 id="history-title" class="mb-3 text-sm font-semibold">History</h2>
-					<ol class="flex flex-col gap-2 text-[13px]">
+					<ol class="flex flex-col gap-2 text-xs">
 						{#each q.auditLog as entry (entry.id)}
 							{@const note = actionDetail(entry)}
 							<li class="flex items-baseline justify-between gap-3">

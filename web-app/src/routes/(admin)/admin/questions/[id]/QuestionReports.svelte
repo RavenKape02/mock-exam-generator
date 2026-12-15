@@ -117,11 +117,11 @@
 		class="flex flex-col gap-1.5 border-b border-border/70 py-3 first:pt-0 last:border-0 last:pb-0"
 	>
 		<div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-			<p class="text-[13px] font-medium">{REASON_LABELS[r.reason]}</p>
+			<p class="text-xs font-medium">{REASON_LABELS[r.reason]}</p>
 			<p class="text-xs text-muted-foreground tabular">{formatDate(r.createdAt)}</p>
 		</div>
 		{#if r.note}
-			<p class="text-[13px] leading-relaxed break-words text-muted-foreground">“{r.note}”</p>
+			<p class="text-xs leading-relaxed break-words text-muted-foreground">“{r.note}”</p>
 		{/if}
 		{#if r.status !== 'open'}
 			<p class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
@@ -133,7 +133,7 @@
 			<div class="-ml-3 flex flex-wrap gap-1">
 				<Button
 					variant="ghost"
-					class="h-11 rounded-full px-3 text-[13px]"
+					class="h-11 rounded-full px-3 text-xs"
 					data-resolve
 					onclick={() => ask(r, 'resolve')}
 				>
@@ -141,7 +141,7 @@
 				</Button>
 				<Button
 					variant="ghost"
-					class="h-11 rounded-full px-3 text-[13px] text-muted-foreground hover:text-foreground"
+					class="h-11 rounded-full px-3 text-xs text-muted-foreground hover:text-foreground"
 					onclick={() => ask(r, 'dismiss')}
 				>
 					Dismiss<span class="sr-only"> the report from {formatDate(r.createdAt)}</span>
@@ -179,7 +179,7 @@
 			<span class="sr-only" role="status">Loading the reports</span>
 		</div>
 	{:else if items.length === 0}
-		<p class="text-[13px] text-muted-foreground">No student has reported this question.</p>
+		<p class="text-xs text-muted-foreground">No student has reported this question.</p>
 	{:else}
 		{#if open.length}
 			<ul class="flex flex-col">
@@ -191,12 +191,12 @@
 				Resolving a report does not change the question. Fix it with Edit first if it needs it.
 			</p>
 		{:else}
-			<p class="text-[13px] text-muted-foreground">No open reports.</p>
+			<p class="text-xs text-muted-foreground">No open reports.</p>
 		{/if}
 		{#if closed.length}
 			<details class="group mt-3 border-t pt-1">
 				<summary
-					class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-[13px] font-medium [&::-webkit-details-marker]:hidden"
+					class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-xs font-medium [&::-webkit-details-marker]:hidden"
 				>
 					<span>Closed reports ({closed.length})</span>
 					<span class="text-xs font-normal text-muted-foreground">

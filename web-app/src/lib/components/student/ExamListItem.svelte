@@ -28,7 +28,7 @@
 	class="group flex min-h-16 items-center gap-3 rounded-[14px] px-2 py-2.5 transition-colors duration-150 hover:bg-muted focus-visible:bg-muted"
 >
 	<span
-		class="grid h-9 w-[3.75rem] flex-none place-items-center rounded-[50%] border-[1.5px] border-brand bg-brand-soft text-[13px] font-semibold whitespace-nowrap text-accent-foreground tabular"
+		class="grid h-9 w-[3.75rem] flex-none place-items-center rounded-[50%] border-[1.5px] border-brand bg-brand-soft text-xs font-semibold whitespace-nowrap text-accent-foreground tabular"
 	>
 		{score.percent}%
 	</span>

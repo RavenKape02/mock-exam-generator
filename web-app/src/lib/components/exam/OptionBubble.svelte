@@ -50,7 +50,7 @@
 {#snippet body()}
 	<span
 		class={cn(
-			'relative grid size-8 flex-none place-items-center rounded-full border-2 text-[13px] font-semibold transition-colors duration-100',
+			'relative grid size-8 flex-none place-items-center rounded-full border-2 text-xs font-semibold transition-colors duration-100',
 			review === 'key'
 				? 'border-success text-success'
 				: shaded
