@@ -37,6 +37,7 @@ ITEM_KEYS = {
     "question",
     "chosen",
     "correct",
+    "flagged",
     "originalKey",
     "editedAfter",
     "report",
@@ -58,12 +59,17 @@ def review(client: TestClient, tokens: TokenFactory, exam_id: object, sub: str =
     return client.get(f"/api/exams/{exam_id}/review", headers=tokens.headers(sub))
 
 
-def submit(client: TestClient, tokens: TokenFactory, built: PaperExam) -> None:
+def submit(
+    client: TestClient, tokens: TokenFactory, built: PaperExam, flags: list[str] | None = None
+) -> None:
     first, second, third, fourth, _ = built.ids
     answers = {first: "B", second: "A", third: "B", fourth: None}
+    body: dict[str, object] = {"answers": answers, "reason": "submit"}
+    if flags is not None:
+        body["flags"] = flags
     response = client.post(
         f"/api/exams/{built.exam.id}/submit",
-        json={"answers": answers, "reason": "submit"},
+        json=body,
         headers=tokens.headers(USER),
     )
     assert response.status_code == 200
@@ -106,6 +112,7 @@ def test_the_review_shows_every_answer_with_its_key_and_explanation(
     assert [set(i) for i in items] == [ITEM_KEYS] * 5
     assert [i["report"] for i in items] == [None] * 5
     assert [(i["originalKey"], i["editedAfter"]) for i in items] == [(None, False)] * 5
+    assert [i["flagged"] for i in items] == [False] * 5
     assert body["record"]["regraded"] is False
     assert [(i["chosen"], i["correct"]) for i in items] == [
         ("B", True),
@@ -128,6 +135,23 @@ def test_the_review_shows_every_answer_with_its_key_and_explanation(
     passage_id = items[2]["question"]["passageId"]
     assert list(body["passages"]) == [passage_id]
     assert body["passages"][passage_id]["text"] == "A made-up passage."
+
+
+def test_the_review_shows_which_questions_were_flagged_at_submit(
+    auth_client: TestClient, tokens: TokenFactory, built: PaperExam
+) -> None:
+    # A flagged right answer, a flagged blank, and a flagged question left unanswered.
+    submit(auth_client, tokens, built, flags=[built.ids[0], built.ids[3], built.ids[4]])
+
+    items = items_of(review(auth_client, tokens, built.exam.id).json())
+
+    assert [(i["flagged"], i["chosen"], i["correct"]) for i in items] == [
+        (True, "B", True),
+        (False, "A", False),
+        (False, "B", True),
+        (True, None, False),
+        (True, None, False),
+    ]
 
 
 def test_the_review_keeps_the_key_the_exam_was_graded_with(

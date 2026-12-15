@@ -195,6 +195,9 @@ class Answer(Base):
     checked item at once (``checked_at`` set), so rows can exist for an
     in-progress practice exam, and submit keeps them. Any statistic over
     answers must therefore join ``exams`` and filter ``status = 'done'``.
+
+    ``flagged`` keeps the student's flag on the item, set at submit (checked
+    rows too), so the review can show and filter flagged questions.
     """
 
     __tablename__ = "answers"
@@ -218,3 +221,5 @@ class Answer(Base):
     regraded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Set when a practice Check locked this answer before submit.
     checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The student's flag on this item when the exam was submitted.
+    flagged: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))

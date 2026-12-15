@@ -9,7 +9,7 @@ label that is not one of the question's options, is wrong.
 from __future__ import annotations
 
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 
 from sqlalchemy import select
@@ -101,8 +101,16 @@ def grade_items(items: Sequence[ItemKey], answers: Mapping[str, str | None]) -> 
     return graded
 
 
-def save_answers(session: Session, exam_id: uuid.UUID, graded: Sequence[GradedItem]) -> None:
-    """Insert one ``answers`` row per graded item. The caller commits."""
+def save_answers(
+    session: Session,
+    exam_id: uuid.UUID,
+    graded: Sequence[GradedItem],
+    flagged: Collection[str] = frozenset(),
+) -> None:
+    """Insert one ``answers`` row per graded item. The caller commits.
+
+    ``flagged`` holds the question ids the student flagged; other ids are ignored.
+    """
     session.add_all(
         Answer(
             exam_id=exam_id,
@@ -111,6 +119,7 @@ def save_answers(session: Session, exam_id: uuid.UUID, graded: Sequence[GradedIt
             chosen=item.chosen,
             key=item.key,
             is_correct=item.is_correct,
+            flagged=item.question_id in flagged,
         )
         for item in graded
     )

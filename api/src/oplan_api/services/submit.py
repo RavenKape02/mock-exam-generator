@@ -9,6 +9,10 @@ In practice, items the student already locked with Check have their
 keeps those rows as they are, whatever the submission says for them, grades
 only the other items, and marks only those seen.
 
+Flags are kept on the ``answers`` rows (``flagged``), checked rows included,
+from the submission's ``flags`` or, for an older page that does not send them,
+from the last progress save.
+
 A submit is never refused for its timing: answers matter more than the clock.
 The server records the time left it can vouch for (``server_ms_left``, as for
 a progress save) and marks a timed exam ``timer_interrupted`` when it was
@@ -17,10 +21,10 @@ submitted with the timer off or with its clock held past zero.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from oplan_api.models import Answer, Exam
@@ -76,6 +80,33 @@ def checked_items(session: Session, exam: Exam, keys: Sequence[ItemKey]) -> list
     ]
 
 
+def flags_at_submit(exam: Exam, submission: SubmitExam) -> frozenset[str]:
+    """The question ids flagged at the finish.
+
+    A submission without ``flags`` (from a page older than flags kept at
+    submit) falls back to the flags of the last progress save, so read this
+    before the progress is cleared.
+    """
+    if submission.flags is not None:
+        return frozenset(submission.flags)
+    saved = (exam.progress or {}).get("flags") or []
+    return frozenset(flag for flag in saved if isinstance(flag, str))
+
+
+def flag_checked(
+    session: Session, exam: Exam, positions: Collection[int], flagged: Collection[str]
+) -> None:
+    """Set ``flagged`` on the rows a practice Check wrote, in the same transaction as the submit."""
+    if not positions:
+        return
+    session.execute(
+        update(Answer)
+        .where(Answer.exam_id == exam.id, Answer.position.in_(sorted(positions)))
+        .values(flagged=Answer.question_id.in_(sorted(flagged)))
+        .execution_options(synchronize_session="fetch")
+    )
+
+
 def submit_exam(
     session: Session, exam: Exam, submission: SubmitExam, now: datetime | None = None
 ) -> bool:
@@ -96,11 +127,14 @@ def submit_exam(
     shape = exam_shape(session, exam)
     clock = server_ms_left(exam, shape, submission.ms_left, moment)
 
+    flagged = flags_at_submit(exam, submission)
+
     keys = load_item_keys(session, exam.id)
     checked = checked_items(session, exam, keys)
     done = {item.position for item in checked}
     graded = grade_items([k for k in keys if k.position not in done], submission.answers)
-    save_answers(session, exam.id, graded)
+    save_answers(session, exam.id, graded, flagged)
+    flag_checked(session, exam, done, flagged)
     save_scores(session, exam.id, exam.user_id, [*checked, *graded])
     mark_seen(session, exam.user_id, (item.question_id for item in graded), moment)
 

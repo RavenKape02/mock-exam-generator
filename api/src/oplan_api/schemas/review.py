@@ -39,6 +39,9 @@ class ReviewItem(ApiModel):
     true when the question was edited after the exam was submitted and its key
     was not corrected, so it may look different from what the student saw. Both
     belong to this answer, not to the question, so they live on the item.
+
+    ``flagged`` is true when the student had flagged the question when the
+    exam was submitted (always false for exams submitted before flags were kept).
     """
 
     index: int
@@ -47,6 +50,7 @@ class ReviewItem(ApiModel):
     question: ReviewQuestion
     chosen: str | None
     correct: bool
+    flagged: bool
     original_key: str | None
     edited_after: bool
     report: MyReport | None

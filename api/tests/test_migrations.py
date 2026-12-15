@@ -384,3 +384,23 @@ def test_0027_makes_every_existing_exam_a_mock(db_connection: Connection) -> Non
     ).scalar_one()
     assert index.endswith("(from_exam_id) WHERE (from_exam_id IS NOT NULL)")
     command.upgrade(config, "head")
+
+
+def test_0028_adds_answer_flags_unflagged(db_connection: Connection) -> None:
+    def flagged() -> tuple[str, str | None] | None:
+        row = db_connection.execute(
+            text(
+                "SELECT is_nullable, column_default FROM information_schema.columns"
+                " WHERE table_name = 'answers' AND column_name = 'flagged'"
+            )
+        ).one_or_none()
+        return None if row is None else tuple(row)
+
+    config = alembic_config(db_connection)
+    command.downgrade(config, "0027")
+    assert flagged() is None
+
+    command.upgrade(config, "0028")
+
+    assert flagged() == ("NO", "false")
+    command.upgrade(config, "head")

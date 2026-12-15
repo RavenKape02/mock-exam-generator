@@ -296,6 +296,101 @@ def test_a_repeat_submit_returns_the_same_record_and_changes_nothing(
     assert set(times) == {1}
 
 
+def flagged_rows(session: Session, built: PaperExam) -> list[bool]:
+    return list(
+        session.scalars(
+            select(Answer.flagged).where(Answer.exam_id == built.exam.id).order_by(Answer.position)
+        )
+    )
+
+
+def test_the_flags_sent_at_submit_are_kept_on_the_answers(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    # The last save had another flag; the flags sent with the submit are the ones kept.
+    built.exam.progress = {"answers": {}, "flags": [built.ids[2]], "timerOn": True}
+    db_session.commit()
+    flags = [built.ids[1], built.ids[4], built.ids[1]]  # a repeat counts once
+    body = {"answers": answers_for(built), "flags": flags, "reason": "submit"}
+
+    response = submit(auth_client, tokens, built.exam.id, body)
+
+    assert response.status_code == 200, response.json()
+    assert flagged_rows(db_session, built) == [False, True, False, False, True]
+
+
+@pytest.mark.parametrize(
+    ("sent", "expected"),
+    [
+        pytest.param({}, [False, False, True, True, False], id="missing"),
+        pytest.param({"flags": None}, [False, False, True, True, False], id="null"),
+        pytest.param({"flags": []}, [False] * 5, id="none-flagged"),
+    ],
+)
+def test_a_submit_without_flags_keeps_the_flags_of_the_last_save(
+    auth_client: TestClient,
+    tokens: TokenFactory,
+    db_session: Session,
+    built: PaperExam,
+    sent: dict,
+    expected: list[bool],
+) -> None:
+    """An older page sends no flags; an empty list means the student flagged nothing."""
+    built.exam.progress = {"answers": {}, "flags": built.ids[2:4], "timerOn": True}
+    db_session.commit()
+
+    response = submit(
+        auth_client, tokens, built.exam.id, {"answers": {}, "reason": "submit", **sent}
+    )
+
+    assert response.status_code == 200, response.json()
+    assert flagged_rows(db_session, built) == expected
+    db_session.refresh(built.exam)
+    assert built.exam.progress == {}
+
+
+def test_flags_for_questions_outside_the_exam_are_ignored(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    body = {"answers": {}, "flags": ["not-in-this-exam", built.ids[0]], "reason": "time-up"}
+
+    response = submit(auth_client, tokens, built.exam.id, body)
+
+    assert response.status_code == 200, response.json()
+    assert flagged_rows(db_session, built) == [True, False, False, False, False]
+
+
+def test_flags_are_kept_on_the_answers_a_practice_check_wrote(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    practice = paper_exam(db_session, user, mode="practice", source="fresh", timed=False)
+    for index in (0, 2):
+        checked = auth_client.post(
+            f"/api/exams/{practice.exam.id}/items/{index}/check",
+            json={"chosen": "B"},
+            headers=tokens.headers(USER),
+        )
+        assert checked.status_code == 200, checked.json()
+    # Flag the first checked item and an unchecked one; the second checked item is not flagged.
+    body = {"answers": {}, "flags": [practice.ids[0], practice.ids[3]], "reason": "submit"}
+
+    response = submit(auth_client, tokens, practice.exam.id, body)
+
+    assert response.status_code == 200, response.json()
+    rows = db_session.execute(
+        select(Answer.position, Answer.checked_at.is_not(None), Answer.flagged)
+        .where(Answer.exam_id == practice.exam.id)
+        .order_by(Answer.position)
+    ).all()
+    assert [tuple(row) for row in rows] == [
+        (0, True, True),
+        (1, False, False),
+        (2, True, False),
+        (3, False, True),
+        (4, False, False),
+    ]
+
+
 def test_a_submit_from_a_tab_that_fell_behind_is_refused(
     auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
 ) -> None:
@@ -351,6 +446,8 @@ def test_someone_elses_or_a_made_up_exam_is_not_found(
         {"answers": {"q": "F"}, "reason": "submit"},
         {"answers": {}, "msLeft": -1, "reason": "submit"},
         {"answers": {}, "msLeft": "10", "reason": "submit"},
+        {"answers": {}, "flags": "q", "reason": "submit"},
+        {"answers": {}, "flags": ["q" * 129], "reason": "submit"},
     ],
 )
 def test_malformed_bodies_are_refused(

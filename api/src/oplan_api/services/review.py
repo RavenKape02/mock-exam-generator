@@ -104,6 +104,7 @@ def load_review(session: Session, exam: Exam, settings: Settings) -> Review:
                 question=_question(question, topic, figure, answer.key, settings.figures_base_url),
                 chosen=answer.chosen,
                 correct=answer.is_correct,
+                flagged=answer.flagged,
                 original_key=answer.original_key,
                 edited_after=edited_after(question, answer, exam),
                 report=reports.get(question.id),
