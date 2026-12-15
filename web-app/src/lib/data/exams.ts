@@ -11,9 +11,20 @@ export function examScore(e: ExamRecord) {
 	return { correct, total, percent: total ? Math.round((correct / total) * 100) : 0 };
 }
 
-/** "College entrance full mock exam" or "College entrance Mathematics" */
+/**
+ * "College entrance full mock exam" or "College entrance Mathematics". A practice reads
+ * "College entrance practice: Mathematics", or names its topic ("…practice: Fractions"), or its
+ * mistakes ("…practice: Mathematics mistakes", "…practice: mistakes" for every subject).
+ */
 export function examTitle(e: ExamRecord): string {
 	const level = levelName(e.level);
+	if (e.mode === 'practice') {
+		const subject = e.subject ? SUBJECTS[e.subject].name : null;
+		if (e.source === 'mistakes')
+			return subject ? `${level} practice: ${subject} mistakes` : `${level} practice: mistakes`;
+		if (e.topic && e.subject) return `${level} practice: ${topicName(e.level, e.subject, e.topic)}`;
+		return subject ? `${level} practice: ${subject}` : `${level} practice`;
+	}
 	return e.type === 'full' ? `${level} full mock exam` : `${level} ${SUBJECTS[e.subject!].name}`;
 }
 

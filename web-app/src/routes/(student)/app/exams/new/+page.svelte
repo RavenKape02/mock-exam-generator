@@ -404,7 +404,11 @@
 			<PlayCircle class="size-5" aria-hidden="true" />
 		</span>
 		<div class="flex min-w-0 flex-1 flex-col gap-1">
-			<h2 id="pending-title" class="text-sm font-semibold">You have an exam in progress</h2>
+			<h2 id="pending-title" class="text-sm font-semibold">
+				{pending.mode === 'practice'
+					? 'You have a practice in progress'
+					: 'You have an exam in progress'}
+			</h2>
 			<p class="text-sm text-muted-foreground">
 				{examTitle(pending)}, {pending.answered ?? 0} of {pending.questionCount} answered. Continue it,
 				or discard it to start a new one.
@@ -412,7 +416,7 @@
 		</div>
 		<div class="flex flex-wrap gap-2">
 			<Button href={resolve(`app/exams/${pending.id}`)} class={pill}>
-				Continue exam
+				{pending.mode === 'practice' ? 'Continue practice' : 'Continue exam'}
 				<ArrowRight data-icon="inline-end" />
 			</Button>
 			<Button variant="ghost" class={pill} onclick={() => (confirmDiscard = true)}>

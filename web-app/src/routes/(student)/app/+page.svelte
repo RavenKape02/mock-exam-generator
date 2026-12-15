@@ -150,12 +150,17 @@
 			<div class="relative z-10 flex max-w-[25rem] flex-col items-start gap-2.5">
 				{#if saved}
 					<h1 id="hero-title" class={heading}>
-						Continue your {LEVELS[saved.level].short.toLowerCase()} mock exam
+						Continue your {LEVELS[saved.level].short.toLowerCase()}
+						{saved.mode === 'practice' ? 'practice' : 'mock exam'}
 					</h1>
 					<p class="text-sm leading-normal text-foreground/75">
-						{examTypeLabel(saved)}, {saved.perSubject} questions{saved.type === 'full'
-							? ' per subject'
-							: ''}. Your answers and time left are saved.
+						{#if saved.mode === 'practice'}
+							{examTypeLabel(saved)}, {saved.questionCount} questions. Your answers are saved.
+						{:else}
+							{examTypeLabel(saved)}, {saved.perSubject} questions{saved.type === 'full'
+								? ' per subject'
+								: ''}. Your answers and time left are saved.
+						{/if}
 					</p>
 					<div class="mt-1 flex w-full max-w-72 flex-col gap-1.5">
 						<div class="flex justify-between text-xs text-foreground/75 tabular">
@@ -173,7 +178,7 @@
 					</div>
 					<div class="mt-2 flex flex-wrap items-center gap-2">
 						<Button href={resolve(`app/exams/${saved.id}`)} class={pill}>
-							Continue exam
+							{saved.mode === 'practice' ? 'Continue practice' : 'Continue exam'}
 							<ArrowRight data-icon="inline-end" />
 						</Button>
 						<Button href={resolve('app/exams/new')} variant="ghost" class={cn(pill, 'px-4')}>

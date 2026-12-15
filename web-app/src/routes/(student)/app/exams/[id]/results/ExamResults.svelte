@@ -69,18 +69,26 @@
 	// The next exam gives extra questions to the topics missed most in the last one.
 	const focus = $derived(weakTopics(exam, 3));
 
-	// "Finished October 29, 2026 · 60 questions per subject · Used 52 of 60 min"
+	const practice = $derived(exam.mode === 'practice');
+
+	// "Finished October 29, 2026 · 60 questions per subject · Used 52 of 60 min". A practice has no
+	// timer and counts its own questions: "Finished October 29, 2026 · 20 questions · Practice".
 	const description = $derived(
-		[
-			`Finished ${longDate(exam.date)}`,
-			`${exam.perSubject} questions${exam.type === 'full' ? ' per subject' : ''}`,
-			timeUsed(exam)
-		]
+		(practice
+			? [`Finished ${longDate(exam.date)}`, `${exam.questionCount} questions`, 'Practice']
+			: [
+					`Finished ${longDate(exam.date)}`,
+					`${exam.perSubject} questions${exam.type === 'full' ? ' per subject' : ''}`,
+					timeUsed(exam)
+				]
+		)
 			.filter(Boolean)
 			.join(' · ')
 	);
 
 	const changeText = $derived.by(() => {
+		// The score trend follows mock exams only, so a practice is never compared.
+		if (practice) return "Practice doesn't change your score trend.";
 		if (change === null || !previous)
 			return 'Your first exam of this kind. Later ones compare here.';
 		const kind = exam.type === 'full' ? 'full exam' : `${SUBJECTS[exam.subject!].name} exam`;
