@@ -268,12 +268,16 @@
 		return main && getComputedStyle(main).overflowY !== 'visible' ? main : document;
 	}
 
-	/** How far the card is from where a jump puts it (its scroll margin below the scroller's top). */
+	/**
+	 * How far the card is from where a jump puts it: below the scroller's top by the scroller's
+	 * scroll padding (the phone top bar, see app.css) plus the card's own scroll margin.
+	 */
 	function offsetFromTarget(card: HTMLElement, scroller: HTMLElement | Document) {
+		const box = scroller instanceof HTMLElement ? scroller : document.documentElement;
 		const top = scroller instanceof HTMLElement ? scroller.getBoundingClientRect().top : 0;
-		return (
-			card.getBoundingClientRect().top - parseFloat(getComputedStyle(card).scrollMarginTop) - top
-		);
+		const padding = parseFloat(getComputedStyle(box).scrollPaddingTop) || 0; // 'auto' when unset
+		const margin = parseFloat(getComputedStyle(card).scrollMarginTop);
+		return card.getBoundingClientRect().top - top - padding - margin;
 	}
 
 	// ---- Reporting a question ----------------------------------------------------------------
@@ -504,12 +508,14 @@
 			{/if}
 			<!-- content-visibility: the browser lays out and paints a card only when it is near the
 			     screen, so each batch of new cards stays a short task. Until then a card holds a
-			     typical card's height (about 650px on phones, 590px wider), then the height it last had. -->
+			     typical card's height (about 650px on phones, 590px wider), then the height it last had.
+			     The scroll margin is small on phones, where the page's scroll padding (app.css) already
+			     clears the top bar. -->
 			<article
 				id="q-{item.question.id}"
 				tabindex="-1"
 				class={cn(
-					'card-surface flex scroll-mt-24 flex-col gap-4 p-4 transition-shadow duration-200 outline-none [contain-intrinsic-size:auto_650px] [content-visibility:auto] sm:p-6 md:[contain-intrinsic-size:auto_590px] print:[content-visibility:visible]',
+					'card-surface flex scroll-mt-4 flex-col gap-4 p-4 transition-shadow duration-200 outline-none [contain-intrinsic-size:auto_650px] [content-visibility:auto] sm:p-6 md:scroll-mt-24 md:[contain-intrinsic-size:auto_590px] print:[content-visibility:visible]',
 					item.index === current && 'ring-2 ring-brand'
 				)}
 				aria-labelledby="qh-{item.question.id}"

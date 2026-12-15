@@ -151,8 +151,8 @@
 		</div>
 	</aside>
 
-	<!-- Phone top bar: solid ground, no blur. Its height (max(0.75rem, safe area) + the 2rem logo +
-	     pb-3) is mirrored in app.css's scroll-padding rules: change both together. -->
+	<!-- Phone top bar: solid ground, no blur. Its height (max(0.75rem, safe area) + the 2.75rem
+	     account button + pb-3) is mirrored in app.css's scroll-padding rules: change both together. -->
 	<header
 		class="sticky top-0 z-30 flex items-center justify-between bg-background px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 md:hidden print:hidden"
 	>

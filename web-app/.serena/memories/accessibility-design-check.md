@@ -35,7 +35,8 @@ Rules that came out of the fixes (keep them):
   `data-bars="exam"|"exam-multi"`; app.css (@layer base) sets html `scroll-padding` from the bars' heights
   (exam: `--bars-top` + `--bars-status` for ExamStatus's `.exam-status[data-kind]`). These bars are
   solid (no backdrop-blur; only the landing header has one). If a bar's height changes, change its numbers in app.css.
-  The padding adds to an element's own `scroll-mt-*`/`scroll-mb-*`, so keep those small on these pages. Short screens
+  The padding adds to an element's own `scroll-mt-*`/`scroll-mb-*`, so keep those small on phones (review cards and the
+  admin Reports card: `scroll-mt-4 md:scroll-mt-24`). The shell's bar is as tall as its 2.75rem account button, not the logo. Short screens
   (max-height 30rem, below lg): the exam header is static and the phone subject strip hides.
 - Skip links: AppShell (student + admin), the landing page and the legal layout each start with a
   "Skip to content" link to `main#main` (`tabindex="-1"`, `outline-none`); its onclick focuses main by hand

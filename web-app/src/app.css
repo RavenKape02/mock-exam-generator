@@ -311,8 +311,9 @@
 	   in a comment by that bar (AppShell, TakeExam, ExamStatus); change them together. */
 	@media (width < 48rem) {
 		html:has([data-bars='shell']) {
-			/* Top bar: max(0.75rem, safe area) + 2rem logo + 0.75rem. Tab bar: min-h-14 + hairline. */
-			scroll-padding-top: calc(max(0.75rem, env(safe-area-inset-top, 0px)) + 2.75rem + 0.5rem);
+			/* Top bar: max(0.75rem, safe area) + 2.75rem account button + pb-3. Tab bar: min-h-14 +
+			   hairline. */
+			scroll-padding-top: calc(max(0.75rem, env(safe-area-inset-top, 0px)) + 3.5rem + 0.5rem);
 			scroll-padding-bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px) + 0.5rem);
 		}
 	}

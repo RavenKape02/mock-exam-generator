@@ -154,7 +154,7 @@
 <section
 	{@attach keepPanel}
 	id="reports"
-	class="card-surface reveal scroll-mt-24 p-[18px]"
+	class="card-surface reveal scroll-mt-4 p-[18px] md:scroll-mt-24"
 	style:--i={i}
 	aria-labelledby="reports-title"
 >
