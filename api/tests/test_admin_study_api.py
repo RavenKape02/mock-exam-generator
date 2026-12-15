@@ -201,16 +201,19 @@ def test_score_change_ignores_practice(
 
 
 def test_admins_never_count_and_test_accounts_switch(
-    auth_client: TestClient, tokens: TokenFactory, db_session: Session
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, settings: Settings
 ) -> None:
+    # One fixed `now` for every timestamp and for the week check below, so the two test
+    # accounts always land in the same Manila week (the API reads its own clock).
+    now = utc_now()
     topic = make_topic(db_session, seeded_subject(db_session))
     admin = make_user(db_session, clerk_id=ADMIN_ID)
     student = make_user(db_session)
     tester = make_user(db_session, is_test_account=True)
     other_tester = make_user(db_session, is_test_account=True)
     for user in (admin, admin, student, tester, tester):
-        full_mock(db_session, user, topic, NOW, 20)
-    make_exam(db_session, other_tester, status="abandoned", abandoned_at=NOW)
+        full_mock(db_session, user, topic, now, 20)
+    make_exam(db_session, other_tester, created_at=now, status="abandoned", abandoned_at=now)
 
     students = study(auth_client, tokens)
     tests = study(auth_client, tokens, accounts="test")
@@ -224,7 +227,7 @@ def test_admins_never_count_and_test_accounts_switch(
     assert sum(week["signUps"] for week in tests["weeks"]) == 2
     assert sum(week["examsStarted"] for week in tests["weeks"]) == 3
     assert sum(week["examsDone"] for week in tests["weeks"]) == 2
-    assert tests["weeks"][-1]["activeStudents"] == 2
+    assert load_study(db_session, settings, "test", now).weeks[-1].active_students == 2
     assert tests["repeat"] == {"students": 1, "repeaters": 1, "percent": 100}
 
 

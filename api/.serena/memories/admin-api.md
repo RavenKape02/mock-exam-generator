@@ -71,7 +71,9 @@ leave out `settings.admin_clerk_ids`. Say in the docstring whether practice coun
   Weekly totals and repeat rate count mock and practice; repeat.percent null with no done exams.
   scoreChange uses only done mock full exams: exact numeric percent per exam, first_value/last_value per
   (user, level) ordered by (submitted_at, id), `round(avg, 1)` in Postgres; every level listed;
-  averageChange null below MIN_STUDENTS = 5. Tests pass a fixed `now` to pin the week boundary.
+  averageChange null below MIN_STUDENTS = 5. A test that checks one week (weeks[-1]) builds every
+  timestamp from one `now` and calls `load_study(..., now)` directly (the API reads its own clock);
+  tests through the API check only 12-week sums, which do not depend on the week boundary.
 - SQLAlchemy 2.1 typing: `Select[A, B]` / `Row[*Cols]` (TypeVarTuple), not `Select[tuple[A, B]]`;
   `dict(session.execute(...))` fails (Result looks like a mapping) - build dicts with a comprehension;
   Row.tuple() is deprecated, unpack rows directly.
