@@ -356,10 +356,10 @@
 					{/if}
 				</Field.Set>
 
-				<!-- Timer -->
+				<!-- Time limit -->
 				<Field.Field orientation="horizontal" class="rounded-2xl bg-muted p-3.5">
 					<Field.Content>
-						<Field.Label for="timer" id="timer-label">Timer</Field.Label>
+						<Field.Label for="timer" id="timer-label">Time limit</Field.Label>
 						<Field.Description class="text-xs">
 							{#if timed}
 								{minutesEach} minutes for each subject. You can turn it off during the exam.

@@ -498,9 +498,23 @@
 				? 'Offline, answers kept on this device'
 				: 'Offline, keep this page open'
 	);
-	/** The header strip: shown only while offline or while saves keep failing. */
+	/** The time warning the strip shows right now (see TIME_WARNINGS), or ''. */
+	let timeNotice = $state('');
+	/**
+	 * The header strip: shown only while something needs attention. The log-in ending comes first
+	 * (it carries the button that fixes it; offline, nobody can log in, so offline wins there). A
+	 * time warning shows for its few seconds over offline or unsaved, then those come back.
+	 */
 	const statusKind = $derived(
-		!online ? 'offline' : signedOut ? 'signed-out' : saveState === 'error' ? 'unsaved' : null
+		online && signedOut
+			? 'signed-out'
+			: timeNotice && timerOn && !timeUp
+				? 'time'
+				: !online
+					? 'offline'
+					: saveState === 'error'
+						? 'unsaved'
+						: null
 	);
 
 	// ---- Screen reader announcements -----------------------------------------------------------
@@ -525,20 +539,31 @@
 		}
 		lastSettled = saveState;
 	});
+	// Each mark is spoken once (`text`) and shown in the header strip for a few seconds (`notice`),
+	// so students who don't use a screen reader see it too, not only an amber clock.
 	const TIME_WARNINGS = [
-		{ seconds: 300, text: 'Five minutes left.' },
-		{ seconds: 60, text: 'One minute left.' }
+		{ seconds: 300, text: 'Five minutes left.', notice: '5 minutes left.' },
+		{ seconds: 60, text: 'One minute left.', notice: '1 minute left.' }
 	];
+	const TIME_NOTICE_MS = 8000;
 	const warned: number[] = []; // marks already announced (plain: nothing renders from it)
 	$effect(() => {
 		if (!timerOn || timeUp) return;
-		for (const { seconds, text } of TIME_WARNINGS) {
+		for (const { seconds, text, notice } of TIME_WARNINGS) {
 			// Not on load: an exam resumed with less time left than the mark says nothing for it.
 			if (secondsLeft <= seconds && startSeconds > seconds && !warned.includes(seconds)) {
 				warned.push(seconds);
 				announcement = text;
+				timeNotice = notice;
 			}
 		}
+	});
+	// A separate effect, so the clock's every tick doesn't restart the countdown: it reruns only
+	// when the notice itself changes, and a newer notice gets its own full few seconds.
+	$effect(() => {
+		if (!timeNotice) return;
+		const hide = setTimeout(() => (timeNotice = ''), TIME_NOTICE_MS);
+		return () => clearTimeout(hide);
 	});
 
 	async function saveAndLeave() {
@@ -822,7 +847,7 @@
 				/>
 			</div>
 		{/if}
-		<ExamStatus kind={statusKind} {backupOk} onlogin={logIn} />
+		<ExamStatus kind={statusKind} {backupOk} text={timeNotice} onlogin={logIn} />
 	</header>
 
 	<div
@@ -863,7 +888,7 @@
 						</div>
 						<div>
 							<dt class="text-xs text-muted-foreground">
-								{!timerOn ? 'Timer' : resuming ? 'Time left' : 'Time for this subject'}
+								{!timerOn ? 'Time limit' : resuming ? 'Time left' : 'Time for this subject'}
 							</dt>
 							<dd class="text-2xl font-semibold tracking-[-0.03em] tabular">
 								{#if !timerOn}Off{:else if resuming}{Math.ceil(secondsLeft / 60)} min{:else}About

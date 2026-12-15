@@ -1,6 +1,9 @@
 <script lang="ts" module>
-	/** What needs the student's attention: no connection, saves that keep failing, or no log-in. */
-	export type ExamStatusKind = 'offline' | 'unsaved' | 'signed-out';
+	/**
+	 * What needs the student's attention: no connection, saves that keep failing, no log-in, or a
+	 * time warning (five minutes and one minute left, shown for a few seconds).
+	 */
+	export type ExamStatusKind = 'offline' | 'unsaved' | 'signed-out' | 'time';
 </script>
 
 <script lang="ts">
@@ -10,6 +13,7 @@
 	import CloudOff from '@lucide/svelte/icons/cloud-off';
 	import LogIn from '@lucide/svelte/icons/log-in';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import Timer from '@lucide/svelte/icons/timer';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { cn } from '#lib/utils.js';
 
@@ -17,24 +21,28 @@
 		kind: ExamStatusKind | null;
 		/** False when the browser refused to keep the copy of the answers on this device. */
 		backupOk: boolean;
+		/** The words for `time`, e.g. "5 minutes left." The other kinds have their own. */
+		text?: string;
 		/** "Log in again", shown while the log-in has ended (`signed-out`). */
 		onlogin?: () => void;
 	}
 
-	let { kind, backupOk, onlogin }: Props = $props();
+	let { kind, backupOk, text: timeText, onlogin }: Props = $props();
 
 	const text = $derived(
-		kind === 'offline'
-			? backupOk
-				? "You're offline. Your answers are kept on this device."
-				: "You're offline. Keep this page open until you're back online."
-			: kind === 'signed-out'
+		kind === 'time'
+			? (timeText ?? '')
+			: kind === 'offline'
 				? backupOk
-					? 'Not saved: your log-in ended. Your answers are kept on this device.'
-					: 'Not saved: your log-in ended. Keep this page open until you log in again.'
-				: backupOk
-					? 'Not saved yet. Retrying. Your answers are kept on this device.'
-					: 'Not saved yet. Retrying. Keep this page open.'
+					? "You're offline. Your answers are kept on this device."
+					: "You're offline. Keep this page open until you're back online."
+				: kind === 'signed-out'
+					? backupOk
+						? 'Not saved: your log-in ended. Your answers are kept on this device.'
+						: 'Not saved: your log-in ended. Keep this page open until you log in again.'
+					: backupOk
+						? 'Not saved yet. Retrying. Your answers are kept on this device.'
+						: 'Not saved yet. Retrying. Keep this page open.'
 	);
 </script>
 
@@ -53,6 +61,8 @@
 				<CloudOff class="size-4 flex-none" aria-hidden="true" />
 			{:else if kind === 'signed-out'}
 				<LogIn class="size-4 flex-none" aria-hidden="true" />
+			{:else if kind === 'time'}
+				<Timer class="size-4 flex-none" aria-hidden="true" />
 			{:else}
 				<RefreshCw class="size-4 flex-none" aria-hidden="true" />
 			{/if}
