@@ -1,4 +1,4 @@
-"""Reporting a question from the review of your own submitted exam.
+"""Reporting a question from the review of your own submitted exam, and listing your reports.
 
 A report names an exam and an item position, never a bank question id, and an
 exam that is missing or belongs to someone else is 404 (``exam_or_404``), so
@@ -18,8 +18,8 @@ from oplan_api.errors import AppError
 from oplan_api.models import ExamItem
 from oplan_api.rate_limit import ReportRateLimit
 from oplan_api.routers.taking import exam_abandoned, exam_or_404
-from oplan_api.schemas.reports import MyReport, ReportIn
-from oplan_api.services.reports import save_report
+from oplan_api.schemas.reports import MyReport, MyReportList, ReportIn
+from oplan_api.services.reports import my_report_list, save_report
 
 router = APIRouter(tags=["reports"])
 
@@ -68,3 +68,13 @@ def report_item(
         db.rollback()
         raise AppError(404, "not_found", "We could not find that exam.") from None
     return saved
+
+
+@router.get("/me/reports")
+def list_my_reports(user: CurrentUser, db: DbSession) -> MyReportList:
+    """Your reports, newest first (the latest 50), with what happened to each.
+
+    An admin's note is included only when it was written for you and the
+    report's exam is done.
+    """
+    return my_report_list(db, user.clerk_id)

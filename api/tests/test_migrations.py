@@ -278,3 +278,62 @@ def test_0025_adds_the_regrade_columns_empty(db_connection: Connection) -> None:
     ).scalar_one()
     assert regraded_at is None
     command.upgrade(config, "head")
+
+
+def test_0026_keeps_notes_written_before_it_hidden(
+    db_connection: Connection, tmp_path: Path
+) -> None:
+    bank = bank_factory.write_bank(tmp_path)
+    write_bank(db_connection, prepare_bank(bank, load_manifest(bank)))
+    config = alembic_config(db_connection)
+    command.downgrade(config, "0025")
+    db_connection.execute(text("INSERT INTO users (clerk_id) VALUES ('user_beforeNoteShown')"))
+    exam_id = db_connection.execute(
+        text(
+            "INSERT INTO exams (user_id, level_id, type, per_subject, timed, status,"
+            " question_count, seed, submitted_at)"
+            " SELECT 'user_beforeNoteShown', s.level_id, 'full', 10, false, 'done', 1, 1, now()"
+            " FROM questions q JOIN subjects s ON s.id = q.subject_id WHERE q.id = 'c-math-1'"
+            " RETURNING id"
+        )
+    ).scalar_one()
+    db_connection.execute(
+        text(
+            "INSERT INTO exam_sections (exam_id, position, subject_id, question_count, minutes)"
+            " SELECT :exam, 0, subject_id, 1, 1 FROM questions WHERE id = 'c-math-1'"
+        ),
+        {"exam": exam_id},
+    )
+    db_connection.execute(
+        text(
+            "INSERT INTO exam_items (exam_id, position, number, section_position, subject_id,"
+            " topic_id, question_id)"
+            " SELECT :exam, 0, 1, 0, subject_id, topic_id, id FROM questions"
+            " WHERE id = 'c-math-1'"
+        ),
+        {"exam": exam_id},
+    )
+    db_connection.execute(
+        text(
+            "INSERT INTO question_reports (question_id, reporter_id, exam_id, position, reason,"
+            " status, resolved_at, resolved_by, resolution_note)"
+            " VALUES ('c-math-1', 'user_beforeNoteShown', :exam, 0, 'unclear', 'resolved',"
+            " now(), 'user_admin1', 'Written for admins only.')"
+        ),
+        {"exam": exam_id},
+    )
+
+    command.upgrade(config, "0026")
+
+    shown = db_connection.execute(
+        text("SELECT note_shown FROM question_reports WHERE reporter_id = 'user_beforeNoteShown'")
+    ).scalar_one()
+    assert shown is False
+    column = db_connection.execute(
+        text(
+            "SELECT is_nullable, column_default FROM information_schema.columns"
+            " WHERE table_name = 'question_reports' AND column_name = 'note_shown'"
+        )
+    ).one()
+    assert tuple(column) == ("NO", "false")
+    command.upgrade(config, "head")

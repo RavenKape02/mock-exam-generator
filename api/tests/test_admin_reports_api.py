@@ -242,6 +242,7 @@ def test_closing_a_report_records_who_when_and_why_and_logs_it(
     db_session.refresh(report)
     assert report.status == status
     assert (report.reason, report.note) == ("unclear", "Typo in the stem")
+    assert report.note_shown  # a note written from now on is for the student too
     [entry] = audit_rows(db_session, paper.ids[0])
     assert entry.actor_id == ADMIN_ID
     assert entry.action == f"report.{verb}"
@@ -261,6 +262,8 @@ def test_a_report_can_be_closed_without_a_note(
     assert response.status_code == 200
     assert response.json()["resolutionNote"] is None
     assert get(auth_client, tokens, "reports").json()["total"] == 0
+    db_session.refresh(report)
+    assert report.note_shown is False
 
 
 def test_a_closed_report_cannot_be_closed_again(

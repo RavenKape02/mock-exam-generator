@@ -7,6 +7,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -42,6 +43,12 @@ class QuestionReport(Base):
     reason and note. Deleting the account deletes its reports (``reporter_id``
     cascades), and so does deleting the exam. Resolving or dismissing a report
     never changes the question; an admin edits it separately.
+
+    The reporter sees their latest report on each question, open or closed,
+    on the review and in "Your reports". ``resolution_note`` is shown to them
+    only when ``note_shown`` is true (set when an admin closes the report with
+    a note; older notes were written for admins only) and the report's own exam
+    is done, so a note never reaches an exam still being taken.
     """
 
     __tablename__ = "question_reports"
@@ -88,3 +95,5 @@ class QuestionReport(Base):
     # The admin's Clerk id, with no foreign key (like audit_log.actor_id).
     resolved_by: Mapped[str | None] = mapped_column(Text)
     resolution_note: Mapped[str | None] = mapped_column(Text)
+    # Whether the reporter may read resolution_note (see the class docstring).
+    note_shown: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))

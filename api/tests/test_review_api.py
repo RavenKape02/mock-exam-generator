@@ -12,7 +12,7 @@ from oplan_api.services.admin.question_edit import edit_question, locked_questio
 from oplan_api.services.timeutil import utc_now
 from tests.factories import make_user
 from tests.papers import EXPLANATION, PaperExam, paper_exam
-from tests.reports_factory import done_exam_of, make_report
+from tests.reports_factory import done_exam_of, exam_of, make_report
 from tests.tokens import TokenFactory
 
 USER = "user_review1"
@@ -271,22 +271,77 @@ def test_the_review_says_which_questions_the_student_has_reported(
         "reason": "unclear",
         "note": "Which table?",
         "reportedAt": sent.json()["reportedAt"],
+        "status": "open",
+        "closedAt": None,
+        "resolutionNote": None,
     }
 
 
-def test_the_review_leaves_out_closed_and_other_students_reports(
+def closed(status: str = "resolved", **fields: object) -> dict[str, object]:
+    return {"status": status, "resolved_at": utc_now(), "resolved_by": ADMIN, **fields}
+
+
+def test_the_review_shows_the_students_latest_report_and_its_outcome(
     auth_client: TestClient, tokens: TokenFactory, db_session: Session, user, built: PaperExam
 ) -> None:
     submit(auth_client, tokens, built)
     other = make_user(db_session, clerk_id="user_reviewother")
     math = db_session.get(Subject, built.questions[0].subject_id)
     theirs = done_exam_of(db_session, other, math, built.questions[:1])
-    make_report(db_session, other, theirs, 0)
+    make_report(db_session, other, theirs, 0)  # another student's: never shown
     make_report(
-        db_session, user, built, 1, status="resolved", resolved_at=utc_now(), resolved_by="user_a1"
+        db_session,
+        user,
+        built,
+        1,
+        **closed(resolution_note="We changed the key to E.", note_shown=True),
+    )
+    # An open report wins over a closed one, even a newer one.
+    make_report(db_session, user, built, 2, note="Still open")
+    make_report(db_session, user, built, 2, **closed("dismissed"))
+    # Two closed reports: the newer one shows.
+    make_report(db_session, user, built, 3, **closed("dismissed"))
+    make_report(db_session, user, built, 3, note="Second try", **closed())
+
+    items = items_of(review(auth_client, tokens, built.exam.id).json())
+
+    reports = [item["report"] for item in items]
+    assert reports[0] is None
+    assert reports[4] is None
+    assert reports[1]["status"] == "resolved"
+    assert reports[1]["closedAt"] is not None
+    assert reports[1]["resolutionNote"] == "We changed the key to E."
+    assert (reports[2]["status"], reports[2]["note"], reports[2]["closedAt"]) == (
+        "open",
+        "Still open",
+        None,
+    )
+    assert (reports[3]["status"], reports[3]["note"]) == ("resolved", "Second try")
+
+
+def test_a_note_not_written_for_the_student_stays_hidden(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user, built: PaperExam
+) -> None:
+    submit(auth_client, tokens, built)
+    make_report(db_session, user, built, 0, **closed(resolution_note="Admins only."))
+
+    items = items_of(review(auth_client, tokens, built.exam.id).json())
+
+    assert items[0]["report"]["status"] == "resolved"
+    assert items[0]["report"]["resolutionNote"] is None
+
+
+def test_a_note_on_a_report_made_from_an_unfinished_exam_stays_hidden(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user, built: PaperExam
+) -> None:
+    submit(auth_client, tokens, built)
+    math = db_session.get(Subject, built.questions[0].subject_id)
+    running = exam_of(db_session, user, math, built.questions[:1])
+    make_report(
+        db_session, user, running, 0, **closed(resolution_note="Key is C.", note_shown=True)
     )
 
-    body = review(auth_client, tokens, built.exam.id).json()
+    items = items_of(review(auth_client, tokens, built.exam.id).json())
 
-    items = [item for section in body["sections"] for item in section["items"]]
-    assert [i["report"] for i in items] == [None] * 5
+    assert items[0]["report"]["status"] == "resolved"
+    assert items[0]["report"]["resolutionNote"] is None

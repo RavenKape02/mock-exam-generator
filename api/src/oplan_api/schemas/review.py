@@ -29,8 +29,9 @@ class ReviewQuestion(PaperQuestion):
 class ReviewItem(ApiModel):
     """One numbered question, the label chosen (null when blank) and whether it was right.
 
-    ``report`` is the student's open report on this question (made from this
-    exam or another one), or null, so the page can show "Reported".
+    ``report`` is the student's latest report on this question (made from this
+    exam or another one; an open one wins), or null, so the page can show
+    "Reported" or what an admin did about it.
 
     ``originalKey`` is the key this answer was first graded with, sent only when
     the key was corrected after the exam and the answer re-graded (null

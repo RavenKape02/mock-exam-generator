@@ -10,8 +10,16 @@ Students report a question of their own SUBMITTED exam; admins resolve/dismiss.
   WHERE status='open', plus reporter and exam-item indexes for the cascades.
 - services/reports.py `save_report` = one INSERT .. ON CONFLICT on the partial index (index_where must be
   `text("status = 'open'")`, a literal: a bound parameter fails inference once psycopg prepares the
-  statement) updating reason+note only; keeps first exam item and created_at. `open_reports_for` feeds
+  statement) updating reason+note only; keeps first exam item and created_at. `my_reports_for(session,
+  user_id, ids, *, open_only=False)` (DISTINCT ON question_id, open first, then newest id) feeds
   ReviewItem.report (MyReport | null) in services/review.py (uses exam.user_id).
+- Outcomes (2.19, migration 0026): MyReport = reason, note, reportedAt, status, closedAt, resolutionNote.
+  `question_reports.note_shown` (default false; close_report sets it = note is not None; older notes stay
+  hidden). `shown_note()` = resolution_note only WHEN note_shown AND the report's OWN exam (joined on
+  question_reports.exam_id) is done, so a note never reaches an exam being taken. GET /api/me/reports
+  (routers/reports.py, `my_report_list`, newest 50 by id): MyReportList{items: MyReportRow} with id, examId,
+  index, n, subject, stem (services/text.snippet) + the MyReport fields. Tests: test_my_reports_api.
+  3.18 will put a narrow PaperReport {reason, note, reportedAt} on the paper via open_only=True.
 - routers/reports.py POST /api/exams/{id}/items/{index}/report (ReportRateLimit "report" bucket 20, 0.2/s):
   404 not owner / no item, 409 exam_not_done / exam_abandoned, 422 validation. IntegrityError (account
   deleted mid-request: FK to users fails) -> rollback + 404. tests/test_report_races.py covers it, plus two
