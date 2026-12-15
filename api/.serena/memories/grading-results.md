@@ -45,6 +45,9 @@ import their modules: routers/taking.py, services/exam_state.py, records.py, sch
   Tests: test_regrade.py, test_admin_questions_api (regrade end to end), test_submit_race
   `test_a_key_fix_during_a_submit_is_never_lost[fix|submit]` (the submit-first case also waits on the FK
   KEY SHARE lock that inserting answers takes on questions).
+- Loader re-grades (commit 2.16): a bank reload that changes an unedited question's key calls
+  regrade_question in the load's transaction (edited rows only with `--force-edited`); see `mem:loader`.
+  Submits wait on the loader's row locks until it commits, so run it at a quiet hour (--dry-run first).
 - Re-grade notes on the wire (commit 2.17): `ReviewItem.originalKey` (answers.original_key; question.key is then
   the corrected answers.key) and `ReviewItem.editedAfter` (`services/review.edited_after`: question.edited_at >
   exam.submitted_at and no original_key), per answer so on the item. `ExamRecord.regraded` = exams.regraded_at is

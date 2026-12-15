@@ -18,6 +18,25 @@
   via `form=` (Modal's actions snippet). Note count is read out politely only when <= 50 left, 700 ms after
   typing stops. Success: one sr-only role=status "Thanks. We'll check this question." plus an aria-hidden
   visible line on the card.
+- Outcomes (2026-12-15, Track 2): `MyReport` carries `status`, `closedAt`, `resolutionNote` (the API sends a
+  note only when the admin chose to show it and the exam is done). `ReviewItem.report` is the latest report,
+  an open one first. Review card footer (flex column): a closed report shows "We fixed this question after
+  your report." (resolved, plus the note in quotes with sr-only "Our note: ") or "We checked this question and
+  kept it as it is." (dismissed, lucide `search-check`; `info` broke the check-build script budget on
+  app/exams/new), and "Report a problem" shows again; "Reported" + thanks only while open. ReportDialog gets
+  `report` only when open, so a new report after a closed one starts blank.
+- Settings "Your reports": `routes/(student)/app/settings/MyReports.svelte`, last panel, full width (i=5).
+  `listMyReports(signal)` -> GET /api/me/reports `{items: MyReportRow[]}` (MyReportRow extends MyReport with
+  id, examId, index, n, subject, stem; newest 50). Divided `<ul>` rows (no nested cards): "Question {n} ·
+  {subject}" + status Badge (`STUDENT_STATUS` in lib/data/reports.ts: Waiting for a check / Fixed / No change,
+  warning-soft / success-soft / muted), one-line stem, reason sentence · Reported {longDate}, the student's
+  note, "Our note". Link "See question {n}" -> `app/exams/{examId}/review#question-{n}` (ExamReview's onMount
+  matches `#question-{n}` as well as `#q-{id}`). Skeleton (aria-busy, inert) + sr-only status outside it,
+  LoadError "We could not load your reports" with Try again, Empty with a Flag icon; "Showing your latest 50
+  reports." at the limit.
+- Admin close dialog (QuestionReports.svelte): note label "Note to the student (optional)", description "The
+  student sees this on their review, under the question."; Resolve/Dismiss descriptions say what the student
+  will read ("fixed" vs "checked and kept as it is").
 - Admin: `routes/(admin)/admin/reports` (rows link to `admin/questions/{id}?from=reports#reports`; the
   detail page's back link then says Reports, and Edit/save/cancel keep `?from=reports#reports`; the panel
   scrolls itself to #reports on mount since it loads after the page) (QuestionList-style card: Segmented status, NativeSelect level and

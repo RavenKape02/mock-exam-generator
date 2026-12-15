@@ -19,6 +19,14 @@
   `stored_progress` (nulls dropped, dedupe), `save_progress` (msLeft -> exams.ms_left).
 - Tests: tests/papers.py `paper_exam` (hand-laid 5-question exam), test_exam_list_api, test_paper_api
   (walks JSON keys), test_progress_api, test_abandon_api; test_exam_create_api gained Turnstile/level_closed cases.
+- Writer (who saved last): `ProgressSave` adds optional `tab`, `seq`, `baseRev`. `services/progress.py` keeps
+  `exams.progress["writer"] = {rev, tab, seq}` (server-only, `writer_state(exam) -> WriterState`);
+  `check_writer` skips a late older save from the same tab and raises ProgressStaleError (409
+  `progress_stale`, routers/taking.py + submit in routers/results.py) when another tab saved after the sender
+  loaded its paper. The paper sends `progressRev` (save count) and `progressTab` (2.4, 2026-12-15; null before
+  any save) so the page's device copy (web `lib/state/exam-backup.ts startingPoint`) can tell whether it is at
+  least as new as the server copy. test_paper_api pins the paper's top-level keys (`PAPER_KEYS`) and
+  `test_the_paper_names_the_tab_that_saved_last`.
 - Server clock (2.11, migration 0024): services/progress.py `server_ms_left(exam, shape, sent_ms, now) -> ServerClock
   (ms_left, held, over_ms)`: time left never goes up; while the stored progress had the clock running
   (`clock_running` = timerOn and `shape.subject_at[current]` in startedSubjects) and the last save is <= 75 s old,

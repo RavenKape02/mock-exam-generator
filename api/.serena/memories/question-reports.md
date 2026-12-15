@@ -19,6 +19,7 @@ Students report a question of their own SUBMITTED exam; admins resolve/dismiss.
   question_reports.exam_id) is done, so a note never reaches an exam being taken. GET /api/me/reports
   (routers/reports.py, `my_report_list`, newest 50 by id): MyReportList{items: MyReportRow} with id, examId,
   index, n, subject, stem (services/text.snippet) + the MyReport fields. Tests: test_my_reports_api.
+  The web shows these on Review cards and in Settings "Your reports" (web memory `screens/question-reports`).
   3.18 will put a narrow PaperReport {reason, note, reportedAt} on the paper via open_only=True.
 - routers/reports.py POST /api/exams/{id}/items/{index}/report (ReportRateLimit "report" bucket 20, 0.2/s):
   404 not owner / no item, 409 exam_not_done / exam_abandoned, 422 validation. IntegrityError (account
