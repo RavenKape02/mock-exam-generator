@@ -11,4 +11,10 @@ All web-app screens now call the FastAPI backend (camelCase JSON, error envelope
 - taking.ts `Paper.progressRev` / `progressTab` (who saved last; `startingPoint` merges with them). exams.ts `abandonExam` also clears the device copy.
 - results.ts `ReviewItem.originalKey` / `editedAfter`, `ReviewItem.report` (latest report, open first); types.ts `ExamRecord.minutes`, `msUsed`, `timedThroughout`, `regraded` (always sent).
 - reports.ts `listMyReports(signal)` -> GET /api/me/reports (`MyReportRow`); `MyReport.status/closedAt/resolutionNote`. See `mem:screens/question-reports`.
+- Study modes (Track 3, 2026-12-15):
+  - types.ts `ExamRecord.mode` (always), `source?`, `topic?` (slug), `fromExam?`; exams.ts `ExamChoice` gains mode/source/topic/fromExam (sent on the plan GET and the POST), `ExamQuery.mode` (History filter), `PRACTICE_COUNTS` / `PracticeCount`. `ExamPlan`: PlanTopic.unseen; PlanSubject.unseen/repeats/shortBy; totals repeats, shortBy, charge (0 for mistakes), `mistakes: number | null`.
+  - taking.ts: `Paper.checks: CheckResult[]` ({index, chosen, key, correct, explanation}), `checkAnswer(id, index, chosen)` (POST …/items/{index}/check; 409 exam_done / exam_abandoned / not_practice, 422 bad label, 404), `PaperItem.report: PaperReport | null` ({reason, note, reportedAt}), `Submission.flags?` (send it always; [] = none).
+  - results.ts `ReviewItem.flagged`, `ReviewItem.saved`; insights.ts `ProgressReport.mistakes`, `ProgressReport.saved`.
+  - saved.ts: `saveItem` (PUT …/items/{index}/saved -> {savedAt}), `unsaveItem` (DELETE, 204), `listSaved({level, subject, limit, cursor}, signal)` -> {items: SavedQuestion, nextCursor}. 409 exam_not_done / exam_abandoned, 404.
+  - reports.ts `reportItem(examId, index, input, options?)` takes `onSignedOut`; during an exam a 422 means the key reason before the key was seen; 409 is only exam_abandoned.
 - Slice 14 removed the prototype leftovers (mock.ts, questions.ts, figures.ts, preview.ts, prototype.svelte.ts, the skip-to-time-up control, the login admin shortcut, verify-email and forgot-password). Theme state is `lib/state/theme.svelte.ts`.

@@ -1,4 +1,4 @@
-# Slice 8: taking an exam (written 2026-12-05, NOT committed: shadow commits were denied by the classifier)
+# Slice 8: taking an exam (written 2026-12-05, updated 2026-12-15)
 
 - schemas/exam_record.py: SubjectScore, TopicScore, ExamRecord (wrap serializer drops `subject` for full exams
   and `answered`/`msLeft` for done ones), ExamList. Field `date: dt.date` (module imports `datetime as dt`
@@ -34,3 +34,21 @@
   `exams.progress["clockOverMs"]` (server-only, dropped by the paper); > 60 s past zero while the page sends
   msLeft > 0 = held. `exams.timer_interrupted` (sticky) is set on timed exams by a save with timerOn false,
   a submit with msLeft null, or held. submit.py uses exam_shape (exam_ms is gone); submits are never refused.
+- Practice Check (Track 3, 2026-12-15): POST /exams/{id}/items/{index}/check (routers/taking.py, WriteRateLimit,
+  body CheckIn {chosen}) -> schemas/check.py CheckResult {index, chosen, key, correct, explanation}. Order:
+  exam_or_404(lock) -> in_progress_or_409 -> services/check.py `check_item(session, exam, index, chosen, now)`:
+  NotPracticeError (409 not_practice) for a mock before any query, ItemNotFoundError (404), a repeat Check
+  returns the first result whatever the label, NotAnOptionError (422). It grades, inserts the answers row
+  with `checked_at`, and marks the question seen. `load_checks(session, exam)` ([] for a mock, no query)
+  feeds `Paper.checks`; the server does NOT fold checks into progress.answers (the web makes checks win).
+  `is_checked(session, exam, index)` (False for a mock) is the report key rule. `OptionLabel` lives in
+  schemas/common.py; `MAX_POSITION` and `item_not_found()` live in routers/taking.py (reports imports them).
+- Paper items carry `report: PaperReport | null` {reason, note, reportedAt} from `my_reports_for(...,
+  open_only=True)` (an open report from an earlier exam on the same question shows too); no status or
+  admin note ever reaches a paper.
+- Discard (3.20): delete_exam calls `seen_at_discard(db, exam)` (routers/taking.py) and `mark_seen` only when
+  abandon_exam returns True: answered, flagged and the item at `current` (question 0 with no saved
+  progress), one query over exam_items that drops ids not in the exam and ids that already have an
+  answers row (Check marked them, R13).
+- Tests: test_check_api, test_paper_api (checks, PaperItem.report), test_abandon_api (discard marks),
+  test_submit_race `practice_race` / `test_a_key_fix_during_a_check_is_never_lost`.

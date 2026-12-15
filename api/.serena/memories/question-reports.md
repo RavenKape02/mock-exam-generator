@@ -1,6 +1,6 @@
 # Question reports (migration 0019, 2026-12-06)
 
-Students report a question of their own SUBMITTED exam; admins resolve/dismiss.
+Students report a question of their own exam (submitted, or in progress since 3.18); admins resolve/dismiss.
 
 - models/reports.py `QuestionReport` (table question_reports): reporter_id FK users ON DELETE CASCADE,
   (exam_id, position) composite FK to exam_items ON DELETE CASCADE, question_id FK questions (no cascade),
@@ -22,9 +22,12 @@ Students report a question of their own SUBMITTED exam; admins resolve/dismiss.
   (routers/reports.py, `my_report_list`, newest 50 by id): MyReportList{items: MyReportRow} with id, examId,
   index, n, subject, stem (services/text.snippet) + the MyReport fields. Tests: test_my_reports_api.
   The web shows these on Review cards and in Settings "Your reports" (web memory `screens/question-reports`).
-  3.18 will put a narrow PaperReport {reason, note, reportedAt} on the paper via open_only=True.
+  The paper carries a narrow PaperItem.report = PaperReport {reason, note, reportedAt} via open_only=True (3.18).
 - routers/reports.py POST /api/exams/{id}/items/{index}/report (ReportRateLimit "report" bucket 20, 0.2/s):
-  404 not owner / no item, 409 exam_not_done / exam_abandoned, 422 validation. IntegrityError (account
+  404 not owner, 409 exam_abandoned, 404 no item, then the key rule (3.18, 2026-12-15): reports are allowed
+  while the exam is in progress, but answer_key_wrong before submit needs a checked practice item
+  (services/check.py `is_checked`), else 422 validation "You can report the answer key once you've seen it."
+  (no more exam_not_done for reports). IntegrityError (account
   deleted mid-request: FK to users fails) -> rollback + 404. tests/test_report_races.py covers it, plus two
   reports at once (one open row) and a re-report waiting on an admin close (opens a new row).
 - Admin: routers/admin/reports.py GET /admin/reports (status default open, level, reason, cursor, limit;

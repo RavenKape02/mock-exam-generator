@@ -53,3 +53,23 @@ import their modules: routers/taking.py, services/exam_state.py, records.py, sch
   exam.submitted_at and no original_key), per answer so on the item. `ExamRecord.regraded` = exams.regraded_at is
   set, always sent. Tests that read after an admin PATCH must `db_session.expire_all()` (shared test session,
   expire_on_commit=False, re-grade writes with Core).
+- Practice at submit (Track 3, 2026-12-15): `submit.checked_items(session, exam, keys)` reads the rows Check
+  wrote (after load_item_keys took FOR SHARE; skipped for a mock) and turns them into GradedItems for
+  save_scores; only unchecked items are inserted and marked seen. Any answer statistic must join exams and
+  filter status='done' (in-progress practice has answers rows with checked_at).
+- Flags (migration 0028 `answers.flagged` NOT NULL default false): `SubmitExam.flags: list[QuestionKey] | None`;
+  `submit.flags_at_submit(exam, submission)` = the body's list, or the last progress save's flags only when
+  flags is missing/null ([] means none flagged); ids outside the exam ignored. `grading.save_answers(...,
+  flagged=)`; `submit.flag_checked(...)` sets flagged on the checked rows in one UPDATE. `ReviewItem.flagged`.
+  Exams submitted before 0028 have no flags.
+- Saved questions (migration 0029 `saved_questions`, PK (user_id, question_id); user FK cascade, question FK
+  no cascade, (exam_id, position) -> exam_items cascade; index user_id, created_at DESC, question_id DESC):
+  models.SavedQuestion (models/results.py). services/saved.py `save_question` (INSERT .. ON CONFLICT DO NOTHING
+  RETURNING, retried up to SAVE_ATTEMPTS against a racing unsave; first save keeps its time and exam link),
+  `unsave_question` (any exam), `saved_ids` (ReviewItem.saved, any exam), `saved_count` (ProgressReport.saved,
+  per level), `list_saved` + `encode/decode_saved_cursor` (base64url "created_at|question_id", CursorError
+  422). routers/saved.py: PUT/DELETE /exams/{id}/items/{index}/saved (done exams only via
+  done_item_or_error: 404 / 409 exam_abandoned / 409 exam_not_done; DELETE 204 idempotent),
+  GET /saved?level&subject&limit&cursor -> SavedPage {items: {examId, index, n, subject, topic slug, stem
+  (text.snippet), hasFigure, savedAt}, nextCursor}. Tests: test_saved_api.
+- ProgressReport.mistakes = services/mistakes.mistake_count (see `mem:exam-building`).

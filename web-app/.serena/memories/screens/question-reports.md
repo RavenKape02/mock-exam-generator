@@ -6,7 +6,8 @@
   and `Overview.openReports` (admin.ts). Labels: `lib/data/reports.ts` (REASON_SENTENCES for students,
   REASON_LABELS / STATUS_LABELS for admin).
 - Review (S6): each card's footer has a ghost "Report a problem" / "Reported" button (sr-only question
-  number in its name, aria-haspopup=dialog). `ReportDialog.svelte` (next to ExamReview) is imported
+  number in its name, aria-haspopup=dialog). `ReportDialog.svelte` (now `lib/components/exam/`, shared with
+  TakeExam since 3.19: props keyReason, note, onsignedout; see `mem:exam-screens`) is imported
   dynamically on the first click and mounted in `{#key session}` so each open starts from the current
   report; the open binding is a function binding (`bind:open={() => reportOpen, setReportOpen}`) whose
   setter refocuses the card button in a rAF (Safari does not focus buttons on click) and only then writes
