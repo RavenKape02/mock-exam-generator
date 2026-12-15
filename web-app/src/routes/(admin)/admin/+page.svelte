@@ -1,11 +1,12 @@
 <script lang="ts">
-	// A1 Overview: bank, ready pool, runs and student numbers at a glance.
+	// A1 Overview: bank, ready pool, runs, explanations and student numbers at a glance.
 	import { resolve } from '$app/paths';
 	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
 	import LoadError from '#lib/components/common/LoadError.svelte';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import CountUp from '#lib/components/common/CountUp.svelte';
 	import ScoreRing from '#lib/components/data-viz/ScoreRing.svelte';
+	import BarList from '#lib/components/data-viz/BarList.svelte';
 	import CountBars from '#lib/components/admin/CountBars.svelte';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Separator } from '#lib/components/ui/separator/index.js';
@@ -13,6 +14,7 @@
 	import { resource } from '#lib/api/resource.svelte.js';
 	import { setOpenReports } from '#lib/state/reports.svelte.js';
 	import { LEVELS, LEVEL_ORDER } from '#lib/data/levels.js';
+	import { SUBJECTS } from '#lib/data/subjects.js';
 	import type { SubjectSlug } from '#lib/types.js';
 	import { formatDate, formatNumber, runLabel } from '#lib/components/admin/format.js';
 	import type { PageProps } from './$types';
@@ -40,6 +42,33 @@
 	const bank = $derived(data ? byLevel(data.bankCounts) : []);
 	const pool = $derived(data ? byLevel(data.poolCounts) : []);
 	const poolTotal = $derived(pool.reduce((n, l) => n + l.total, 0));
+
+	/** Share of a subject's bank questions with an explanation; 100 only when none is missing. */
+	const coverage = (explained: number, total: number) =>
+		total ? Math.min(explained < total ? 99 : 100, Math.round((explained / total) * 100)) : 0;
+
+	// Per level: how many bank questions have an explanation, as one bar per subject that has questions.
+	const explanations = $derived(
+		data
+			? bank.map(({ level, rows, total }) => {
+					const counts = data.explainedCounts[level] ?? {};
+					const subjects = rows
+						.filter((r) => r.value > 0)
+						.map((r) => ({ ...r, explained: counts[r.subject] ?? 0 }));
+					return {
+						level,
+						total,
+						explained: subjects.reduce((n, r) => n + r.explained, 0),
+						rows: subjects.map((r) => ({
+							label: SUBJECTS[r.subject].name,
+							percent: coverage(r.explained, r.value),
+							detail: `${formatNumber(r.explained)} of ${formatNumber(r.value)}`,
+							color: SUBJECTS[r.subject].color
+						}))
+					};
+				})
+			: []
+	);
 
 	const latest = $derived(data?.latestRun ?? null);
 	const latestRate = $derived(
@@ -74,9 +103,9 @@
 		onretry={overview.retry}
 	/>
 {:else if !data}
-	<!-- Loading: the four cards in grey -->
+	<!-- Loading: the six cards in grey -->
 	<div class="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-12" aria-busy="true">
-		{#each ['lg:col-span-7', 'lg:col-span-5', 'lg:col-span-7', 'lg:col-span-5'] as span, i (i)}
+		{#each ['lg:col-span-7', 'lg:col-span-5', 'lg:col-span-7', 'lg:col-span-5', 'lg:col-span-7', 'lg:col-span-5'] as span, i (i)}
 			<div class="card-surface flex flex-col gap-3.5 p-[18px] {span}" aria-hidden="true">
 				<div class="mb-1 h-5 w-32 rounded bg-muted motion-safe:animate-pulse"></div>
 				{#each [0, 1, 2, 3] as row (row)}
@@ -230,35 +259,65 @@
 		</section>
 
 		<section
-			class="{linkCard} reveal md:col-span-2 lg:col-span-12"
+			class="{linkCard} reveal lg:col-span-7"
 			style="--i: 5"
-			aria-labelledby="reports-title"
+			aria-labelledby="explanations-title"
 		>
-			<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-				<div class="min-w-0 flex-1">
-					<h2 id="reports-title" class="text-sm font-semibold tracking-[-0.01em]">
-						<a href={resolve('admin/reports')} class={stretchedLink}>Reports</a>
-					</h2>
-					<p class="mt-1 max-w-[60ch] text-xs text-muted-foreground">
-						{data.openReports
-							? 'Questions students think are wrong or unclear, waiting for a look.'
-							: 'No open reports. Questions students report from their answer review show up here.'}
-					</p>
-				</div>
-				<div class="flex items-center gap-4">
-					<p class="flex items-baseline gap-2">
-						<CountUp
-							value={data.openReports}
-							class="text-[clamp(1.5rem,4vw,2rem)] leading-none font-semibold tracking-[-0.035em]"
-						/>
-						<span class="text-xs text-muted-foreground">
-							open {data.openReports === 1 ? 'report' : 'reports'}
-						</span>
-					</p>
-					<span class="flex items-center gap-1 text-xs text-muted-foreground" aria-hidden="true">
-						Review <ArrowUpRight class="size-3.5" />
+			<div class="mb-4 flex items-center justify-between gap-3">
+				<h2 id="explanations-title" class="text-sm font-semibold tracking-[-0.01em]">
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() plus a query -->
+					<a href={`${resolve('admin/bank')}?explanation=missing`} class={stretchedLink}
+						>Explanations</a
+					>
+				</h2>
+				<span class="flex items-center gap-1 text-xs text-muted-foreground" aria-hidden="true">
+					Find missing <ArrowUpRight class="size-3.5" />
+				</span>
+			</div>
+
+			{#each explanations as level, i (level.level)}
+				{#if i > 0}<Separator class="my-4" />{/if}
+				<div class="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5">
+					<h3 class="text-[0.8125rem] font-medium">{LEVELS[level.level].name}</h3>
+					<span class="text-xs text-muted-foreground tabular">
+						{#if level.total}
+							<span class="font-medium text-foreground">{formatNumber(level.explained)}</span>
+							of {formatNumber(level.total)} have one
+						{:else}
+							No questions loaded yet.
+						{/if}
 					</span>
 				</div>
+				{#if level.total}
+					<BarList rows={level.rows} />
+				{/if}
+			{/each}
+		</section>
+
+		<section class="{linkCard} reveal lg:col-span-5" style="--i: 6" aria-labelledby="reports-title">
+			<div class="mb-4 flex items-center justify-between gap-3">
+				<h2 id="reports-title" class="text-sm font-semibold tracking-[-0.01em]">
+					<a href={resolve('admin/reports')} class={stretchedLink}>Reports</a>
+				</h2>
+				<span class="flex items-center gap-1 text-xs text-muted-foreground" aria-hidden="true">
+					Review <ArrowUpRight class="size-3.5" />
+				</span>
+			</div>
+			<div class="flex flex-1 flex-col justify-center gap-2">
+				<p class="flex items-baseline gap-2">
+					<CountUp
+						value={data.openReports}
+						class="text-[clamp(1.5rem,4vw,2rem)] leading-none font-semibold tracking-[-0.035em]"
+					/>
+					<span class="text-xs text-muted-foreground">
+						open {data.openReports === 1 ? 'report' : 'reports'}
+					</span>
+				</p>
+				<p class="max-w-[60ch] text-xs text-muted-foreground">
+					{data.openReports
+						? 'Questions students think are wrong or unclear, waiting for a look.'
+						: 'No open reports. Questions students report from their answer review show up here.'}
+				</p>
 			</div>
 		</section>
 	</div>

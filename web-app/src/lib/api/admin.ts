@@ -53,6 +53,8 @@ export interface Overview {
 	bankCounts: LevelCounts;
 	/** The ready pool: active generated questions plus bank fallbacks */
 	poolCounts: LevelCounts;
+	/** Active bank questions that have an explanation, in the same shape as `bankCounts` */
+	explainedCounts: LevelCounts;
 	studentStats: StudentStats;
 	runsPlanned: number;
 	/** Finished runs that count for the experiment */
@@ -113,11 +115,15 @@ export interface AdminQuestionQuery {
 	status?: QuestionStatus;
 	figure?: boolean;
 	passage?: boolean;
+	/** true: has an explanation; false: still missing one */
+	explanation?: boolean;
 	/** Words in the stem, or part of the id */
 	q?: string;
 	/** 1 to 100, default 50 */
 	limit?: number;
 	cursor?: string | null;
+	/** A question id to start after (the edit page's queue). Not together with `cursor`. */
+	after?: string;
 }
 
 /** Bank or pool questions matching the filters, ordered by id, a page at a time. */
