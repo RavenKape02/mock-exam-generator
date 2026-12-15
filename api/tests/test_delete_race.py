@@ -1,11 +1,13 @@
 """A request in flight while the account is deleted cannot leave a users row behind.
 
-Real commits on two connections, cleaned up afterwards.
+Real commits on two connections, cleaned up afterwards. The user was last active
+ten minutes ago, so the request takes the upsert path (a fresh row only reads).
 """
 
 import threading
 import time
 from collections.abc import Iterator
+from datetime import timedelta
 
 import pytest
 from sqlalchemy import Engine, delete, func, select, text
@@ -29,7 +31,7 @@ def _clean(engine: Engine) -> None:
 def committed_user(db_engine: Engine) -> Iterator[None]:
     _clean(db_engine)
     with Session(db_engine) as session:
-        session.add(User(clerk_id=USER))
+        session.add(User(clerk_id=USER, last_active_at=func.now() - timedelta(minutes=10)))
         session.commit()
     try:
         yield

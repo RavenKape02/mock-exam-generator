@@ -1,6 +1,7 @@
 """Clerk session checks: issuer derivation, token verification and the auth dependencies."""
 
 import base64
+import re
 from collections.abc import Iterator
 from datetime import timedelta
 
@@ -9,7 +10,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select, update
+from sqlalchemy import Connection, event, func, select, update
 from sqlalchemy.orm import Session
 
 from oplan_api.auth.clerk import (
@@ -22,7 +23,7 @@ from oplan_api.auth.clerk import (
 )
 from oplan_api.auth.deps import AdminUser, CurrentUser
 from oplan_api.config import Settings
-from oplan_api.models import User
+from oplan_api.models import DeletedUser, User
 from tests.conftest import make_settings
 from tests.tokens import ISSUER, PARTY, TokenFactory, new_private_key
 
@@ -333,6 +334,70 @@ def test_last_active_is_bumped_at_most_every_five_minutes(
     now = db_session.scalar(select(func.now()))
     assert (after == now) is bumped
     assert (after == before) is not bumped
+
+
+def _user_active(db_session: Session, clerk_id: str, minutes_ago: int) -> None:
+    db_session.add(
+        User(clerk_id=clerk_id, last_active_at=func.now() - timedelta(minutes=minutes_ago))
+    )
+    db_session.flush()
+
+
+USERS_WRITE = re.compile(r"^\s*(INSERT INTO|UPDATE|DELETE FROM) users\b", re.IGNORECASE)
+
+
+@pytest.fixture
+def users_writes(db_connection: Connection) -> Iterator[list[str]]:
+    """Every statement that writes the users table while the test runs."""
+    seen: list[str] = []
+
+    def record(_conn, _cursor, statement: str, *_args: object) -> None:
+        if USERS_WRITE.match(statement):
+            seen.append(statement)
+
+    event.listen(db_connection, "before_cursor_execute", record)
+    yield seen
+    event.remove(db_connection, "before_cursor_execute", record)
+
+
+def test_fresh_user_is_not_written(
+    probe: TestClient, tokens: TokenFactory, db_session: Session, users_writes: list[str]
+) -> None:
+    _user_active(db_session, "user_fresh1", minutes_ago=1)
+    before = db_session.scalar(select(User.last_active_at).where(User.clerk_id == "user_fresh1"))
+    users_writes.clear()
+
+    response = probe.get("/api/probe/whoami", headers=tokens.headers("user_fresh1"))
+
+    assert response.json() == {"clerkId": "user_fresh1"}
+    assert users_writes == []
+    after = db_session.scalar(select(User.last_active_at).where(User.clerk_id == "user_fresh1"))
+    assert after == before
+
+
+def test_stale_user_is_bumped(
+    probe: TestClient, tokens: TokenFactory, db_session: Session, users_writes: list[str]
+) -> None:
+    _user_active(db_session, "user_stale1", minutes_ago=6)
+    users_writes.clear()
+
+    response = probe.get("/api/probe/whoami", headers=tokens.headers("user_stale1"))
+
+    assert response.json() == {"clerkId": "user_stale1"}
+    assert len(users_writes) == 1
+    after = db_session.scalar(select(User.last_active_at).where(User.clerk_id == "user_stale1"))
+    assert after == db_session.scalar(select(func.now()))
+
+
+@pytest.mark.parametrize("minutes_ago", [1, 10])
+def test_a_tombstone_refuses_the_user_even_with_a_row(
+    probe: TestClient, tokens: TokenFactory, db_session: Session, minutes_ago: int
+) -> None:
+    _user_active(db_session, "user_gone1", minutes_ago=minutes_ago)
+    db_session.add(DeletedUser(clerk_id="user_gone1"))
+    db_session.flush()
+
+    assert_unauthenticated(probe.get("/api/probe/whoami", headers=tokens.headers("user_gone1")))
 
 
 def test_admin_route_rejects_a_student(probe: TestClient, tokens: TokenFactory) -> None:

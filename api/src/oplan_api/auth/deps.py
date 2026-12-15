@@ -25,10 +25,11 @@ from oplan_api.db import DbSession
 from oplan_api.deps import AppSettings
 from oplan_api.errors import AppError
 from oplan_api.models import DeletedUser, User
+from oplan_api.services.timeutil import utc_now
 
 logger = logging.getLogger(__name__)
 
-# last_active_at is written at most this often, so most requests do no write.
+# last_active_at is written at most this often, so most requests only read the row.
 ACTIVITY_GRANULARITY = timedelta(minutes=5)
 BEARER_CHALLENGE = {"WWW-Authenticate": "Bearer"}
 
@@ -74,20 +75,28 @@ def clerk_session(
 def current_user(session: Annotated[ClerkSession, Depends(clerk_session)], db: DbSession) -> User:
     """The signed-in user's row, created on first sight.
 
-    One statement inserts the row or, when ``last_active_at`` is more than five
-    minutes old, bumps it. Two first requests at once cannot clash, because the
-    insert is an upsert. A Clerk id whose account was just deleted is refused
-    (its session tokens stay valid for about a minute), so a request from
-    another open tab cannot re-create the row.
+    Most requests only read: when the row exists and ``last_active_at`` is less
+    than five minutes old, it is returned as it is, with no write and no commit.
+    Otherwise one statement inserts the row or bumps ``last_active_at``. Two
+    first requests at once cannot clash, because the insert is an upsert. A
+    Clerk id whose account was just deleted is refused (its session tokens stay
+    valid for about a minute), so a request from another open tab cannot
+    re-create the row.
 
-    The tombstone is checked twice. The first check is the fast path. A request
-    that arrives while the deletion is still in flight passes it (the tombstone
-    is not committed yet), and its upsert waits on the row lock until the
-    deletion commits, then inserts a fresh row. The second check runs after the
-    upsert, so it sees the committed tombstone and removes that row again.
+    The tombstone is checked twice. The first check runs before anything else.
+    A request that arrives while the deletion is still in flight passes it (the
+    tombstone is not committed yet), and its upsert waits on the row lock until
+    the deletion commits, then inserts a fresh row. The second check runs after
+    the upsert, so it sees the committed tombstone and removes that row again.
+    A fresh row skips the upsert, so such a request goes on to the route, whose
+    first write then fails on the deleted row. That window is under a second
+    and only the person deleting their own account can hit it.
     """
     if db.get(DeletedUser, session.user_id) is not None:
         raise _unauthenticated()
+    user = db.get(User, session.user_id)
+    if user is not None and user.last_active_at >= utc_now() - ACTIVITY_GRANULARITY:
+        return user
     stmt = (
         insert(User)
         .values(clerk_id=session.user_id)
