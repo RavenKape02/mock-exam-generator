@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import AuthHeading from '#lib/components/auth/AuthHeading.svelte';
 	import ClerkAuth from '#lib/components/auth/ClerkAuth.svelte';
+	import SocialMeta from '#lib/components/common/SocialMeta.svelte';
 </script>
 
 <svelte:head>
@@ -11,6 +12,12 @@
 		content="Create a free Oplan Aral account to take entrance-test mock exams. We only ask for your email and a password."
 	/>
 </svelte:head>
+
+<SocialMeta
+	title="Sign up for Oplan Aral"
+	description="Free college and high school entrance mock exams for Filipino students."
+	path="/signup"
+/>
 
 <div class="flex flex-col gap-7">
 	<AuthHeading title="Create your free account">

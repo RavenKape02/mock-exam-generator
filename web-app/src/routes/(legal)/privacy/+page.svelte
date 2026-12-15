@@ -7,8 +7,13 @@
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import SocialMeta from '#lib/components/common/SocialMeta.svelte';
 	import LegalDocument from '#lib/components/legal/LegalDocument.svelte';
 	import { CONTACT_EMAIL } from '#lib/data/contact.js';
+
+	const TITLE = 'Privacy policy · Oplan Aral';
+	const DESCRIPTION =
+		'What Oplan Aral collects when you take free mock exams, why, who handles it, how long it is kept and how to delete your account.';
 
 	const SECTIONS = [
 		{ id: 'short-version', title: 'The short version' },
@@ -30,12 +35,11 @@
 </script>
 
 <svelte:head>
-	<title>Privacy policy · Oplan Aral</title>
-	<meta
-		name="description"
-		content="What Oplan Aral collects when you take free mock exams, why, who handles it, how long it is kept and how to delete your account."
-	/>
+	<title>{TITLE}</title>
+	<meta name="description" content={DESCRIPTION} />
 </svelte:head>
+
+<SocialMeta title={TITLE} description={DESCRIPTION} path="/privacy" />
 
 <LegalDocument
 	title="Privacy policy"

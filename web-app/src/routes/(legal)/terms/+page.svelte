@@ -5,10 +5,15 @@
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import SocialMeta from '#lib/components/common/SocialMeta.svelte';
 	import LegalDocument from '#lib/components/legal/LegalDocument.svelte';
 	import { CONTACT_EMAIL } from '#lib/data/contact.js';
 	import { LEVEL_ORDER, levelName } from '#lib/data/levels.js';
 	import { SOURCES } from '#lib/data/sources.js';
+
+	const TITLE = 'Terms of use · Oplan Aral';
+	const DESCRIPTION =
+		'The rules for using Oplan Aral, a free college and high school entrance mock-exam study tool for Filipino students.';
 
 	const SECTIONS = [
 		{ id: 'short-version', title: 'The short version' },
@@ -29,12 +34,11 @@
 </script>
 
 <svelte:head>
-	<title>Terms of use · Oplan Aral</title>
-	<meta
-		name="description"
-		content="The rules for using Oplan Aral, a free college and high school entrance mock-exam study tool for Filipino students."
-	/>
+	<title>{TITLE}</title>
+	<meta name="description" content={DESCRIPTION} />
 </svelte:head>
+
+<SocialMeta title={TITLE} description={DESCRIPTION} path="/terms" />
 
 <LegalDocument
 	title="Terms of use"

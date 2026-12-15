@@ -3,7 +3,7 @@
 
 export const CONTACT_EMAIL = 'privacy@oplanaral.tech';
 
-/** The live site. No slash at the end. */
+/** The live site. No slash at the end. app.html repeats it in the link preview picture. */
 export const SITE_URL = 'https://oplanaral.tech';
 
 /** A link that opens the mail app with a message started: `where` is the page it is about. */

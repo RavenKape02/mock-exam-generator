@@ -1,0 +1,88 @@
+<!doctype html>
+<!--
+	The link preview card: web-app/static/og-image.png (1200x630, at most 300 KB). It is drawn with
+	the app's own tokens (app.css), font and clay art, so change it here and make the PNG again:
+
+	  chrome --headless --allow-file-access-from-files --force-device-scale-factor=1 \
+	    --window-size=1200,630 --virtual-time-budget=5000 \
+	    --screenshot=web-app/static/og-image.png <file URL of this page>
+
+	then, in web-app/ (Vite's image tools bring sharp), shrink it to 256 colours:
+
+	  node -e "const s=require('sharp'),f='static/og-image.png';s(f).removeAlpha().png({palette:true,dither:1,effort:10}).toBuffer().then(b=>require('fs').writeFileSync(f,b))"
+
+	No test names, no UP, PSHS or DOST marks, no numbers. The same words are the og:image:alt in
+	web-app/src/app.html. Facebook keeps a copy: after a change, press "Scrape again" in its Sharing
+	Debugger.
+-->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>Oplan Aral link preview card</title>
+		<!-- For the :root tokens only: the browser skips the Tailwind parts it cannot read. -->
+		<link rel="stylesheet" href="../../web-app/src/app.css" />
+		<style>
+			@font-face {
+				font-family: 'Geist Variable';
+				src: url('../../web-app/node_modules/@fontsource-variable/geist/files/geist-latin-wght-normal.woff2')
+					format('woff2');
+				font-weight: 100 900;
+			}
+			* {
+				box-sizing: border-box;
+				margin: 0;
+			}
+			body {
+				position: relative;
+				width: 1200px;
+				height: 630px;
+				overflow: hidden;
+				background: var(--hero-gradient);
+				color: var(--foreground);
+				font-family: 'Geist Variable', sans-serif;
+				font-weight: 600;
+				-webkit-font-smoothing: antialiased;
+			}
+			.logo {
+				position: absolute;
+				top: 64px;
+				left: 72px;
+				display: flex;
+				align-items: center;
+				gap: 18px;
+				font-size: 2.25rem;
+				letter-spacing: -0.02em;
+			}
+			.logo img {
+				width: 64px;
+				height: 64px;
+			}
+			h1 {
+				position: absolute;
+				bottom: 68px;
+				left: 72px;
+				width: 560px;
+				font-size: 4.25rem;
+				font-weight: 600;
+				line-height: 1.06;
+				letter-spacing: -0.04em;
+				text-wrap: balance;
+			}
+			.art {
+				position: absolute;
+				right: -108px;
+				bottom: -14px;
+				width: 900px;
+				filter: drop-shadow(0 14px 18px rgb(20 70 50 / 0.18));
+			}
+		</style>
+	</head>
+	<body>
+		<img class="art" src="../../web-app/src/lib/assets/art/hero.png" alt="" />
+		<div class="logo">
+			<img src="../../web-app/src/lib/assets/favicon.svg" alt="" />
+			Oplan Aral
+		</div>
+		<h1>Free college and high school entrance mock exams</h1>
+	</body>
+</html>

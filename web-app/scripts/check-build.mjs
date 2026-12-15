@@ -1,9 +1,10 @@
 // Runs after `vite build` and fix-head.mjs (package.json "build") and fails the build when a
 // page would load slowly or break: a file the page links to is missing, the page needs too many
 // separate script files before it can show anything, a stylesheet is requested after the
-// scripts, or the root error page (or, in the SPA fallback, the route) is not preloaded. Phones
-// on a slow network get same-site files in waves, one round trip apart, so the count and the
-// order matter more than the bytes (vite.config.ts, fix-head.mjs).
+// scripts, the root error page (or, in the SPA fallback, the route) is not preloaded, or the
+// page does not have exactly one title for link previews. Phones on a slow network get same-site
+// files in waves, one round trip apart, so the count and the order matter more than the bytes
+// (vite.config.ts, fix-head.mjs).
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
@@ -70,6 +71,9 @@ for (const page of htmlPages()) {
 		if (!scripts.has(file))
 			problems.push(`${page}: does not preload the root error page (${file})`);
 	}
+
+	const titles = html.match(/property="og:title"/g)?.length ?? 0;
+	if (titles !== 1) problems.push(`${page}: has ${titles} link preview titles, not one`);
 
 	let needs = [{ id: page, nodes: /** @type {number[]} */ ([]) }];
 	if (page === FALLBACK) {
