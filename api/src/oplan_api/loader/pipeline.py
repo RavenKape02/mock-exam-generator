@@ -34,7 +34,7 @@ class PreparedBank:
     manifest: Manifest
     files: list[BankFile]
     figures: dict[str, FigurePlan]
-    marked_inactive: list[str]
+    marked_inactive: dict[str, list[str]]  # reason -> question ids
 
     @property
     def question_count(self) -> int:

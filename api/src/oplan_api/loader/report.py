@@ -12,12 +12,15 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import Connection, func, select
 
+from oplan_api.loader.inactive import LETTER_ONLY_REASON, UNUSABLE_REASON
 from oplan_api.loader.sqlupsert import table
 
 if TYPE_CHECKING:
     from oplan_api.loader.pipeline import LoadResult, PreparedBank
 
 ID_LIST_LIMIT = 20
+# Markdown, LaTeX and HTML that a screen reader would read out literally.
+ALT_MARKUP = ("$", "\\", "**", "<u>")
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +60,27 @@ def _ids(ids: Sequence[str]) -> str:
     return f"{shown}, and {more} more" if more > 0 else shown
 
 
+def figures_without_alt(bank: PreparedBank) -> int:
+    """Figures no question gives alt text to."""
+    return sum(1 for plan in bank.figures.values() if plan.alt is None)
+
+
+def alt_with_markup(bank: PreparedBank) -> list[str]:
+    """Ids of questions whose figure alt text holds markup."""
+    return [
+        q.id
+        for f in bank.files
+        for q in f.questions
+        if q.figure and q.figure.alt and any(mark in q.figure.alt for mark in ALT_MARKUP)
+    ]
+
+
+def _inactive_sections(marked: dict[str, list[str]]) -> list[tuple[str, list[str]]]:
+    known = [LETTER_ONLY_REASON, UNUSABLE_REASON]
+    reasons = [r for r in known if r in marked] + sorted(r for r in marked if r not in known)
+    return [(f"Inactive ({reason})", marked[reason]) for reason in reasons]
+
+
 def _tree(rows: Sequence[CountRow]) -> list[str]:
     levels: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     subjects: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0])
@@ -92,7 +116,7 @@ def format_report(bank: PreparedBank, result: LoadResult, *, dry_run: bool) -> s
     if result.deactivated_topics:
         lines.append(f"  topics no longer listed, set inactive: {result.deactivated_topics}")
     sections = [
-        ("Inactive (letter-only options, no figure)", bank.marked_inactive),
+        *_inactive_sections(bank.marked_inactive),
         ("Kept admin edits (use --force-edited to overwrite)", result.kept_edited),
         ("Overwrote admin edits", result.overwritten_edited),
         ("Retired (missing from bank)", result.retired),
@@ -100,6 +124,14 @@ def format_report(bank: PreparedBank, result: LoadResult, *, dry_run: bool) -> s
     for title, ids in sections:
         if ids:
             lines += ["", f"{title}: {len(ids)}", f"  {_ids(ids)}"]
+    markup = alt_with_markup(bank)
+    lines += [
+        "",
+        f"Figures without alt text: {figures_without_alt(bank)}",
+        f"Alt text with markup ({', '.join(ALT_MARKUP)}): {len(markup)}",
+    ]
+    if markup:
+        lines.append(f"  {_ids(markup)}")
     lines += ["", "Bank questions in the database:", *_tree(result.totals)]
     if dry_run:
         lines += ["", "Dry run: rolled back, nothing was saved."]
