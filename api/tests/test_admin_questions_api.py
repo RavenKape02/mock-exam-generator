@@ -12,7 +12,7 @@ from oplan_api.models import AuditLog, Passage, Question, Topic
 from oplan_api.models.generation import HUMAN_LABELS
 from oplan_api.schemas.admin.questions import HumanLabel
 from oplan_api.services.timeutil import utc_now
-from tests.admin_factory import ADMIN_ID, make_fallback, make_generated, make_run
+from tests.admin_factory import ADMIN_ID, STUDENT_ID, make_fallback, make_generated, make_run
 from tests.conftest import make_settings
 from tests.factories import (
     add_item,
@@ -24,6 +24,7 @@ from tests.factories import (
     make_user,
     seeded_subject,
 )
+from tests.papers import paper_exam
 from tests.tokens import TokenFactory
 
 BASE_URL = "https://figures.example.test"
@@ -533,3 +534,78 @@ def test_remove_and_restore_of_an_unknown_question_are_404(
 ) -> None:
     assert remove(auth_client, tokens, "nope").status_code == 404
     assert restore(auth_client, tokens, "nope").status_code == 404
+
+
+def test_a_key_fix_regrades_past_answers_everywhere_the_student_looks(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session
+) -> None:
+    built = paper_exam(db_session, make_user(db_session, clerk_id=STUDENT_ID))
+    first, second, third, fourth, fifth = built.ids
+    student = tokens.headers(STUDENT_ID)
+    answers = {first: "B", second: "E", third: "B", fourth: "A", fifth: None}
+    submitted = auth_client.post(
+        f"/api/exams/{built.exam.id}/submit",
+        json={"answers": answers, "reason": "submit"},
+        headers=student,
+    )
+    assert submitted.status_code == 200, submitted.json()
+    before = auth_client.get("/api/dashboard?level=college", headers=student).json()
+    assert [point["percent"] for point in before["fullTrend"]] == [60]
+    fixed = built.questions[3]  # answered A, graded wrong against B
+
+    response = auth_client.patch(
+        f"/api/admin/questions/{fixed.id}",
+        json={
+            "topic": "biology",
+            "stem": fixed.stem,
+            "options": fixed.options,
+            "key": "A",
+            "explanation": fixed.explanation,
+        },
+        headers=tokens.headers(ADMIN_ID),
+    )
+
+    assert response.status_code == 200, response.json()
+    assert (response.json()["key"], response.json()["keySource"]) == ("A", "fixed")
+    edit, regrade = audit_rows(db_session, fixed.id)
+    assert (edit.action, regrade.action, regrade.actor_id) == (
+        "question.edit",
+        "question.regrade",
+        ADMIN_ID,
+    )
+    assert (regrade.before, regrade.after) == (
+        {"key": "B"},
+        {"key": "A", "answers": 1, "exams": 1, "scoreChanges": 1},
+    )
+    record = auth_client.get(f"/api/exams/{built.exam.id}", headers=student).json()
+    assert [(s["slug"], s["correct"], s["total"]) for s in record["subjects"]] == [
+        ("math", 2, 2),
+        ("science", 2, 3),
+    ]
+    assert [(t["topic"], t["correct"]) for t in record["topics"]] == [
+        ("algebra", 2),
+        ("biology", 2),
+    ]
+    dashboard = auth_client.get("/api/dashboard?level=college", headers=student).json()
+    assert [point["percent"] for point in dashboard["fullTrend"]] == [80]
+    progress = auth_client.get("/api/progress?level=college", headers=student).json()
+    trends = {s["slug"]: [p["percent"] for p in s["trend"]] for s in progress["subjects"]}
+    assert trends["science"] == [67]
+    assert {(t["topic"], t["correct"], t["total"]) for t in progress["topics"]} >= {
+        ("biology", 2, 3)
+    }
+
+
+def test_a_key_fix_nobody_answered_logs_no_regrade(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, topic: Topic
+) -> None:
+    question = make_question(db_session, topic)
+
+    response = auth_client.patch(
+        f"/api/admin/questions/{question.id}",
+        json=edit_body(topic, stem=question.stem, key="C"),
+        headers=tokens.headers(ADMIN_ID),
+    )
+
+    assert response.status_code == 200
+    assert [entry.action for entry in audit_rows(db_session, question.id)] == ["question.edit"]

@@ -1,8 +1,9 @@
 """Grading a submitted exam against the items saved when it was built.
 
 Each item is graded against its question's key *now*, and that key is copied
-into ``answers.key``, so a later admin fix to a key does not change old scores.
-A blank, or a label that is not one of the question's options, is wrong.
+into ``answers.key``. A later key fix re-grades those answers on purpose
+(``services/regrade.py``); nothing else changes an old score. A blank, or a
+label that is not one of the question's options, is wrong.
 """
 
 from __future__ import annotations
@@ -43,7 +44,12 @@ class GradedItem:
 
 
 def load_item_keys(session: Session, exam_id: uuid.UUID) -> list[ItemKey]:
-    """The exam's items in order, with each question's option labels and current key."""
+    """The exam's items in order, with each question's option labels and current key.
+
+    The questions are read ``FOR SHARE`` until the submit commits: a key fix
+    (which holds its question ``FOR UPDATE``) either finishes first, and this
+    reads the new key, or waits and then re-grades the answers saved here.
+    """
     rows = session.execute(
         select(
             ExamItem.position,
@@ -56,6 +62,7 @@ def load_item_keys(session: Session, exam_id: uuid.UUID) -> list[ItemKey]:
         .join(Question, Question.id == ExamItem.question_id)
         .where(ExamItem.exam_id == exam_id)
         .order_by(ExamItem.position)
+        .with_for_update(read=True, of=Question)
     ).all()
     return [
         ItemKey(

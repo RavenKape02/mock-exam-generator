@@ -1,15 +1,32 @@
-"""Two submits of the same exam at the same moment grade it once (real commits, cleaned up)."""
+"""Submits racing each other or a key fix (real commits, cleaned up).
+
+Two submits of the same exam at the same moment grade it once, and a key fix
+that lands during a submit is never lost.
+"""
 
 import threading
 import uuid
 from collections.abc import Iterator
+from dataclasses import dataclass
 
 import pytest
-from sqlalchemy import Engine, delete, func, select
+from sqlalchemy import Engine, delete, func, select, text
 from sqlalchemy.orm import Session
 
-from oplan_api.models import Answer, Question, SeenQuestion, Topic, User
+from oplan_api.models import (
+    Answer,
+    AuditLog,
+    Exam,
+    ExamSubjectScore,
+    ExamTopicResult,
+    Question,
+    SeenQuestion,
+    Topic,
+    User,
+)
+from oplan_api.schemas.admin.questions import QuestionEdit
 from oplan_api.schemas.submit import SubmitExam
+from oplan_api.services.admin.question_edit import edit_question, locked_question
 from oplan_api.services.exam_access import owned_exam
 from oplan_api.services.submit import submit_exam
 from tests.factories import (
@@ -82,3 +99,121 @@ def test_two_racing_submits_grade_the_exam_once(
         times = session.scalars(select(SeenQuestion.times_seen).where(SeenQuestion.user_id == USER))
         assert answers == 3
         assert list(times) == [1, 1, 1]
+
+
+FIXER = "user_racekeyfix1"
+ADMIN = "user_racekeyadmin1"
+
+
+@dataclass(frozen=True)
+class KeyRace:
+    exam_id: uuid.UUID
+    question_ids: list[str]
+    topic_slug: str
+
+
+@pytest.fixture
+def key_race(db_engine: Engine) -> Iterator[KeyRace]:
+    """A committed three-question exam in progress; every key is B."""
+    with Session(db_engine) as session:
+        session.execute(delete(User).where(User.clerk_id == FIXER))
+        user = User(clerk_id=FIXER)
+        session.add(user)
+        subject = seeded_subject(session)
+        topic = make_topic(session, subject)
+        questions = [make_question(session, topic) for _ in range(3)]
+        exam = make_exam(session, user, question_count=3)
+        add_section(session, exam, subject)
+        for position, question in enumerate(questions):
+            add_item(session, exam, question, position)
+        race = KeyRace(exam.id, [q.id for q in questions], topic.slug)
+        topic_id = topic.id
+        session.commit()
+    try:
+        yield race
+    finally:
+        with db_engine.begin() as conn:
+            conn.execute(delete(User).where(User.clerk_id == FIXER))
+            conn.execute(delete(AuditLog).where(AuditLog.target_id.in_(race.question_ids)))
+            conn.execute(delete(Question).where(Question.id.in_(race.question_ids)))
+            conn.execute(delete(Topic).where(Topic.id == topic_id))
+
+
+def _limited(session: Session) -> Session:
+    """A session that gives up on a lock after 15 s, so a wrong lock order fails, not hangs."""
+    session.execute(text("SET LOCAL lock_timeout = '15s'"))
+    return session
+
+
+def _fix_key(session: Session, race: KeyRace) -> None:
+    question = locked_question(session, race.question_ids[0])
+    assert question is not None
+    edit = QuestionEdit.model_validate(
+        {
+            "topic": race.topic_slug,
+            "stem": question.stem,
+            "options": question.options,
+            "key": "A",
+            "explanation": question.explanation,
+        }
+    )
+    assert edit_question(session, question, edit, ADMIN)
+
+
+def _submit(session: Session, race: KeyRace) -> None:
+    exam = owned_exam(session, FIXER, str(race.exam_id), lock=True)
+    first, second, third = race.question_ids
+    answers: dict[str, str | None] = {first: "A", second: "B", third: "C"}
+    assert submit_exam(session, exam, SubmitExam(answers=answers, reason="submit"))
+
+
+@pytest.mark.parametrize("first", ["fix", "submit"])
+def test_a_key_fix_during_a_submit_is_never_lost(
+    db_engine: Engine, key_race: KeyRace, first: str
+) -> None:
+    """Whichever takes the question first, the other waits and then sees its work."""
+    errors: list[BaseException] = []
+    holder, waiter = (_fix_key, _submit) if first == "fix" else (_submit, _fix_key)
+
+    def run_waiter() -> None:
+        try:
+            with Session(db_engine) as session:
+                waiter(_limited(session), key_race)
+                session.commit()
+        except BaseException as exc:  # surfaced in the main thread
+            errors.append(exc)
+
+    with Session(db_engine) as session:
+        holder(_limited(session), key_race)
+        thread = threading.Thread(target=run_waiter)
+        thread.start()
+        thread.join(timeout=1)
+        assert thread.is_alive(), errors or "the second transaction did not wait"
+        session.commit()
+    thread.join(timeout=30)
+
+    assert not errors, errors
+    with Session(db_engine) as session:
+        keys = {
+            question_id: key
+            for question_id, key in session.execute(
+                select(Question.id, Question.key).where(Question.id.in_(key_race.question_ids))
+            )
+        }
+        answers = session.scalars(
+            select(Answer).where(Answer.exam_id == key_race.exam_id).order_by(Answer.position)
+        ).all()
+        assert [(a.key, a.is_correct) for a in answers] == [("A", True), ("B", True), ("B", False)]
+        assert all(a.key == keys[a.question_id] for a in answers)
+        right = sum(a.is_correct for a in answers)
+        scores = session.scalars(
+            select(ExamSubjectScore.correct).where(ExamSubjectScore.exam_id == key_race.exam_id)
+        ).all()
+        topics = session.scalars(
+            select(ExamTopicResult.correct).where(ExamTopicResult.exam_id == key_race.exam_id)
+        ).all()
+        assert (list(scores), list(topics)) == ([right], [right])
+        regraded = session.scalar(select(Exam.regraded_at).where(Exam.id == key_race.exam_id))
+        # Graded with B and then fixed, or graded with A from the start.
+        assert (regraded is not None) == (first == "submit")
+        assert (answers[0].original_key is not None) == (first == "submit")

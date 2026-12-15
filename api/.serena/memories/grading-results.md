@@ -33,3 +33,15 @@ import their modules: routers/taking.py, services/exam_state.py, records.py, sch
   `answers_regraded_check`: both NULL or both set) and `exams.regraded_at` (done exams with a re-graded answer).
   Columns only; `services/regrade.py regrade_question` (2.15) and the loader (2.16) fill them; reviews/records
   expose them in 2.17; item analysis counts `original_key IS NOT NULL` in 5.7.
+- Re-grading (commit 2.15): `services/regrade.py regrade_question(conn, qid, new_key, now) -> RegradeResult
+  (answers, exams, score_changes)`, Core on a Connection (admin edit passes `session.connection()`; loader in 2.16).
+  Caller holds the question FOR UPDATE. Updates every answer whose key differs (in-progress practice rows too),
+  moves exam_subject_scores/exam_topic_results by the delta (rows exist only for done exams), locks done exams
+  FOR UPDATE by id first, and sets `exams.regraded_at` only on done exams (now while any answer keeps
+  original_key, else NULL, so a key put back clears it). Key back to the first key clears original_key/regraded_at.
+  `grading.load_item_keys` reads questions FOR SHARE, so a submit and a key fix serialise.
+  `admin/question_edit.edit_question` keeps old_key, calls it after the flush, and logs `question.regrade`
+  (before {key}, after {key, answers, exams, scoreChanges}) when answers > 0, after the `question.edit` row.
+  Tests: test_regrade.py, test_admin_questions_api (regrade end to end), test_submit_race
+  `test_a_key_fix_during_a_submit_is_never_lost[fix|submit]` (the submit-first case also waits on the FK
+  KEY SHARE lock that inserting answers takes on questions).
