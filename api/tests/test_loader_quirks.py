@@ -170,6 +170,35 @@ def test_admin_edits_are_kept(db_connection: Connection, bank: Path) -> None:
     assert (kept.stem, kept.key, kept.edited_at is not None) == ("Edited by an admin", "B", True)
 
 
+def test_reload_fills_a_missing_explanation_on_an_edited_question(
+    db_connection: Connection, bank: Path
+) -> None:
+    load(db_connection, bank)
+    mark_edited(db_connection, "c-math-3", "Edited by an admin")
+    edit_file(bank, MATH, lambda d: d["questions"][2].update(explanation="Nine, from the bank."))
+
+    result = load(db_connection, bank)
+
+    assert result.kept_edited == ["c-math-3"]
+    kept = question(db_connection, "c-math-3")
+    assert (kept.stem, kept.explanation) == ("Edited by an admin", "Nine, from the bank.")
+
+
+def test_reload_keeps_an_admin_written_explanation(db_connection: Connection, bank: Path) -> None:
+    load(db_connection, bank)
+    db_connection.execute(
+        text(
+            "UPDATE questions SET explanation = 'Written by an admin.', edited_at = now()"
+            " WHERE id = 'c-math-1'"
+        )
+    )
+    edit_file(bank, MATH, lambda d: d["questions"][0].update(explanation="Bank words."))
+
+    load(db_connection, bank)
+
+    assert question(db_connection, "c-math-1").explanation == "Written by an admin."
+
+
 def test_an_admin_fixed_key_stays_fixed(db_connection: Connection, bank: Path) -> None:
     load(db_connection, bank)
     db_connection.execute(

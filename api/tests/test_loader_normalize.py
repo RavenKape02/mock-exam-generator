@@ -1,4 +1,4 @@
-"""Normalizing college stems."""
+"""Normalizing college stems and blank explanations."""
 
 from pathlib import Path
 
@@ -35,3 +35,16 @@ def test_only_college_files_are_rewritten(tmp_path: Path) -> None:
     assert stems["c-lp-1"].endswith("She <u>go</u> to <u>school</u>.")
     assert stems["c-math-3"] == "Compute **3 x 3**."
     assert stems["h-sci-1"] == "The underlined **x**"
+
+
+def test_blank_explanation_becomes_none(tmp_path: Path) -> None:
+    bank = write_bank(tmp_path)
+    files = read_bank(load_manifest(bank), bank)
+    by_id = {q.id: q for f in files for q in f.questions}
+    by_id["c-math-1"].explanation = "  \n\t "
+    by_id["c-math-2"].explanation = ""
+    by_id["h-sci-1"].explanation = " "
+    by_id["c-math-3"].explanation = " Keep my spaces. "
+    normalize_files(files)
+    assert [by_id[qid].explanation for qid in ("c-math-1", "c-math-2", "h-sci-1")] == [None] * 3
+    assert by_id["c-math-3"].explanation == " Keep my spaces. "

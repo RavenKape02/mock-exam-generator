@@ -104,6 +104,12 @@ def _update_values(columns: Sequence[str], *, force_edited: bool) -> dict[str, C
         not_edited = questions.c.edited_at.is_(None)
         for name in EDITABLE:
             values[name] = case((not_edited, excluded[name]), else_=questions.c[name])
+        # An edited question with no explanation still takes the bank's; an
+        # explanation an admin wrote is never overwritten.
+        values["explanation"] = case(
+            (or_(not_edited, questions.c.explanation.is_(None)), excluded["explanation"]),
+            else_=questions.c.explanation,
+        )
     return values
 
 

@@ -4,11 +4,16 @@ Everything runs inside the test's transaction (Postgres DDL is transactional),
 so the shared test schema is untouched afterwards.
 """
 
+from pathlib import Path
+
 from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, bindparam, text
 
+from oplan_api.loader.manifest import load_manifest
+from oplan_api.loader.pipeline import prepare_bank, write_bank
 from oplan_api.models import Base
+from tests import bank_factory
 from tests.conftest import alembic_config
 
 MODELS_SCHEMA = "models_check"
@@ -130,3 +135,33 @@ def test_models_create_the_same_constraints_and_indexes(db_connection: Connectio
     from_migrations = schema_definitions(db_connection, "public")
 
     assert from_models == from_migrations
+
+
+def test_0020_turns_blank_explanations_into_null(db_connection: Connection, tmp_path: Path) -> None:
+    bank = bank_factory.write_bank(tmp_path)
+    write_bank(db_connection, prepare_bank(bank, load_manifest(bank)))
+    blanks = {"c-math-1": "", "c-math-2": "   ", "c-math-3": "\n\t "}
+    for qid, explanation in blanks.items():
+        db_connection.execute(
+            text("UPDATE questions SET explanation = :e WHERE id = :id"),
+            {"e": explanation, "id": qid},
+        )
+    db_connection.execute(text("UPDATE questions SET explanation = ' Kept. ' WHERE id = 'c-rc-1'"))
+    config = alembic_config(db_connection)
+    command.downgrade(config, "0019")
+
+    command.upgrade(config, "0020")
+
+    rows = db_connection.execute(
+        text("SELECT id, explanation FROM questions WHERE id IN :ids ORDER BY id").bindparams(
+            bindparam("ids", expanding=True)
+        ),
+        {"ids": [*blanks, "c-rc-1"]},
+    )
+    assert dict(rows.all()) == {
+        "c-math-1": None,
+        "c-math-2": None,
+        "c-math-3": None,
+        "c-rc-1": " Kept. ",
+    }
+    command.upgrade(config, "head")
