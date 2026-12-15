@@ -102,7 +102,7 @@
 				onclick={openZoom}
 			>
 				<Maximize2 aria-hidden="true" />
-				<span class="sr-only">Enlarge figure</span>
+				<span class="sr-only">Enlarge figure{n === undefined ? '' : ` for question ${n}`}</span>
 			</Button>
 		</div>
 	{/if}

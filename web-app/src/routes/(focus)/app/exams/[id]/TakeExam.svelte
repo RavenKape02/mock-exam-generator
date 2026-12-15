@@ -893,13 +893,18 @@
 			// Checking again returns the answer locked in first, which wins over what is shaded here.
 			answers[id] = result.chosen;
 			changed();
-			if (item.question.id === id) {
+			// The page behind an open dialog (the full-screen figure, a report, the answer sheet) is
+			// inert, so focus cannot move to the result there.
+			const inDialog =
+				zoomOpen || reportOpen || sheetOpen || submitOpen || leaveOpen || signedOutOpen;
+			if (item.question.id === id && !inDialog) {
 				// The result line names the question and the result, so moving focus to it reads it.
 				await tick();
 				resultLine?.focus({ preventScroll: true });
 				resultLine?.scrollIntoView({ block: 'nearest' });
 			} else {
-				// The student moved on while it was checking: say it instead.
+				// The student moved on or opened a dialog while it was checking: say it instead (an
+				// open dialog reads the page's announcement).
 				announcement = '';
 				await tick();
 				announcement = result.correct
