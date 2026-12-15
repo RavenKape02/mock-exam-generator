@@ -14,6 +14,7 @@
 	import Segmented from '#lib/components/common/Segmented.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import AnswerSheet from '#lib/components/exam/AnswerSheet.svelte';
+	import ExamStatus from './ExamStatus.svelte';
 	import Modal from '#lib/components/common/Modal.svelte';
 	import ExamTimer from '#lib/components/exam/ExamTimer.svelte';
 	import OptionBubble from '#lib/components/exam/OptionBubble.svelte';
@@ -337,9 +338,27 @@
 		writeLocal();
 	}
 
+	// ---- Online and offline -----------------------------------------------------------------
+	// The browser's view of the connection. Offline, answers keep going to the device copy and saves
+	// keep retrying; the status strip and one announcement say so.
+	let online = $state(navigator.onLine);
+
+	function onoffline() {
+		online = false;
+		if (closed) return;
+		announcement = backupOk
+			? "You're offline. Your answers are kept on this device."
+			: "You're offline. Keep this page open until you're back online.";
+	}
+
 	// The connection is back: send what was kept while offline at once, not at the next retry.
 	function ononline() {
-		if (!closed) scheduleSave(0);
+		online = true;
+		if (closed) return;
+		announcement = "You're back online. Saving your answers.";
+		// Whichever way that save ends is announced next, even if saves were already failing.
+		lastSettled = 'online';
+		scheduleSave(0);
 	}
 
 	// Leaving by a link or the back button saves on the way out.
@@ -368,23 +387,42 @@
 	let leaving = $state(false);
 	let leaveFailed = $state(false);
 	const saveNote = $derived(
-		saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved yet' : 'Saved'
+		!online
+			? 'Offline'
+			: saveState === 'saving'
+				? 'Saving…'
+				: saveState === 'error'
+					? 'Not saved yet'
+					: 'Saved'
 	);
+	/** The answer sheet dialog's note: offline, it also says where the answers are. */
+	const sheetNote = $derived(
+		online
+			? saveNote
+			: backupOk
+				? 'Offline, answers kept on this device'
+				: 'Offline, keep this page open'
+	);
+	/** The header strip: shown only while offline or while saves keep failing. */
+	const statusKind = $derived(!online ? 'offline' : saveState === 'error' ? 'unsaved' : null);
 
 	// ---- Screen reader announcements -----------------------------------------------------------
 	// The save note and the clock are visual only (the clock is not a live region, on purpose), so
 	// changes that matter are announced once: saves starting to fail or working again, and five
 	// minutes and one minute left while the timer is on.
 	let announcement = $state('');
-	let lastSettled: 'saved' | 'error' = 'saved';
+	/** How the last save ended, or 'online' when the connection just came back (see ononline). */
+	let lastSettled: 'saved' | 'error' | 'online' = 'saved';
 	$effect(() => {
 		if (saveState === 'saving') return; // a retry in flight changes nothing yet
 		if (saveState === 'error' && lastSettled !== 'error') {
-			// Whether the copy on this device is working decides what the student should do.
-			announcement = backupOk
-				? 'Not saved yet. Retrying. Your answers are kept on this device.'
-				: 'Not saved yet. Retrying. Keep this page open.';
-		} else if (saveState === 'saved' && lastSettled === 'error') {
+			// Offline, the offline announcement already said it: failed saves are expected.
+			// Otherwise, whether the copy on this device is working decides what to do.
+			if (untrack(() => online))
+				announcement = backupOk
+					? 'Not saved yet. Retrying. Your answers are kept on this device.'
+					: 'Not saved yet. Retrying. Keep this page open.';
+		} else if (saveState === 'saved' && lastSettled !== 'saved') {
 			announcement = 'Your answers are saved.';
 		}
 		lastSettled = saveState;
@@ -608,7 +646,7 @@
 	}
 </script>
 
-<svelte:window {onkeydown} {onpagehide} {ononline} />
+<svelte:window {onkeydown} {onpagehide} {ononline} {onoffline} />
 <!-- Catch up at once when the tab comes back to the front; save when it goes to the back -->
 <svelte:document {onvisibilitychange} />
 
@@ -666,6 +704,7 @@
 				/>
 			</div>
 		{/if}
+		<ExamStatus kind={statusKind} {backupOk} />
 	</header>
 
 	<div
@@ -889,7 +928,9 @@
 					<p class="text-xs text-muted-foreground tabular">
 						{answeredCount} of {items.length} answered{flags.size ? ` · ${flags.size} flagged` : ''}
 						·
-						<span class={cn(saveState === 'error' && 'text-destructive')}>{saveNote}</span>
+						<span class={cn(!online ? 'text-warning' : saveState === 'error' && 'text-destructive')}
+							>{saveNote}</span
+						>
 					</p>
 				</div>
 				{@render submitButton('h-10 px-4')}
@@ -941,7 +982,7 @@
 	title="Answer sheet"
 	description="{answeredCount} of {items.length} answered{flags.size
 		? ` · ${flags.size} flagged`
-		: ''} · {saveNote}. Tap a number to go there."
+		: ''} · {sheetNote}. Tap a number to go there."
 	class="gap-3 px-4 pt-5 lg:hidden"
 >
 	<div class="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pt-1">
