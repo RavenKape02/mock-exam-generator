@@ -4,6 +4,10 @@ export type ExamType = 'full' | 'subject';
 export type SubjectSlug = 'math' | 'science' | 'reading' | 'language' | 'english' | 'abstract';
 /** Questions per subject a student can pick. */
 export type QuestionCount = 10 | 20 | 30 | 40 | 50 | 60;
+/** A mock exam (the default) or a practice session, which is untimed and checks answers as it goes. */
+export type ExamMode = 'mock' | 'practice';
+/** Where a practice session's questions come from: new questions, or the student's mistakes. */
+export type PracticeSource = 'fresh' | 'mistakes';
 
 export interface Subject {
 	slug: SubjectSlug;
@@ -83,7 +87,15 @@ export interface ExamRecord {
 	type: ExamType;
 	/** Set when type is 'subject'. */
 	subject?: SubjectSlug;
+	/** For practice, the total (10, 20 or 30): a practice has one subject. */
 	perSubject: QuestionCount;
+	mode: ExamMode;
+	/** Practice only */
+	source?: PracticeSource;
+	/** The slug of the one topic a fresh practice keeps to */
+	topic?: string;
+	/** The exam a mistakes practice retries */
+	fromExam?: string;
 	/** Questions actually served; can be fewer than planned when a topic runs short. */
 	questionCount: number;
 	timed: boolean;

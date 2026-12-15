@@ -1,13 +1,16 @@
 <script lang="ts">
-	// S2 New exam: pick the level, type, question count and timer; the API previews the split and
-	// what it costs from today's question limit. Start passes the Turnstile check, creates the
-	// exam and opens it (S3). A student has at most one exam in progress.
+	// S2 New exam: a mock exam (level, type, question count and timer) or a practice session (one
+	// subject, optionally one topic, 10, 20 or 30 questions, no timer). The API previews the split
+	// and what it costs from today's question limit. Start passes the Turnstile check, creates the
+	// exam and opens it (S3). A student has at most one exam in progress, practice included.
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import Info from '@lucide/svelte/icons/info';
 	import PlayCircle from '@lucide/svelte/icons/circle-play';
 	import Modal from '#lib/components/common/Modal.svelte';
+	import NativeSelect from '#lib/components/common/NativeSelect.svelte';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import Segmented from '#lib/components/common/Segmented.svelte';
 	import * as Alert from '#lib/components/ui/alert/index.js';
@@ -21,16 +24,30 @@
 	import TurnstileCheck from '#lib/components/student/TurnstileCheck.svelte';
 	import { num } from '#lib/components/student/format.js';
 	import { pill } from '#lib/components/student/styles.js';
-	import { catalog } from '#lib/api/catalog.svelte.js';
+	import { catalog, type CatalogLevel } from '#lib/api/catalog.svelte.js';
 	import { ApiError } from '#lib/api/client.js';
-	import { abandonExam, createExam, getPlan, listExams } from '#lib/api/exams.js';
+	import {
+		PRACTICE_COUNTS,
+		abandonExam,
+		createExam,
+		getPlan,
+		listExams,
+		type ExamChoice
+	} from '#lib/api/exams.js';
 	import { resource } from '#lib/api/resource.svelte.js';
 	import { examTitle } from '#lib/data/exams.js';
 	import { SUBJECTS } from '#lib/data/subjects.js';
 	import { LEVELS } from '#lib/data/levels.js';
 	import { account, loadMe, refreshMe } from '#lib/state/account.svelte.js';
 	import { studyLevel } from '#lib/state/level.svelte.js';
-	import type { ExamLevel, ExamType, QuestionCount, SubjectSlug } from '#lib/types.js';
+	import type {
+		ExamLevel,
+		ExamMode,
+		ExamType,
+		PracticeSource,
+		QuestionCount,
+		SubjectSlug
+	} from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
 	import type { PageProps } from './$types';
 
@@ -41,17 +58,63 @@
 	const counts = $derived(catalog.current?.questionCounts ?? [10, 20, 30, 40, 50, 60]);
 	const minutesPerQuestion = $derived(catalog.current?.minutesPerQuestion ?? 1);
 
-	let level = $state<ExamLevel>(studyLevel.current);
-	let type = $state<ExamType>('full');
-	let subject = $state<SubjectSlug>('math');
-	let count = $state<QuestionCount>(60);
-	let timed = $state(true);
+	const PRACTICE_MAX = PRACTICE_COUNTS.at(-1) ?? 30;
+	const forPractice = (n: QuestionCount): QuestionCount => (n > PRACTICE_MAX ? PRACTICE_MAX : n);
 
-	// Start from the student's defaults (Settings) once /me arrives, unless they already changed them.
+	/**
+	 * Links to this page can fill it in: `?mode=practice&level=…&subject=…&topic=…` from a weak
+	 * topic. A value this page does not know (an old topic, a closed subject) is dropped without an
+	 * error, and the rest still apply.
+	 */
+	function readPrefill(
+		params: { get(name: string): string | null },
+		all: CatalogLevel[],
+		fallback: ExamLevel
+	) {
+		const wanted = params.get('mode');
+		const mode: ExamMode | undefined =
+			wanted === 'practice' || wanted === 'mock' ? wanted : undefined;
+		const named = all.find((l) => l.slug === params.get('level'));
+		const subject = (named ?? all.find((l) => l.slug === fallback))?.subjects.find(
+			(s) => s.slug === params.get('subject')
+		);
+		// Only a practice of new questions keeps to one topic.
+		const fresh = mode === 'practice' && (params.get('source') ?? 'fresh') === 'fresh';
+		const topic = fresh ? subject?.topics.find((t) => t.slug === params.get('topic')) : undefined;
+		return { mode, level: named?.slug, subject: subject?.slug, topic: topic?.slug };
+	}
+
+	const prefill = readPrefill(
+		page.url.searchParams,
+		catalog.current?.levels ?? [],
+		studyLevel.current
+	);
+
+	let mode = $state<ExamMode>(prefill.mode ?? 'mock');
+	let level = $state<ExamLevel>(prefill.level ?? studyLevel.current);
+	// A mock link that names a subject opens a one-subject exam.
+	let type = $state<ExamType>(prefill.subject ? 'subject' : 'full');
+	let subject = $state<SubjectSlug>(prefill.subject ?? 'math');
+	let source = $state<PracticeSource>('fresh');
+	/** A topic's slug, or '' for all of the subject's topics */
+	let topic = $state(prefill.topic ?? '');
+	let count = $state<QuestionCount>(prefill.mode === 'practice' ? PRACTICE_MAX : 60);
+	let timed = $state(true);
+	/** The mock count to bring back when the student leaves practice without picking a count there */
+	let mockCount: QuestionCount | null = null;
+
+	const practice = $derived(mode === 'practice');
+
+	// Start from the student's defaults (Settings) once /me arrives, unless they already changed
+	// them. Practice caps the default at 30 and keeps the full default for a switch back to a mock.
 	let touched = { count: false, timed: false };
 	loadMe()
 		.then((me) => {
-			if (!touched.count) count = me.settings.defaultCount;
+			const fallback = me.settings.defaultCount;
+			if (!touched.count) {
+				count = practice ? forPractice(fallback) : fallback;
+				mockCount = practice && fallback > PRACTICE_MAX ? fallback : null;
+			}
 			if (!touched.timed) timed = me.settings.timerOnByDefault;
 		})
 		.catch(() => {});
@@ -61,24 +124,63 @@
 	const ready = $derived(levelInfo?.isOpen ?? false);
 	const subjectName = (slug: SubjectSlug) =>
 		examSubjects.find((s) => s.slug === slug)?.name ?? SUBJECTS[slug].name;
+	/** The one topic a fresh practice keeps to, or undefined for the whole subject */
+	const topicInfo = $derived(
+		practice && source === 'fresh'
+			? examSubjects.find((s) => s.slug === subject)?.topics.find((t) => t.slug === topic)
+			: undefined
+	);
+	/** Practice always has one subject. */
+	const examType = $derived<ExamType>(practice ? 'subject' : type);
 
 	function pickLevel(next: ExamLevel) {
 		level = next;
 		studyLevel.current = next;
+		// Topics belong to one level's subject, so a new level starts from all topics.
+		topic = '';
 		// Keep the subject picker valid: high school has English and Abstract Reasoning instead.
 		const slugs = (levels.find((l) => l.slug === next)?.subjects ?? []).map((s) => s.slug);
 		if (slugs.length && !slugs.includes(subject)) subject = slugs[0];
 	}
 
-	// The split and today's usage, from the same builder that makes the exam.
-	const plan = resource((signal) =>
-		ready
-			? getPlan(
-					{ level, type, subject: type === 'subject' ? subject : undefined, perSubject: count },
-					signal
-				)
-			: Promise.resolve(null)
+	function pickSubject(next: SubjectSlug) {
+		if (next !== subject) topic = '';
+		subject = next;
+	}
+
+	// Practice has 10, 20 or 30 questions: a bigger count becomes 30 and comes back for a mock,
+	// unless the student picks another count while practising.
+	function pickMode(next: ExamMode) {
+		if (next === 'practice') {
+			mockCount = count > PRACTICE_MAX ? count : null;
+			count = forPractice(count);
+		} else if (mockCount !== null) {
+			count = mockCount;
+			mockCount = null;
+		}
+	}
+
+	function pickCount() {
+		touched.count = true;
+		mockCount = null;
+	}
+
+	const choice = $derived<ExamChoice>(
+		practice
+			? {
+					level,
+					type: 'subject',
+					subject,
+					perSubject: count,
+					mode: 'practice',
+					source,
+					topic: topicInfo?.slug
+				}
+			: { level, type, subject: type === 'subject' ? subject : undefined, perSubject: count }
 	);
+
+	// The split and today's usage, from the same builder that makes the exam.
+	const plan = resource((signal) => (ready ? getPlan(choice, signal) : Promise.resolve(null)));
 	// At most one exam can be in progress: offer to continue or discard it.
 	const running = resource((signal) => listExams({ status: 'in-progress', limit: 1 }, signal));
 	const pending = $derived(running.current?.items[0] ?? null);
@@ -86,7 +188,7 @@
 	// together; a card arriving later pushed the whole form down under the student's finger.
 	const runningChecked = $derived(running.current !== undefined || running.error !== undefined);
 
-	const subjectCount = $derived(type === 'full' ? examSubjects.length : 1);
+	const subjectCount = $derived(examType === 'full' ? examSubjects.length : 1);
 	// Until the plan arrives, the plain sums stand in (they only differ when a topic runs short).
 	const total = $derived(plan.current?.total ?? count * subjectCount);
 	const minutesEach = $derived(Math.round(count * minutesPerQuestion));
@@ -99,12 +201,35 @@
 	// loads, null when there is none (a level that is not open) or it failed (the usage line
 	// offers Try again).
 	const shown = $derived(plan.error ? null : plan.current);
+	/** The plan's topics of the practice subject, for the unseen counts in the Topic picker */
+	const planTopics = $derived(
+		practice ? shown?.subjects.find((s) => s.slug === subject)?.topics : undefined
+	);
+	const unseenIn = (slug: string) => planTopics?.find((t) => t.slug === slug)?.unseen;
+
+	const topicOptions = $derived([
+		{ value: '', label: 'All topics' },
+		...(examSubjects.find((s) => s.slug === subject)?.topics ?? []).map((t) => {
+			const unseen = unseenIn(t.slug);
+			return {
+				value: t.slug,
+				label:
+					unseen === undefined
+						? t.name
+						: unseen === 0
+							? `${t.name} · all seen`
+							: `${t.name} · ${num(unseen)} new`
+			};
+		})
+	]);
+
+	const noun = $derived(practice ? 'practice' : 'exam');
 
 	const listNames = (names: string[]) =>
 		names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 
 	// Tell the student before they start when the exam brings back questions they have seen, or
-	// comes out shorter than they asked because a subject has too few questions.
+	// comes out shorter than they asked because a subject (or the practice topic) has too few.
 	const notice = $derived.by(() => {
 		if (!shown || (shown.repeats === 0 && shown.shortBy === 0)) return null;
 		const several = shown.subjects.length > 1;
@@ -114,28 +239,30 @@
 			lines.push(
 				several
 					? `You've already answered most of our ${listNames(repeating)} questions. This exam repeats ${num(shown.repeats)} of them, starting with the ones you saw longest ago.`
-					: `You've answered most of the ${repeating[0]} questions we have. ${num(shown.repeats)} of these ${num(shown.total)} are repeats, starting with the ones you saw longest ago.`
+					: `You've answered most of the ${topicInfo?.name ?? repeating[0]} questions we have. ${num(shown.repeats)} of these ${num(shown.total)} are repeats, starting with the ones you saw longest ago.`
 			);
 		}
 		for (const s of shown.subjects.filter((s) => s.shortBy > 0)) {
-			const name = subjectName(s.slug);
+			const name = topicInfo?.name ?? subjectName(s.slug);
 			const requested = s.total + s.shortBy;
 			lines.push(
 				several
 					? `${name} only has ${num(s.total)} questions right now, so it gets ${num(s.total)} in this exam, not ${num(requested)}.`
-					: `${name} only has ${num(s.total)} questions right now, so this exam has ${num(s.total)} questions, not ${num(requested)}.`
+					: `${name} only has ${num(s.total)} questions right now, so this ${noun} has ${num(s.total)} questions, not ${num(requested)}.`
 			);
 		}
 		return {
-			title: shown.repeats > 0 ? 'Some questions will be repeats' : 'This exam has fewer questions',
+			title:
+				shown.repeats > 0 ? 'Some questions will be repeats' : `This ${noun} has fewer questions`,
 			text: lines.join(' ')
 		};
 	});
 
-	// Topics that get extra questions, from the weak-topic split.
+	// Topics that get extra questions, from the weak-topic split. A one-topic practice has no split.
 	const extra = $derived.by(() => {
+		if (topicInfo) return [];
 		const subjects = plan.current?.subjects ?? [];
-		if (type === 'subject') {
+		if (examType === 'subject') {
 			return (subjects[0]?.topics ?? [])
 				.toSorted((a, b) => b.count - a.count)
 				.map((t) => ({ name: t.name, count: t.count, subject }));
@@ -158,10 +285,15 @@
 			? `${levelInfo?.name ?? LEVELS[level].name} questions are coming soon. Pick another level for now.`
 			: pending
 				? 'Continue or discard your exam in progress first.'
-				: over
-					? `This exam needs ${num(total)} questions, but you have ${num(left)} left today. Pick fewer questions, or come back tomorrow.`
-					: ''
+				: practice && shown?.total === 0
+					? topicInfo
+						? 'There are no questions for this topic yet. Pick another topic.'
+						: 'There are no questions for this subject yet. Pick another subject.'
+					: over
+						? `This ${noun} needs ${num(total)} questions, but you have ${num(left)} left today. Pick fewer questions, or come back tomorrow.`
+						: ''
 	);
+	const startLabel = $derived(practice ? 'Start practice' : 'Start exam');
 
 	async function start() {
 		startError = '';
@@ -172,11 +304,8 @@
 		starting = true;
 		try {
 			const created = await createExam({
-				level,
-				type,
-				subject: type === 'subject' ? subject : undefined,
-				perSubject: count,
-				timed,
+				...choice,
+				timed: practice ? false : timed,
 				turnstileToken: token
 			});
 			refreshMe().catch(() => {});
@@ -190,7 +319,7 @@
 				if (error.code === 'daily_limit') plan.retry();
 				startError = error.message;
 			} else {
-				startError = 'We could not start the exam. Check your connection, then try again.';
+				startError = `We could not start the ${noun}. Check your connection, then try again.`;
 			}
 		}
 	}
@@ -222,7 +351,31 @@
 	<title>New exam · Oplan Aral</title>
 </svelte:head>
 
-<PageHeader title={data.head.title} description={data.head.description} />
+<PageHeader
+	title={practice ? 'New practice' : data.head.title}
+	description={data.head.description}
+/>
+
+{#snippet subjectPicker()}
+	<RadioGroup.Root
+		bind:value={() => subject, (v) => pickSubject(v as SubjectSlug)}
+		class="grid grid-cols-1 gap-2 @md:grid-cols-2"
+	>
+		{#each examSubjects as s (s.slug)}
+			<Field.Label for="subject-{s.slug}" class="has-[>[data-slot=field]]:rounded-2xl">
+				<Field.Field orientation="horizontal" class="min-h-12 px-3.5! py-3!">
+					<Field.Content>
+						<Field.Title>
+							<span class="size-2 rounded-full" style:background={SUBJECTS[s.slug].color}></span>
+							{s.name}
+						</Field.Title>
+					</Field.Content>
+					<RadioGroup.Item value={s.slug} id="subject-{s.slug}" aria-label={s.name} />
+				</Field.Field>
+			</Field.Label>
+		{/each}
+	</RadioGroup.Root>
+{/snippet}
 
 {#if !runningChecked}
 	<!-- Skeleton in the shape of the form and its summary, as the auth gate draws them -->
@@ -276,6 +429,29 @@
 	     only the summary beside it reveals. (A hidden-then-revealed form pushed LCP to 4.3s on a slow phone.) -->
 		<Panel class="md:col-span-2 lg:col-span-8">
 			<Field.Group class="gap-7">
+				<!-- Mode -->
+				<Field.Set>
+					<Field.Legend>Mode</Field.Legend>
+					<Field.Description>
+						{#if practice}
+							No timer. Check each answer as you go to see if it's right, and why.
+						{:else}
+							Timed like the real test. You see the answers after you submit.
+						{/if}
+					</Field.Description>
+					<Segmented
+						label="Mode"
+						bind:value={mode}
+						onchange={pickMode}
+						stretch
+						class="max-w-sm"
+						options={[
+							{ value: 'mock', label: 'Mock exam' },
+							{ value: 'practice', label: 'Practice' }
+						]}
+					/>
+				</Field.Set>
+
 				<!-- Exam -->
 				<Field.Set>
 					<Field.Legend>Exam</Field.Legend>
@@ -316,64 +492,95 @@
 					{/if}
 				</Field.Set>
 
-				<!-- Type -->
-				<Field.Set>
-					<Field.Legend>Type</Field.Legend>
-					<Field.Description>
-						A full exam has every subject. One subject is shorter, and still counts toward your weak
-						topics.
-					</Field.Description>
-					<Segmented
-						label="Exam type"
-						bind:value={type}
-						stretch
-						class="max-w-sm"
-						options={[
-							{ value: 'full', label: 'Full exam' },
-							{ value: 'subject', label: 'One subject' }
-						]}
-					/>
-					{#if type === 'subject'}
-						<RadioGroup.Root bind:value={subject} class="grid grid-cols-1 gap-2 @md:grid-cols-2">
-							{#each examSubjects as s (s.slug)}
-								<Field.Label for="subject-{s.slug}" class="has-[>[data-slot=field]]:rounded-2xl">
-									<Field.Field orientation="horizontal" class="min-h-12 px-3.5! py-3!">
-										<Field.Content>
-											<Field.Title>
-												<span class="size-2 rounded-full" style:background={SUBJECTS[s.slug].color}
-												></span>
-												{s.name}
-											</Field.Title>
-										</Field.Content>
-										<RadioGroup.Item value={s.slug} id="subject-{s.slug}" aria-label={s.name} />
-									</Field.Field>
-								</Field.Label>
-							{/each}
+				{#if practice}
+					<!-- Questions from -->
+					<Field.Set>
+						<Field.Legend>Questions from</Field.Legend>
+						<RadioGroup.Root bind:value={source} class="grid gap-2.5 @md:grid-cols-2">
+							<Field.Label for="source-fresh" class="has-[>[data-slot=field]]:rounded-2xl">
+								<Field.Field orientation="horizontal" class="min-h-16 p-3.5!">
+									<Field.Content>
+										<Field.Title>New questions</Field.Title>
+										<Field.Description class="text-xs">
+											From one subject or one topic. Questions you haven't seen come first.
+										</Field.Description>
+									</Field.Content>
+									<RadioGroup.Item value="fresh" id="source-fresh" aria-label="New questions" />
+								</Field.Field>
+							</Field.Label>
 						</RadioGroup.Root>
-					{/if}
-				</Field.Set>
+					</Field.Set>
+
+					<!-- Subject and topic -->
+					<Field.Set>
+						<Field.Legend>Subject</Field.Legend>
+						{@render subjectPicker()}
+						{#if source === 'fresh'}
+							<Field.Field class="max-w-md">
+								<Field.Label for="topic">Topic</Field.Label>
+								<NativeSelect
+									id="topic"
+									label="Topic"
+									variant="field"
+									options={topicOptions}
+									bind:value={topic}
+									class="w-full"
+								/>
+							</Field.Field>
+						{/if}
+					</Field.Set>
+				{:else}
+					<!-- Type -->
+					<Field.Set>
+						<Field.Legend>Type</Field.Legend>
+						<Field.Description>
+							A full exam has every subject. One subject is shorter, and still counts toward your
+							weak topics.
+						</Field.Description>
+						<Segmented
+							label="Exam type"
+							bind:value={type}
+							stretch
+							class="max-w-sm"
+							options={[
+								{ value: 'full', label: 'Full exam' },
+								{ value: 'subject', label: 'One subject' }
+							]}
+						/>
+						{#if type === 'subject'}
+							{@render subjectPicker()}
+						{/if}
+					</Field.Set>
+				{/if}
 
 				<!-- Count -->
 				<Field.Set>
-					<Field.Legend>{type === 'full' ? 'Questions per subject' : 'Questions'}</Field.Legend>
+					<Field.Legend>{examType === 'full' ? 'Questions per subject' : 'Questions'}</Field.Legend>
 					<Field.Description>
-						Your default is {account.me?.settings.defaultCount ?? 60}. You can change it in
-						<a href={resolve('app/settings')}>Settings</a>.
+						{#if practice}
+							Practice has 10, 20 or 30 questions.
+						{:else}
+							Your default is {account.me?.settings.defaultCount ?? 60}. You can change it in
+							<a href={resolve('app/settings')}>Settings</a>.
+						{/if}
 					</Field.Description>
 					<Segmented
-						label={type === 'full' ? 'Questions per subject' : 'Questions'}
+						label={examType === 'full' ? 'Questions per subject' : 'Questions'}
 						bind:value={count}
-						onchange={() => (touched.count = true)}
+						onchange={pickCount}
 						stretch
 						class="max-w-md"
-						options={counts.map((n) => ({ value: n, label: String(n) }))}
+						options={(practice ? PRACTICE_COUNTS : counts).map((n) => ({
+							value: n,
+							label: String(n)
+						}))}
 					/>
 					{#if extra.length}
 						<div class="rounded-2xl bg-muted p-3.5 text-sm">
 							<p class="text-muted-foreground">
 								Half of each subject's questions are spread evenly across its topics. The other half
 								go to topics you missed more in your last exam.
-								{type === 'full' ? 'These get the most:' : 'This time:'}
+								{examType === 'full' ? 'These get the most:' : 'This time:'}
 							</p>
 							<ul class="mt-2.5 flex flex-col gap-1.5">
 								{#each extra as t (t.name)}
@@ -393,63 +600,99 @@
 					{/if}
 				</Field.Set>
 
-				<!-- Time limit -->
-				<Field.Field orientation="horizontal" class="rounded-2xl bg-muted p-3.5">
-					<Field.Content>
-						<Field.Label for="timer" id="timer-label">Time limit</Field.Label>
-						<Field.Description class="text-xs">
-							{#if timed}
-								{minutesEach} minutes for each subject. You can turn it off during the exam.
-							{:else}
-								No time limit. Practice at your own pace.
-							{/if}
-						</Field.Description>
-					</Field.Content>
-					<Switch
-						id="timer"
-						aria-labelledby="timer-label"
-						bind:checked={timed}
-						onCheckedChange={() => (touched.timed = true)}
-					/>
-				</Field.Field>
+				{#if !practice}
+					<!-- Time limit (practice has none) -->
+					<Field.Field orientation="horizontal" class="rounded-2xl bg-muted p-3.5">
+						<Field.Content>
+							<Field.Label for="timer" id="timer-label">Time limit</Field.Label>
+							<Field.Description class="text-xs">
+								{#if timed}
+									{minutesEach} minutes for each subject. You can turn it off during the exam.
+								{:else}
+									No time limit. Practice at your own pace.
+								{/if}
+							</Field.Description>
+						</Field.Content>
+						<Switch
+							id="timer"
+							aria-labelledby="timer-label"
+							bind:checked={timed}
+							onCheckedChange={() => (touched.timed = true)}
+						/>
+					</Field.Field>
+				{/if}
 			</Field.Group>
 		</Panel>
 
 		<!-- Summary and start -->
 		<Panel
-			title="Your exam"
+			title={practice ? 'Your practice' : 'Your exam'}
 			i={2}
 			class="md:col-span-2 lg:sticky lg:top-0 lg:col-span-4 lg:self-start"
 		>
 			<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-				<dt class="text-muted-foreground">Exam</dt>
-				<dd class="text-right font-medium">
-					{LEVELS[level].short}, {type === 'full' ? 'full' : subjectName(subject)}
-				</dd>
-				<dt class="text-muted-foreground">Questions</dt>
-				<dd class="text-right font-medium tabular">
-					{#if type === 'full' && total === count * subjectCount}{subjectCount} × {count} = {num(
-							total
-						)}{:else}{num(total)}{/if}
-				</dd>
-				<dt class="text-muted-foreground">Time</dt>
-				<dd class="text-right font-medium tabular">{timed ? `${minutes} minutes` : 'No limit'}</dd>
+				{#if practice}
+					<dt class="text-muted-foreground">Mode</dt>
+					<dd class="text-right font-medium">Practice</dd>
+					<dt class="text-muted-foreground">Subject</dt>
+					<dd class="text-right font-medium">
+						{subjectName(subject)}{topicInfo ? `, ${topicInfo.name}` : ''}
+					</dd>
+					<dt class="text-muted-foreground">Questions</dt>
+					<dd class="text-right font-medium tabular">{num(total)}</dd>
+					<dt class="text-muted-foreground">Timer</dt>
+					<dd class="text-right font-medium">None</dd>
+				{:else}
+					<dt class="text-muted-foreground">Exam</dt>
+					<dd class="text-right font-medium">
+						{LEVELS[level].short}, {type === 'full' ? 'full' : subjectName(subject)}
+					</dd>
+					<dt class="text-muted-foreground">Questions</dt>
+					<dd class="text-right font-medium tabular">
+						{#if type === 'full' && total === count * subjectCount}{subjectCount} × {count} = {num(
+								total
+							)}{:else}{num(total)}{/if}
+					</dd>
+					<dt class="text-muted-foreground">Time</dt>
+					<dd class="text-right font-medium tabular">
+						{timed ? `${minutes} minutes` : 'No limit'}
+					</dd>
+				{/if}
 				{#if shown !== null}
 					<dt class="text-muted-foreground">New questions left</dt>
 					<dd class="font-medium">
 						{#if shown}
 							<ul class="flex flex-col items-end gap-1">
-								{#each shown.subjects as s (s.slug)}
-									<li class="flex items-center gap-1.5">
-										<span
-											class="size-2 flex-none rounded-full"
-											style:background={SUBJECTS[s.slug].color}
-											aria-hidden="true"
-										></span>
-										<span class="font-normal text-muted-foreground">{SUBJECTS[s.slug].short}</span>
-										<span class="tabular">{num(s.unseen)}</span>
+								{#if topicInfo}
+									<!-- A one-topic practice: that topic's new questions -->
+									{@const unseen = unseenIn(topicInfo.slug)}
+									<li class="text-right">
+										<span class="font-normal text-muted-foreground">{topicInfo.name}:</span>
+										{#if unseen === undefined}
+											<!-- The plan for this subject is still on its way -->
+											<span
+												class="inline-block h-4 w-8 rounded bg-muted align-middle motion-safe:animate-pulse"
+												aria-hidden="true"
+											></span>
+											<span class="sr-only">Loading</span>
+										{:else}
+											<span class="tabular">{num(unseen)}</span>
+										{/if}
 									</li>
-								{/each}
+								{:else}
+									{#each shown.subjects as s (s.slug)}
+										<li class="flex items-center gap-1.5">
+											<span
+												class="size-2 flex-none rounded-full"
+												style:background={SUBJECTS[s.slug].color}
+												aria-hidden="true"
+											></span>
+											<span class="font-normal text-muted-foreground">{SUBJECTS[s.slug].short}</span
+											>
+											<span class="tabular">{num(s.unseen)}</span>
+										</li>
+									{/each}
+								{/if}
 							</ul>
 						{:else}
 							<div
@@ -508,13 +751,13 @@
 			<div class="mt-5 flex flex-col gap-2">
 				{#if !blocker}
 					<Button onclick={start} disabled={starting} class={cn(pill, 'w-full')}>
-						{starting ? 'Starting your exam…' : 'Start exam'}
+						{starting ? `Starting your ${noun}…` : startLabel}
 						<ArrowRight data-icon="inline-end" />
 					</Button>
 					<p class="text-xs leading-relaxed text-danger empty:hidden" role="status">{startError}</p>
 				{:else}
 					<Button disabled aria-describedby="start-blocker" class={cn(pill, 'w-full')}>
-						Start exam
+						{startLabel}
 						<ArrowRight data-icon="inline-end" />
 					</Button>
 					<p

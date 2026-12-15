@@ -2,8 +2,10 @@
 
 import type {
 	ExamLevel,
+	ExamMode,
 	ExamRecord,
 	ExamType,
+	PracticeSource,
 	QuestionCount,
 	SubjectSlug,
 	Usage
@@ -50,12 +52,25 @@ export interface ExamPlan {
 	charge: number;
 }
 
+/** The sizes a practice session comes in: questions in all, from one subject. */
+export const PRACTICE_COUNTS = [10, 20, 30] as const satisfies readonly QuestionCount[];
+export type PracticeCount = (typeof PRACTICE_COUNTS)[number];
+
 export interface ExamChoice {
 	level: ExamLevel;
 	type: ExamType;
-	/** One-subject exams only */
+	/** One-subject exams only; a practice always has one */
 	subject?: SubjectSlug;
+	/** For practice, the total: 10, 20 or 30 */
 	perSubject: QuestionCount;
+	/** Left out for a mock (the server's default) */
+	mode?: ExamMode;
+	/** Practice only; the server defaults it to 'fresh' */
+	source?: PracticeSource;
+	/** A fresh practice of one topic: the topic's slug */
+	topic?: string;
+	/** A mistakes practice of one exam: the exam's id */
+	fromExam?: string;
 }
 
 export function getPlan(choice: ExamChoice, signal?: AbortSignal): Promise<ExamPlan> {
@@ -87,6 +102,7 @@ export interface ExamPage {
 export interface ExamQuery {
 	status?: 'in-progress' | 'done';
 	type?: ExamType;
+	mode?: ExamMode;
 	level?: ExamLevel;
 	/** 1 to 100, default 20 */
 	limit?: number;
