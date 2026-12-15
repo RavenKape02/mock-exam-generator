@@ -48,8 +48,13 @@ export interface ExamPlan {
 	repeats: number;
 	/** Sum of the subjects' shortfalls */
 	shortBy: number;
-	/** Questions starting this exam takes from today's limit */
+	/** Questions starting this exam takes from today's limit (0 for a mistakes practice) */
 	charge: number;
+	/**
+	 * A mistakes practice only: the mistakes in this scope that can be retried, before the count
+	 * cap. Null for every other exam.
+	 */
+	mistakes: number | null;
 }
 
 /** The sizes a practice session comes in: questions in all, from one subject. */
@@ -59,7 +64,7 @@ export type PracticeCount = (typeof PRACTICE_COUNTS)[number];
 export interface ExamChoice {
 	level: ExamLevel;
 	type: ExamType;
-	/** One-subject exams only; a practice always has one */
+	/** One-subject exams only; a fresh practice always has one */
 	subject?: SubjectSlug;
 	/** For practice, the total: 10, 20 or 30 */
 	perSubject: QuestionCount;
@@ -69,7 +74,10 @@ export interface ExamChoice {
 	source?: PracticeSource;
 	/** A fresh practice of one topic: the topic's slug */
 	topic?: string;
-	/** A mistakes practice of one exam: the exam's id */
+	/**
+	 * A mistakes practice of one done exam: the exam's id. Its subjects are that exam's sections
+	 * (type 'full'), or the one subject named (type 'subject').
+	 */
 	fromExam?: string;
 }
 

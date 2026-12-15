@@ -7,6 +7,7 @@
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import Printer from '@lucide/svelte/icons/printer';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import CountUp from '#lib/components/common/CountUp.svelte';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import BarList from '#lib/components/data-viz/BarList.svelte';
@@ -17,7 +18,7 @@
 	import { longDate, percent, shortDate, timeUsed } from '#lib/components/student/format.js';
 	import { cardLink, pill } from '#lib/components/student/styles.js';
 	import type { ExamDetail } from '#lib/api/results.js';
-	import { examScore, examTitle, weakTopics } from '#lib/data/exams.js';
+	import { examScore, examTitle, mistakesPracticeHref, weakTopics } from '#lib/data/exams.js';
 	import { SUBJECTS } from '#lib/data/subjects.js';
 	import { topicName } from '#lib/data/topics.js';
 	import { cn } from '#lib/utils.js';
@@ -35,6 +36,8 @@
 	const answered = $derived(Math.max(exam.answered ?? score.total, score.correct));
 	const wrong = $derived(answered - score.correct);
 	const blank = $derived(Math.max(score.total - answered, 0));
+	/** Wrong and blank together: what "Retry mistakes" practises again */
+	const mistakes = $derived(score.total - score.correct);
 
 	/** The exam of the same kind just before this one, to show the change. */
 	const previous = $derived(exam.previous);
@@ -247,6 +250,14 @@
 				New exam
 				<ArrowRight data-icon="inline-end" />
 			</Button>
+			{#if mistakes > 0}
+				<!-- A practice of this exam's wrong and blank answers; it doesn't use the daily limit -->
+				<Button href={mistakesPracticeHref(exam.level, id)} variant="secondary" class={pill}>
+					<RotateCcw data-icon="inline-start" />
+					Retry {mistakes}
+					{mistakes === 1 ? 'mistake' : 'mistakes'}
+				</Button>
+			{/if}
 			<a href={resolve('app/progress')} class={cn(cardLink, 'mr-0 px-3')}>See progress</a>
 			<a href={resolve('app')} class={cn(cardLink, 'mr-0 px-3')}>Dashboard</a>
 		</div>

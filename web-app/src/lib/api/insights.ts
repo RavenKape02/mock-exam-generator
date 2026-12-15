@@ -50,6 +50,11 @@ export interface ProgressReport {
 	topics: TopicScore[];
 	/** The four weakest topics */
 	weakest: WeakTopic[];
+	/**
+	 * Questions whose latest answer in a finished exam of the level was wrong or blank, and that
+	 * can be retried now
+	 */
+	mistakes: number;
 }
 
 export function getProgress(level: ExamLevel, signal?: AbortSignal): Promise<ProgressReport> {

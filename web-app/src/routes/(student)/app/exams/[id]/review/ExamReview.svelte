@@ -13,6 +13,7 @@
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import SearchCheck from '@lucide/svelte/icons/search-check';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import Segmented from '#lib/components/common/Segmented.svelte';
 	import ScoreRing from '#lib/components/data-viz/ScoreRing.svelte';
@@ -36,7 +37,7 @@
 	import type { MyReport } from '#lib/api/reports.js';
 	import { OUTCOME_SENTENCES, studentOutcome } from '#lib/data/reports.js';
 	import type ReportDialogComponent from './ReportDialog.svelte';
-	import { examScore, examTitle } from '#lib/data/exams.js';
+	import { examScore, examTitle, mistakesPracticeHref } from '#lib/data/exams.js';
 	import type { Question, SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
 
@@ -308,6 +309,12 @@
 		>
 			<ArrowLeft data-icon="inline-start" /> Back to results
 		</Button>
+		{#if count.wrong + count.blank > 0}
+			<!-- A practice of this exam's wrong and blank answers -->
+			<Button class="h-11 rounded-full px-4" href={mistakesPracticeHref(record.level, examId)}>
+				<RotateCcw data-icon="inline-start" /> Retry mistakes
+			</Button>
+		{/if}
 	{/snippet}
 </PageHeader>
 

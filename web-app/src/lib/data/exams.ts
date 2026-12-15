@@ -1,4 +1,5 @@
-// Small helpers on an exam record from the API: its score, its title and its weakest topics.
+// Small helpers on an exam record from the API: its score, its title, its weakest topics and its
+// mistakes, and the New exam links that practice them.
 
 import { resolve } from '$app/paths';
 import { levelName } from './levels.js';
@@ -48,5 +49,20 @@ export function weakTopics(e: ExamRecord, limit = 4) {
  */
 export function topicPracticeHref(level: ExamLevel, subject: SubjectSlug, topic: string): string {
 	const query = new URLSearchParams({ mode: 'practice', level, subject, topic });
+	return `${resolve('app/exams/new')}?${query}`;
+}
+
+/** An exam's mistakes: the questions graded wrong or left blank. */
+export function examMistakes(e: ExamRecord): number {
+	return e.subjects.reduce((n, s) => n + s.total - s.correct, 0);
+}
+
+/**
+ * New exam, filled in as a practice of the student's mistakes in one level: from one finished
+ * exam with `fromExam`, else from all their exams of the level.
+ */
+export function mistakesPracticeHref(level: ExamLevel, fromExam?: string): string {
+	const query = new URLSearchParams({ mode: 'practice', source: 'mistakes', level });
+	if (fromExam) query.set('fromExam', fromExam);
 	return `${resolve('app/exams/new')}?${query}`;
 }

@@ -1,8 +1,10 @@
 <script lang="ts">
-	// S2 New exam: a mock exam (level, type, question count and timer) or a practice session (one
-	// subject, optionally one topic, 10, 20 or 30 questions, no timer). The API previews the split
-	// and what it costs from today's question limit. Start passes the Turnstile check, creates the
-	// exam and opens it (S3). A student has at most one exam in progress, practice included.
+	// S2 New exam: a mock exam (level, type, question count and timer) or a practice session (10,
+	// 20 or 30 questions, no timer) of new questions from one subject or topic, or of the student's
+	// mistakes (all subjects or one, from all their exams or one). The API previews the split and
+	// what it costs from today's question limit. Start passes the Turnstile check, creates the exam
+	// and opens it (S3). A student has at most one exam in progress, practice included.
+	import { tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -22,7 +24,7 @@
 	import DailyMeter from '#lib/components/student/DailyMeter.svelte';
 	import Panel from '#lib/components/student/Panel.svelte';
 	import TurnstileCheck from '#lib/components/student/TurnstileCheck.svelte';
-	import { num } from '#lib/components/student/format.js';
+	import { num, shortDate } from '#lib/components/student/format.js';
 	import { pill } from '#lib/components/student/styles.js';
 	import { catalog, type CatalogLevel } from '#lib/api/catalog.svelte.js';
 	import { ApiError } from '#lib/api/client.js';
@@ -35,6 +37,7 @@
 		type ExamChoice
 	} from '#lib/api/exams.js';
 	import { resource } from '#lib/api/resource.svelte.js';
+	import { getExam } from '#lib/api/results.js';
 	import { examTitle } from '#lib/data/exams.js';
 	import { SUBJECTS } from '#lib/data/subjects.js';
 	import { LEVELS } from '#lib/data/levels.js';
@@ -61,10 +64,13 @@
 	const PRACTICE_MAX = PRACTICE_COUNTS.at(-1) ?? 30;
 	const forPractice = (n: QuestionCount): QuestionCount => (n > PRACTICE_MAX ? PRACTICE_MAX : n);
 
+	const EXAM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 	/**
 	 * Links to this page can fill it in: `?mode=practice&level=…&subject=…&topic=…` from a weak
-	 * topic. A value this page does not know (an old topic, a closed subject) is dropped without an
-	 * error, and the rest still apply.
+	 * topic, `?mode=practice&source=mistakes&level=…[&fromExam=…]` from Results, Review and
+	 * Progress. A value this page does not know (an old topic, a closed subject) is dropped without
+	 * an error, and the rest still apply.
 	 */
 	function readPrefill(
 		params: { get(name: string): string | null },
@@ -78,10 +84,24 @@
 		const subject = (named ?? all.find((l) => l.slug === fallback))?.subjects.find(
 			(s) => s.slug === params.get('subject')
 		);
-		// Only a practice of new questions keeps to one topic.
-		const fresh = mode === 'practice' && (params.get('source') ?? 'fresh') === 'fresh';
-		const topic = fresh ? subject?.topics.find((t) => t.slug === params.get('topic')) : undefined;
-		return { mode, level: named?.slug, subject: subject?.slug, topic: topic?.slug };
+		const from = params.get('source');
+		const source: PracticeSource | undefined =
+			mode === 'practice' && (from === 'fresh' || from === 'mistakes') ? from : undefined;
+		// Only a practice of new questions keeps to one topic; only a mistakes one comes from an exam.
+		const topic =
+			mode === 'practice' && source !== 'mistakes'
+				? subject?.topics.find((t) => t.slug === params.get('topic'))
+				: undefined;
+		const exam = params.get('fromExam');
+		const fromExam = source === 'mistakes' && exam && EXAM_ID.test(exam) ? exam : undefined;
+		return {
+			mode,
+			level: named?.slug,
+			subject: subject?.slug,
+			topic: topic?.slug,
+			source,
+			fromExam
+		};
 	}
 
 	const prefill = readPrefill(
@@ -95,7 +115,11 @@
 	// A mock link that names a subject opens a one-subject exam.
 	let type = $state<ExamType>(prefill.subject ? 'subject' : 'full');
 	let subject = $state<SubjectSlug>(prefill.subject ?? 'math');
-	let source = $state<PracticeSource>('fresh');
+	let source = $state<PracticeSource>(prefill.source ?? 'fresh');
+	/** The done exam a mistakes practice retries, or null for the mistakes of every exam */
+	let fromExam = $state<string | null>(prefill.fromExam ?? null);
+	/** A mistakes practice of every subject in scope; picking one subject turns it off */
+	let allSubjects = $state(!prefill.subject);
 	/** A topic's slug, or '' for all of the subject's topics */
 	let topic = $state(prefill.topic ?? '');
 	let count = $state<QuestionCount>(prefill.mode === 'practice' ? PRACTICE_MAX : 60);
@@ -104,6 +128,7 @@
 	let mockCount: QuestionCount | null = null;
 
 	const practice = $derived(mode === 'practice');
+	const mistakesRun = $derived(practice && source === 'mistakes');
 
 	// Start from the student's defaults (Settings) once /me arrives, unless they already changed
 	// them. Practice caps the default at 30 and keeps the full default for a switch back to a mock.
@@ -136,17 +161,66 @@
 	function pickLevel(next: ExamLevel) {
 		level = next;
 		studyLevel.current = next;
-		// Topics belong to one level's subject, so a new level starts from all topics.
+		// Topics belong to one level's subject, so a new level starts from all topics. The exam
+		// whose mistakes were picked belongs to the old level.
 		topic = '';
+		fromExam = null;
 		// Keep the subject picker valid: high school has English and Abstract Reasoning instead.
 		const slugs = (levels.find((l) => l.slug === next)?.subjects ?? []).map((s) => s.slug);
 		if (slugs.length && !slugs.includes(subject)) subject = slugs[0];
 	}
 
-	function pickSubject(next: SubjectSlug) {
+	function pickSubject(next: SubjectSlug | 'all') {
+		if (next === 'all') {
+			allSubjects = true;
+			return;
+		}
+		allSubjects = false;
 		if (next !== subject) topic = '';
 		subject = next;
 	}
+
+	// The exam a mistakes practice retries, for the "From your …" line and its subjects. An exam
+	// that is gone or not finished is dropped (the API would not find it either), and one from
+	// another level brings that level along, since its mistakes can only be retried there.
+	const fromRecord = resource(async (signal) => {
+		const id = fromExam;
+		if (!id) return null;
+		try {
+			const exam = await getExam(id, signal);
+			if (exam.status !== 'done') {
+				fromExam = null;
+				return null;
+			}
+			if (exam.level !== level) level = exam.level;
+			return exam;
+		} catch (error) {
+			if (error instanceof ApiError && error.status === 404) {
+				fromExam = null;
+				return null;
+			}
+			throw error;
+		}
+	});
+	const sourceExam = $derived(
+		fromExam && fromRecord.current?.id === fromExam ? fromRecord.current : null
+	);
+
+	/** The subjects a mistakes practice can keep to: the source exam's, else the level's */
+	const pickable = $derived(
+		mistakesRun && sourceExam
+			? examSubjects.filter((s) => sourceExam.subjects.some((e) => e.slug === s.slug))
+			: examSubjects
+	);
+	/** "All subjects" is offered when a mistakes practice has more than one subject to keep to. */
+	const offerAll = $derived(mistakesRun && pickable.length > 1);
+	const wholeScope = $derived(offerAll ? allSubjects : pickable.length === 0);
+	/** The one subject of a practice: the pick, or the first one the source exam has */
+	const practiceSubject = $derived(
+		!mistakesRun || pickable.some((s) => s.slug === subject)
+			? subject
+			: (pickable[0]?.slug ?? subject)
+	);
 
 	// Practice has 10, 20 or 30 questions: a bigger count becomes 30 and comes back for a mock,
 	// unless the student picks another count while practising.
@@ -166,21 +240,45 @@
 	}
 
 	const choice = $derived<ExamChoice>(
-		practice
+		mistakesRun
 			? {
 					level,
-					type: 'subject',
-					subject,
+					type: wholeScope ? 'full' : 'subject',
+					subject: wholeScope ? undefined : practiceSubject,
 					perSubject: count,
 					mode: 'practice',
 					source,
-					topic: topicInfo?.slug
+					fromExam: fromExam ?? undefined
 				}
-			: { level, type, subject: type === 'subject' ? subject : undefined, perSubject: count }
+			: practice
+				? {
+						level,
+						type: 'subject',
+						subject,
+						perSubject: count,
+						mode: 'practice',
+						source,
+						topic: topicInfo?.slug
+					}
+				: { level, type, subject: type === 'subject' ? subject : undefined, perSubject: count }
 	);
 
-	// The split and today's usage, from the same builder that makes the exam.
-	const plan = resource((signal) => (ready ? getPlan(choice, signal) : Promise.resolve(null)));
+	// While the source exam loads, its subjects (and maybe its level) are not known yet.
+	const waiting = $derived(
+		mistakesRun && fromExam !== null && !sourceExam && fromRecord.error === undefined
+	);
+
+	// The split and today's usage, from the same builder that makes the exam. A source exam the API
+	// cannot find (deleted since the link was made) is dropped, and the plan asks again without it.
+	const plan = resource(async (signal) => {
+		if (!ready || waiting) return null;
+		try {
+			return await getPlan(choice, signal);
+		} catch (error) {
+			if (error instanceof ApiError && error.status === 404 && choice.fromExam) fromExam = null;
+			throw error;
+		}
+	});
 	// At most one exam can be in progress: offer to continue or discard it.
 	const running = resource((signal) => listExams({ status: 'in-progress', limit: 1 }, signal));
 	const pending = $derived(running.current?.items[0] ?? null);
@@ -195,7 +293,8 @@
 	const minutes = $derived(plan.current?.minutes ?? minutesEach * subjectCount);
 	const usage = $derived(plan.current?.usage ?? account.me?.usage ?? null);
 	const left = $derived(usage?.left ?? 0);
-	const over = $derived(usage !== null && total > left);
+	// Retrying mistakes is not charged.
+	const over = $derived(!mistakesRun && usage !== null && total > left);
 
 	// The plan behind "New questions left" and the repeats notice: undefined while the first one
 	// loads, null when there is none (a level that is not open) or it failed (the usage line
@@ -231,7 +330,8 @@
 	// Tell the student before they start when the exam brings back questions they have seen, or
 	// comes out shorter than they asked because a subject (or the practice topic) has too few.
 	const notice = $derived.by(() => {
-		if (!shown || (shown.repeats === 0 && shown.shortBy === 0)) return null;
+		// A mistakes practice has no repeats (its questions were all seen) and never runs short.
+		if (mistakesRun || !shown || (shown.repeats === 0 && shown.shortBy === 0)) return null;
 		const several = shown.subjects.length > 1;
 		const lines: string[] = [];
 		if (shown.repeats > 0) {
@@ -260,7 +360,7 @@
 
 	// Topics that get extra questions, from the weak-topic split. A one-topic practice has no split.
 	const extra = $derived.by(() => {
-		if (topicInfo) return [];
+		if (topicInfo || mistakesRun) return [];
 		const subjects = plan.current?.subjects ?? [];
 		if (examType === 'subject') {
 			return (subjects[0]?.topics ?? [])
@@ -275,6 +375,25 @@
 			.slice(0, 3);
 	});
 
+	// The "From your …" line closes with its button, so focus goes back to the My mistakes card.
+	async function useAllExams() {
+		fromExam = null;
+		await tick();
+		document.getElementById('source-mistakes')?.focus();
+	}
+
+	/**
+	 * One exam's mistakes as graded, against those the plan can still offer: fewer when a question
+	 * was taken out of the bank since. Null when nothing is missing.
+	 */
+	const retired = $derived.by(() => {
+		if (!mistakesRun || !sourceExam || !shown || shown.mistakes === null) return null;
+		const graded = sourceExam.subjects
+			.filter((s) => wholeScope || s.slug === practiceSubject)
+			.reduce((n, s) => n + s.total - s.correct, 0);
+		return shown.mistakes < graded ? { servable: shown.mistakes, graded } : null;
+	});
+
 	let check = $state<ReturnType<typeof TurnstileCheck>>();
 	let token = $state<string | null>(null);
 	let starting = $state(false);
@@ -285,13 +404,15 @@
 			? `${levelInfo?.name ?? LEVELS[level].name} questions are coming soon. Pick another level for now.`
 			: pending
 				? 'Continue or discard your exam in progress first.'
-				: practice && shown?.total === 0
-					? topicInfo
-						? 'There are no questions for this topic yet. Pick another topic.'
-						: 'There are no questions for this subject yet. Pick another subject.'
-					: over
-						? `This ${noun} needs ${num(total)} questions, but you have ${num(left)} left today. Pick fewer questions, or come back tomorrow.`
-						: ''
+				: mistakesRun && shown?.mistakes === 0
+					? 'You have no mistakes to retry here. Pick New questions instead.'
+					: practice && !mistakesRun && shown?.total === 0
+						? topicInfo
+							? 'There are no questions for this topic yet. Pick another topic.'
+							: 'There are no questions for this subject yet. Pick another subject.'
+						: over
+							? `This ${noun} needs ${num(total)} questions, but you have ${num(left)} left today. Pick fewer questions, or come back tomorrow.`
+							: ''
 	);
 	const startLabel = $derived(practice ? 'Start practice' : 'Start exam');
 
@@ -317,6 +438,8 @@
 			if (error instanceof ApiError) {
 				if (error.code === 'in_progress') running.retry();
 				if (error.code === 'daily_limit') plan.retry();
+				// The exam whose mistakes were picked is gone: retry every exam's mistakes instead.
+				if (error.status === 404 && choice.fromExam) fromExam = null;
 				startError = error.message;
 			} else {
 				startError = `We could not start the ${noun}. Check your connection, then try again.`;
@@ -358,10 +481,24 @@
 
 {#snippet subjectPicker()}
 	<RadioGroup.Root
-		bind:value={() => subject, (v) => pickSubject(v as SubjectSlug)}
+		bind:value={
+			() => (mistakesRun ? (wholeScope ? 'all' : practiceSubject) : subject),
+			(v) => pickSubject(v as SubjectSlug | 'all')
+		}
 		class="grid grid-cols-1 gap-2 @md:grid-cols-2"
 	>
-		{#each examSubjects as s (s.slug)}
+		{#if offerAll}
+			<!-- A mistakes practice can take every subject in scope at once -->
+			<Field.Label for="subject-all" class="has-[>[data-slot=field]]:rounded-2xl">
+				<Field.Field orientation="horizontal" class="min-h-12 px-3.5! py-3!">
+					<Field.Content>
+						<Field.Title>All subjects</Field.Title>
+					</Field.Content>
+					<RadioGroup.Item value="all" id="subject-all" aria-label="All subjects" />
+				</Field.Field>
+			</Field.Label>
+		{/if}
+		{#each mistakesRun ? pickable : examSubjects as s (s.slug)}
 			<Field.Label for="subject-{s.slug}" class="has-[>[data-slot=field]]:rounded-2xl">
 				<Field.Field orientation="horizontal" class="min-h-12 px-3.5! py-3!">
 					<Field.Content>
@@ -512,7 +649,58 @@
 									<RadioGroup.Item value="fresh" id="source-fresh" aria-label="New questions" />
 								</Field.Field>
 							</Field.Label>
+							<Field.Label for="source-mistakes" class="has-[>[data-slot=field]]:rounded-2xl">
+								<Field.Field orientation="horizontal" class="min-h-16 p-3.5!">
+									<Field.Content>
+										<Field.Title>My mistakes</Field.Title>
+										<Field.Description class="text-xs">
+											{#if !mistakesRun}
+												Questions you got wrong or left blank. Retrying them doesn't use your daily
+												questions.
+											{:else if shown && shown.mistakes !== null}
+												{shown.mistakes === 0
+													? 'No mistakes to retry yet'
+													: `${num(shown.mistakes)} ${shown.mistakes === 1 ? 'question' : 'questions'} you got wrong or left blank`}
+											{:else if plan.error}
+												Questions you got wrong or left blank
+											{:else}
+												<!-- The count is on its way -->
+												<span
+													class="inline-block h-3.5 w-40 max-w-full rounded bg-muted align-middle motion-safe:animate-pulse"
+													aria-hidden="true"
+												></span>
+												<span class="sr-only">Counting your mistakes</span>
+											{/if}
+										</Field.Description>
+									</Field.Content>
+									<RadioGroup.Item value="mistakes" id="source-mistakes" aria-label="My mistakes" />
+								</Field.Field>
+							</Field.Label>
 						</RadioGroup.Root>
+						{#if mistakesRun && fromExam}
+							<!-- One exam's mistakes; the button widens it to every exam of the level -->
+							<div
+								class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl bg-muted py-1.5 pr-1.5 pl-3.5 text-sm"
+							>
+								<p class="min-w-0 py-1.5">
+									{#if sourceExam}
+										From your {examTitle(sourceExam)} on
+										<span class="tabular">{shortDate(sourceExam.date)}</span>
+									{:else if fromRecord.error}
+										From one of your exams
+									{:else}
+										<span
+											class="inline-block h-4 w-56 max-w-full rounded bg-background align-middle motion-safe:animate-pulse"
+											aria-hidden="true"
+										></span>
+										<span class="sr-only">Loading the exam</span>
+									{/if}
+								</p>
+								<Button type="button" variant="ghost" class={pill} onclick={useAllExams}>
+									Use all my exams
+								</Button>
+							</div>
+						{/if}
 					</Field.Set>
 
 					<!-- Subject and topic -->
@@ -559,7 +747,11 @@
 
 				<!-- Count -->
 				<Field.Set>
-					<Field.Legend>{examType === 'full' ? 'Questions per subject' : 'Questions'}</Field.Legend>
+					<Field.Legend
+						>{examType === 'full' && !practice
+							? 'Questions per subject'
+							: 'Questions'}</Field.Legend
+					>
 					<Field.Description>
 						{#if practice}
 							Practice has 10, 20 or 30 questions.
@@ -640,10 +832,19 @@
 					<dd class="text-right font-medium">Practice</dd>
 					<dt class="text-muted-foreground">Subject</dt>
 					<dd class="text-right font-medium">
-						{subjectName(subject)}{topicInfo ? `, ${topicInfo.name}` : ''}
+						{#if mistakesRun}
+							{wholeScope ? 'All subjects' : subjectName(practiceSubject)}
+						{:else}
+							{subjectName(subject)}{topicInfo ? `, ${topicInfo.name}` : ''}
+						{/if}
 					</dd>
 					<dt class="text-muted-foreground">Questions</dt>
-					<dd class="text-right font-medium tabular">{num(total)}</dd>
+					<dd class="text-right font-medium tabular">
+						{num(total)}{#if mistakesRun && shown?.mistakes && total < shown.mistakes}
+							<span class="font-normal text-muted-foreground">
+								of {num(shown.mistakes)} mistakes</span
+							>{/if}
+					</dd>
 					<dt class="text-muted-foreground">Timer</dt>
 					<dd class="text-right font-medium">None</dd>
 				{:else}
@@ -662,7 +863,7 @@
 						{timed ? `${minutes} minutes` : 'No limit'}
 					</dd>
 				{/if}
-				{#if shown !== null}
+				{#if shown !== null && !mistakesRun}
 					<dt class="text-muted-foreground">New questions left</dt>
 					<dd class="font-medium">
 						{#if shown}
@@ -709,6 +910,14 @@
 				{/if}
 			</dl>
 
+			{#if retired}
+				<!-- The exam's graded mistakes include questions taken out of the bank since -->
+				<p class="mt-3 text-xs leading-relaxed text-muted-foreground">
+					{num(retired.servable)} of your {num(retired.graded)} mistakes can be retried. The others were
+					taken out of the question bank.
+				</p>
+			{/if}
+
 			<!-- Always present, so a notice that appears after a change of count or type is announced -->
 			<div aria-live="polite" aria-atomic="true">
 				{#if notice}
@@ -722,7 +931,22 @@
 			</div>
 
 			<div class="mt-5 flex flex-col gap-2.5 border-t pt-4">
-				{#if usage}
+				{#if mistakesRun}
+					{#if plan.error}
+						<p class="text-sm text-muted-foreground">
+							{plan.error instanceof ApiError && plan.error.status < 500
+								? plan.error.message
+								: 'We could not count your mistakes.'}
+							<button
+								type="button"
+								class="font-medium text-foreground underline underline-offset-4"
+								onclick={plan.retry}>Try again</button
+							>
+						</p>
+					{:else}
+						<p class="text-sm">Retrying mistakes doesn't use your daily questions.</p>
+					{/if}
+				{:else if usage}
 					<p class="text-sm" aria-live="polite">
 						This uses <span class={cn('font-semibold tabular', over && 'text-danger')}
 							>{num(total)}</span

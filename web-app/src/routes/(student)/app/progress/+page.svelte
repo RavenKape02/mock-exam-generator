@@ -1,8 +1,9 @@
 <script lang="ts">
 	// S7 Progress for the chosen level: score trend per subject (points open Results), accuracy
-	// per topic across all exams, and the weakest topics.
+	// per topic across all exams, and the weakest topics with a link to retry the level's mistakes.
 	import { resolve } from '$app/paths';
 	import Plus from '@lucide/svelte/icons/plus';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import LoadError from '#lib/components/common/LoadError.svelte';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import Segmented from '#lib/components/common/Segmented.svelte';
@@ -17,6 +18,7 @@
 	import { pill } from '#lib/components/student/styles.js';
 	import { getProgress, type TrendPoint } from '#lib/api/insights.js';
 	import { resource } from '#lib/api/resource.svelte.js';
+	import { mistakesPracticeHref } from '#lib/data/exams.js';
 	import { LEVELS } from '#lib/data/levels.js';
 	import { SUBJECTS } from '#lib/data/subjects.js';
 	import { topicName } from '#lib/data/topics.js';
@@ -203,13 +205,21 @@
 				<p class="mt-3 text-xs leading-relaxed text-muted-foreground">
 					Tap a topic to practice it now. Your next exam also gives these topics more questions.
 				</p>
-				<Button href={resolve('app/exams/new')} variant="secondary" class="{pill} mt-4 w-full">
-					Practice them in a new exam
-				</Button>
 			{:else}
 				<p class="text-sm text-muted-foreground">
 					No weak topics yet. Every topic you've answered is all right so far.
 				</p>
+			{/if}
+			{#if data.mistakes > 0}
+				<!-- Every question whose latest answer in this level was wrong or blank -->
+				<Button href={mistakesPracticeHref(level)} variant="secondary" class="{pill} mt-4 w-full">
+					<RotateCcw data-icon="inline-start" />
+					Retry my mistakes ({data.mistakes})
+				</Button>
+			{:else}
+				<Button href={resolve('app/exams/new')} variant="secondary" class="{pill} mt-4 w-full">
+					Start a new exam
+				</Button>
 			{/if}
 		</Panel>
 
