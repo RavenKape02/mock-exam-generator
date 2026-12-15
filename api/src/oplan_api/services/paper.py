@@ -3,7 +3,9 @@
 Questions are read into ``PaperQuestion``, which has no ``key`` or
 ``explanation`` field, so neither can leak into the response by accident.
 The only keys on a paper are in ``checks``: a practice session's answers the
-student already locked with Check. A mock never runs that query.
+student already locked with Check. A mock never runs that query. Each item's
+``report`` is the student's open report only (``PaperReport``), so an admin's
+note on a closed report never reaches a paper.
 """
 
 from __future__ import annotations
@@ -25,10 +27,12 @@ from oplan_api.schemas.paper import (
     PassageOut,
     Progress,
 )
+from oplan_api.schemas.reports import PaperReport
 from oplan_api.services.check import load_checks
 from oplan_api.services.figures import figure_ref
 from oplan_api.services.progress import writer_state
 from oplan_api.services.records import exam_record, timer_on
+from oplan_api.services.reports import my_reports_for
 
 # Saved in ``exams.progress``; the timer state comes from there too, ``msLeft`` from its column.
 _PROGRESS_KEYS = frozenset({"answers", "flags", "current", "startedSubjects"})
@@ -70,9 +74,9 @@ def _question(
 
 
 def load_paper(session: Session, exam: Exam, settings: Settings) -> Paper:
-    """Build the paper of ``exam`` in four queries (record, sections, items, passages).
+    """Build the paper of ``exam`` in five queries (record, sections, items, passages, reports).
 
-    A practice session takes a fifth, for its checked answers.
+    A practice session takes a sixth, for its checked answers.
     """
     sections = session.execute(
         select(ExamSection.position, ExamSection.minutes, Subject.slug)
@@ -90,9 +94,13 @@ def load_paper(session: Session, exam: Exam, settings: Settings) -> Paper:
         .order_by(ExamItem.position)
     ).all()
 
+    reports = my_reports_for(
+        session, exam.user_id, {question.id for _, question, *_ in rows}, open_only=True
+    )
     items: dict[int, list[PaperItem]] = defaultdict(list)
     passage_ids: set[str] = set()
     for item, question, topic, subject, figure in rows:
+        report = reports.get(question.id)
         if question.passage_id:
             passage_ids.add(question.passage_id)
         items[item.section_position].append(
@@ -101,6 +109,11 @@ def load_paper(session: Session, exam: Exam, settings: Settings) -> Paper:
                 n=item.number,
                 subject=subject,
                 question=_question(question, topic, figure, settings.figures_base_url),
+                report=None
+                if report is None
+                else PaperReport(
+                    reason=report.reason, note=report.note, reported_at=report.reported_at
+                ),
             )
         )
     passages = (

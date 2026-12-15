@@ -1,8 +1,11 @@
-"""Reporting a question from the review of your own submitted exam, and listing your reports.
+"""Reporting a question of your own exam, and listing your reports.
 
-A report names an exam and an item position, never a bank question id, and an
-exam that is missing or belongs to someone else is 404 (``exam_or_404``), so
-neither exam ids nor question ids can be probed.
+A student reports from the review of a submitted exam, or from the question
+itself while the exam is still being taken (a mock or a practice session).
+Only a discarded exam cannot be reported from. A report names an exam and an
+item position, never a bank question id, and an exam that is missing or
+belongs to someone else is 404 (``exam_or_404``), so neither exam ids nor
+question ids can be probed. Nothing a report sends back carries a key.
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ from oplan_api.models import ExamItem
 from oplan_api.rate_limit import ReportRateLimit
 from oplan_api.routers.taking import MAX_POSITION, exam_abandoned, exam_or_404, item_not_found
 from oplan_api.schemas.reports import MyReport, MyReportList, ReportIn
+from oplan_api.services.check import is_checked
 from oplan_api.services.reports import my_report_list, save_report
 
 router = APIRouter(tags=["reports"])
@@ -29,7 +33,8 @@ router = APIRouter(tags=["reports"])
     dependencies=[ReportRateLimit],
     responses={
         404: {"description": "Not your exam, or no item at that position"},
-        409: {"description": "The exam is not submitted (exam_not_done / exam_abandoned)"},
+        409: {"description": "The exam was discarded (exam_abandoned)"},
+        422: {"description": "The answer key is reported before the student has seen it"},
     },
 )
 def report_item(
@@ -39,20 +44,27 @@ def report_item(
     user: CurrentUser,
     db: DbSession,
 ) -> MyReport:
-    """Report that question ``index`` (0-based, as in the review) is wrong or unclear.
+    """Report that question ``index`` (0-based, as on the paper) is wrong or unclear.
 
-    Only a submitted exam can be reported from, since only then has the student
-    seen the key. Reporting the same question again, from this exam or another,
-    changes the reason and note of the open report instead of adding one.
+    A submitted exam or one still being taken can be reported from; a
+    discarded one cannot. While the exam is being taken the student has not
+    seen the key, so ``answer_key_wrong`` is refused there unless the item is
+    a practice question already locked with Check. Reporting the same question
+    again, from this exam or another, changes the reason and note of the open
+    report instead of adding one.
     """
     exam = exam_or_404(db, user.clerk_id, exam_id)
     if exam.status == "abandoned":
         raise exam_abandoned()
-    if exam.status != "done":
-        raise AppError(409, "exam_not_done", "Submit this exam before you report a question.")
     item = db.get(ExamItem, (exam.id, index))
     if item is None:
         raise item_not_found()
+    if (
+        report.reason == "answer_key_wrong"
+        and exam.status != "done"
+        and not is_checked(db, exam, index)
+    ):
+        raise AppError(422, "validation", "You can report the answer key once you've seen it.")
     try:
         saved = save_report(db, user.clerk_id, item, report)
         db.commit()

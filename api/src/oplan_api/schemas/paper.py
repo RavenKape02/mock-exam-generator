@@ -16,6 +16,7 @@ from oplan_api.schemas.check import CheckResult
 from oplan_api.schemas.common import FigureRef, OptionLabel
 from oplan_api.schemas.exam_record import ExamRecord
 from oplan_api.schemas.exams import SubjectSlug
+from oplan_api.schemas.reports import PaperReport
 
 # The language of a question's stem and options; the web app sets ``lang`` from it.
 QuestionLanguage = Literal["en", "fil"]
@@ -53,12 +54,17 @@ class PaperQuestion(ApiModel):
 
 
 class PaperItem(ApiModel):
-    """One numbered question. ``index`` is its 0-based position, ``n`` the number shown."""
+    """One numbered question. ``index`` is its 0-based position, ``n`` the number shown.
+
+    ``report`` is the student's open report on the question (made from this
+    exam or an earlier one), else null. A closed report is never sent here.
+    """
 
     index: int
     n: int
     subject: SubjectSlug
     question: PaperQuestion
+    report: PaperReport | None
 
 
 class PaperSection(ApiModel):

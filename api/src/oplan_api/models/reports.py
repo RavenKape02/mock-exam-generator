@@ -35,7 +35,14 @@ _STATUSES_SQL = ", ".join(f"'{status}'" for status in REPORT_STATUSES)
 
 
 class QuestionReport(Base):
-    """One student's report on a question of their own submitted exam.
+    """One student's report on a question of their own exam.
+
+    A report is made from the review of a submitted exam, or during a mock or
+    practice session still being taken (never from a discarded one). While the
+    exam is being taken, ``answer_key_wrong`` is accepted only for a practice
+    item already locked with Check, since only then has the student seen the
+    key. A report made during an exam that is later discarded keeps its item
+    link, as exams are not deleted on discard.
 
     ``exam_id`` and ``position`` name the exam item it came from; the report is
     about that item's ``question_id``. A student has at most one open report
@@ -45,7 +52,8 @@ class QuestionReport(Base):
     never changes the question; an admin edits it separately.
 
     The reporter sees their latest report on each question, open or closed,
-    on the review and in "Your reports". ``resolution_note`` is shown to them
+    on the review and in "Your reports". The exam paper shows only their open
+    report, as reason, note and date (``PaperReport``). ``resolution_note`` is shown to them
     only when ``note_shown`` is true (set when an admin closes the report with
     a note; older notes were written for admins only) and the report's own exam
     is done, so a note never reaches an exam still being taken. ``fixed`` says

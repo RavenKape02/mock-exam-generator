@@ -9,8 +9,9 @@ from sqlalchemy.orm import Session
 
 from oplan_api.models import Answer, User
 from oplan_api.services.timeutil import utc_now
-from tests.factories import make_user
+from tests.factories import make_user, seeded_subject
 from tests.papers import EXPLANATION, paper_exam
+from tests.reports_factory import done_exam_of, done_paper, exam_of, make_report
 from tests.tokens import TokenFactory
 
 USER = "user_paper1"
@@ -189,6 +190,67 @@ def test_a_practice_paper_sends_keys_only_for_checked_items(
     assert not set(walk_keys(rest)) & {"key", "explanation"}
     assert EXPLANATION not in str(rest)
     assert body["progress"]["timerOn"] is False
+
+
+def paper_items(body: dict) -> list[dict]:
+    return [item for section in body["sections"] for item in section["items"]]
+
+
+def test_each_item_carries_the_students_open_report_and_still_no_key(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    built = paper_exam(db_session, user)
+    science = seeded_subject(db_session, slug="science")
+    # One report from this exam, and one still open from an earlier exam with the same question.
+    make_report(db_session, user, built, 1, reason="answer_key_wrong", note="Should be C")
+    earlier = done_exam_of(db_session, user, science, [built.questions[3]])
+    make_report(db_session, user, earlier, 0, reason="figure_problem")
+    # Another student's report on a question of this paper is never shown.
+    other = make_user(db_session, clerk_id="user_paper2")
+    make_report(db_session, other, exam_of(db_session, other, science, [built.questions[2]]))
+
+    response = get_paper(auth_client, tokens, built.exam.id)
+
+    assert response.status_code == 200, response.json()
+    reports = [item["report"] for item in paper_items(response.json())]
+    assert (reports[0], reports[2], reports[4]) == (None, None, None)
+    assert set(reports[1]) == {"reason", "note", "reportedAt"}
+    assert (reports[1]["reason"], reports[1]["note"]) == ("answer_key_wrong", "Should be C")
+    assert (reports[3]["reason"], reports[3]["note"]) == ("figure_problem", None)
+    keys = set(walk_keys(response.json()))
+    assert not keys & {"key", "explanation", "resolutionNote", "closedAt", "fixed"}
+    assert EXPLANATION not in response.text
+
+
+def test_a_closed_report_with_a_note_never_reaches_a_mock_paper(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    # Exam A: the question is reported and resolved with a note written for the student.
+    first = done_paper(db_session, user)
+    make_report(
+        db_session,
+        user,
+        first,
+        0,
+        reason="answer_key_wrong",
+        status="resolved",
+        fixed=True,
+        resolved_at=utc_now(),
+        resolved_by="user_admin1",
+        resolution_note="Key changed to C",
+        note_shown=True,
+    )
+    # Mock B, in progress, repeats that question.
+    math = seeded_subject(db_session, slug="math")
+    second = exam_of(db_session, user, math, first.questions[:2])
+
+    response = get_paper(auth_client, tokens, second.exam.id)
+
+    assert response.status_code == 200, response.json()
+    items = paper_items(response.json())
+    assert [item["report"] for item in items] == [None, None]
+    assert not set(walk_keys(items)) & {"resolutionNote", "status", "closedAt", "fixed"}
+    assert "Key changed to C" not in response.text
 
 
 def test_saved_progress_comes_back(

@@ -21,7 +21,11 @@ ReportNote = Annotated[str, StringConstraints(strip_whitespace=True, max_length=
 
 
 class ReportIn(ApiModel):
-    """Report one item of your own submitted exam. A second report changes the open one."""
+    """Report one item of your own exam. A second report changes the open one.
+
+    ``answer_key_wrong`` needs the key seen: a submitted exam, or a checked
+    practice item (the router refuses it otherwise).
+    """
 
     reason: ReportReason
     note: ReportNote | None = None
@@ -51,6 +55,20 @@ class MyReport(ApiModel):
     fixed: bool
     closed_at: dt.datetime | None
     resolution_note: str | None
+
+
+class PaperReport(ApiModel):
+    """The caller's open report on a question, as the exam paper shows it.
+
+    Only what the student wrote and when. It never carries ``status``,
+    ``closedAt`` or ``resolutionNote``: a question reported and closed in an
+    earlier exam can come back in a new one, and an admin's note such as "Key
+    changed to C" must not reach a paper that is still being answered.
+    """
+
+    reason: ReportReason
+    note: str | None
+    reported_at: dt.datetime
 
 
 class MyReportRow(MyReport):

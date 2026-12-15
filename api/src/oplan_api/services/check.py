@@ -89,6 +89,23 @@ def check_item(session: Session, exam: Exam, index: int, chosen: str, now: datet
     )
 
 
+def is_checked(session: Session, exam: Exam, index: int) -> bool:
+    """Whether item ``index`` of ``exam`` was locked with Check, so the student has seen its key.
+
+    Only a practice session has checked items; a mock never runs the query.
+    """
+    if exam.mode != "practice":
+        return False
+    return (
+        session.scalar(
+            select(Answer.checked_at.is_not(None)).where(
+                Answer.exam_id == exam.id, Answer.position == index
+            )
+        )
+        is True
+    )
+
+
 def load_checks(session: Session, exam: Exam) -> list[CheckResult]:
     """The checked answers of an in-progress practice exam, in exam order.
 
