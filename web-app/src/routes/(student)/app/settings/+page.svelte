@@ -383,8 +383,13 @@
 		<p id="download-help" class="mt-3 text-sm text-muted-foreground">
 			Download a file with your exams, answers, scores and daily use.
 		</p>
-		<p class="text-sm wrap-anywhere text-foreground not-empty:mt-2" role="status">
-			{#if download === 'done'}Downloaded {downloadedFile}.{/if}
+		<p class="text-sm wrap-anywhere text-foreground" role="status">
+			{#if download === 'preparing'}
+				<!-- Heard, not shown: the button says it, but screen readers may skip its new name -->
+				<span class="sr-only">Preparing your file…</span>
+			{:else if download === 'done'}
+				<span class="mt-2 block">Downloaded {downloadedFile}.</span>
+			{/if}
 		</p>
 		{#if download === 'error'}
 			<p class="mt-2 text-sm text-destructive" role="alert">{downloadError}</p>
