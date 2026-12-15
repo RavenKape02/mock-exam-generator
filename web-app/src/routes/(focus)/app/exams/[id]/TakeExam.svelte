@@ -387,6 +387,8 @@
 				error instanceof ApiError
 					? error.message
 					: 'Something went wrong. Your answers are still here, so try again.';
+			// The dialog can't be closed while submitting, but never let a later path hide the error.
+			if (reason === 'submit' && !submitOpen) submitOpen = true;
 		}
 	}
 
@@ -830,6 +832,7 @@
 <!-- D1 Submit -->
 <Modal
 	bind:open={submitOpen}
+	dismissable={submitState !== 'submitting'}
 	title="Submit your exam?"
 	description={unanswered
 		? `You have ${unanswered} unanswered question${unanswered === 1 ? '' : 's'}. Once you submit, you can't change your answers.`
