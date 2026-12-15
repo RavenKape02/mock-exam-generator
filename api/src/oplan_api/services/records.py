@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from oplan_api.models import (
     Answer,
     Exam,
+    ExamSection,
     ExamSubjectScore,
     ExamTopicResult,
     Level,
@@ -87,11 +88,38 @@ def _answered_counts(session: Session, exam_ids: list[Any]) -> dict[Any, int]:
     return {exam_id: count for exam_id, count in rows}
 
 
+def _minutes(session: Session, exam_ids: list[Any]) -> dict[Any, int]:
+    """Time allowed per exam: the sum of its section minutes."""
+    rows = session.execute(
+        select(ExamSection.exam_id, func.sum(ExamSection.minutes))
+        .where(ExamSection.exam_id.in_(exam_ids))
+        .group_by(ExamSection.exam_id)
+    )
+    return {exam_id: int(total) for exam_id, total in rows}
+
+
+def timed_throughout(exam: Exam) -> bool:
+    """Whether the exam started timed and its time limit held to the end."""
+    return exam.timed and not exam.timer_interrupted
+
+
+def ms_used(exam: Exam, minutes: int) -> int | None:
+    """Time a done exam took, from its time left at submit, when that time can be trusted.
+
+    Null while in progress, for an exam not timed throughout, and when no time left
+    was recorded. Practice sessions are never timed, so they are null too. The time
+    left at submit is already capped at the exam's time, so this is never below 0.
+    """
+    if exam.status != "done" or not timed_throughout(exam) or exam.ms_left is None:
+        return None
+    return max(0, minutes * 60_000 - exam.ms_left)
+
+
 def exam_records(session: Session, exams: Sequence[Exam], tz: ZoneInfo) -> list[ExamRecord]:
     """One ``ExamRecord`` per exam, in the given order. Abandoned exams are not allowed.
 
-    It runs five small queries whatever the number of exams: levels,
-    subjects, subject scores, topic results and answered counts.
+    It runs six small queries whatever the number of exams: levels, subjects,
+    minutes allowed, subject scores, topic results and answered counts.
     """
     if not exams:
         return []
@@ -101,6 +129,7 @@ def exam_records(session: Session, exams: Sequence[Exam], tz: ZoneInfo) -> list[
     subjects = {
         subject_id: slug for subject_id, slug in session.execute(select(Subject.id, Subject.slug))
     }
+    minutes = _minutes(session, [exam.id for exam in exams])
     done_ids = [exam.id for exam in exams if exam.status == "done"]
     subject_scores = _subject_scores(session, done_ids) if done_ids else {}
     topic_scores = _topic_scores(session, done_ids) if done_ids else {}
@@ -109,6 +138,7 @@ def exam_records(session: Session, exams: Sequence[Exam], tz: ZoneInfo) -> list[
     records = []
     for exam in exams:
         in_progress = exam.status == "in_progress"
+        allowed = minutes.get(exam.id, 0)
         records.append(
             ExamRecord(
                 id=exam.id,
@@ -118,6 +148,8 @@ def exam_records(session: Session, exams: Sequence[Exam], tz: ZoneInfo) -> list[
                 per_subject=exam.per_subject,
                 question_count=exam.question_count,
                 timed=exam.timed,
+                timed_throughout=timed_throughout(exam),
+                minutes=allowed,
                 status=WIRE_STATUS[exam.status],
                 created_at=exam.created_at,
                 submitted_at=exam.submitted_at,
@@ -128,6 +160,7 @@ def exam_records(session: Session, exams: Sequence[Exam], tz: ZoneInfo) -> list[
                     answered_count(exam.progress) if in_progress else answered.get(exam.id, 0)
                 ),
                 ms_left=exam.ms_left if in_progress and timer_on(exam) else None,
+                ms_used=ms_used(exam, allowed),
             )
         )
     return records

@@ -145,6 +145,42 @@ def test_an_exam_with_the_timer_off_has_no_time_left(
     assert record["answered"] == 0
 
 
+def test_records_carry_time_allowed_time_used_and_whether_the_limit_held(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    math = seeded_subject(db_session, slug="math")
+    science = seeded_subject(db_session, slug="science")
+    held = done_exam(db_session, user, LATE_UTC - timedelta(days=1), ms_left=300_000)
+    switched_off = done_exam(
+        db_session, user, LATE_UTC - timedelta(days=2), ms_left=None, timer_interrupted=True
+    )
+    untimed = done_exam(db_session, user, LATE_UTC - timedelta(days=3), timed=False)
+    running = make_exam(db_session, user, created_at=LATE_UTC, ms_left=90_000)
+    for exam in (held, switched_off, untimed, running):
+        add_section(db_session, exam, math)  # 10 minutes each
+        add_section(db_session, exam, science, position=1)
+
+    items = get_exams(auth_client, tokens)["items"]
+
+    timing = [(i["minutes"], i["timed"], i["timedThroughout"], i["msUsed"]) for i in items]
+    assert timing == [
+        (20, True, True, None),  # in progress: nothing used yet
+        (20, True, True, 900_000),  # 20 minutes allowed, 5 left
+        (20, True, False, None),  # the timer was turned off part-way
+        (20, False, False, None),
+    ]
+
+
+def test_an_exam_without_sections_allows_no_minutes(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    done_exam(db_session, user, LATE_UTC, ms_left=0)
+
+    (record,) = get_exams(auth_client, tokens)["items"]
+
+    assert (record["minutes"], record["msUsed"]) == (0, 0)
+
+
 def test_filters_narrow_the_list(
     auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
 ) -> None:

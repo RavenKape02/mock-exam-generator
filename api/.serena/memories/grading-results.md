@@ -14,6 +14,10 @@ import their modules: routers/taking.py, services/exam_state.py, records.py, sch
 - routers/results.py (after taking in main.py): POST /exams/{id}/submit (lock, 200 ExamRecord),
   GET /exams/{id} (ExamDetail = ExamRecord + previous ScorePoint; abandoned -> 404),
   GET /exams/{id}/review (409 exam_not_done / exam_abandoned; key = answers.key; explanation null allowed).
+- services/records.py `exam_records` (six queries; 2026-12-15, commit 2.12): every ExamRecord carries
+  `minutes` (sum of exam_sections.minutes, 0 with no sections), `timedThroughout` (`timed and not
+  timer_interrupted`) and `msUsed` (`minutes*60000 - ms_left`, floored at 0; null unless done, timed
+  throughout and ms_left recorded; practice is untimed so null too). msUsed is sent on every status.
 - services/scoring.py `percent` (half up, like Math.round), `previous_score` (same level/type/subject,
   (submitted_at, id) before; in-progress -> latest done).
 - services/review.py `load_review`; schemas/review.py ReviewQuestion(PaperQuestion) + key/explanation.

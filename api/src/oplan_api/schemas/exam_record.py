@@ -39,6 +39,15 @@ class ExamRecord(ApiModel):
     once done, so the questions left blank are ``questionCount - answered``.
     ``msLeft`` is sent for in-progress exams only, and is null while the timer
     is off.
+
+    ``minutes`` is the time allowed: the sum of the exam's section minutes,
+    whether or not the timer is on. ``timedThroughout`` is true when the exam
+    started timed and its time limit held to the end (the timer was never
+    turned off and the clock was never held past zero), so a label can say
+    "Timed" honestly. ``msUsed`` is the time the timed part took, from the time
+    left at submit. It is null unless the exam is done, a mock and timed
+    throughout, so it never reports a clock the student switched off. A time-up
+    submit uses all of ``minutes``.
     """
 
     id: uuid.UUID
@@ -48,6 +57,8 @@ class ExamRecord(ApiModel):
     per_subject: int
     question_count: int
     timed: bool
+    timed_throughout: bool
+    minutes: int
     status: ExamStatus
     created_at: dt.datetime
     submitted_at: dt.datetime | None
@@ -56,6 +67,7 @@ class ExamRecord(ApiModel):
     topics: list[TopicScore]
     answered: int | None = None
     ms_left: int | None = None
+    ms_used: int | None = None
 
     @model_serializer(mode="wrap")
     def _drop_unset_optionals(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
