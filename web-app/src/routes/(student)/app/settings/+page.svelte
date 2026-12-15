@@ -1,7 +1,8 @@
 <script lang="ts">
 	// S8 Settings and D4 Delete account. Settings save to the API as soon as they change, so New
 	// exam (S2) picks up the default count and timer. "Your reports" lists the questions the
-	// student reported. Delete removes the account, logs out and goes to the landing page.
+	// student reported. Delete removes the account, logs out and goes to the landing page; a study
+	// account can't be deleted here, so it gets an email address to write to instead.
 	import { resolve } from '$app/paths';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import LoadError from '#lib/components/common/LoadError.svelte';
@@ -29,10 +30,12 @@
 	let { data }: PageProps = $props();
 
 	const CONFIRM_WORD = 'DELETE';
+	const PRIVACY_EMAIL = 'privacy@oplanaral.tech';
 
 	const me = resource(() => loadMe());
 	const settings = $derived(account.me?.settings);
 	const examCount = $derived(account.me?.examCount);
+	const studyAccount = $derived(account.me?.isTestAccount ?? false);
 
 	// The settings' words, shared with their loading skeleton so it wraps the same way.
 	const COUNT_LABEL = 'Questions per subject';
@@ -98,6 +101,10 @@
 		} catch (error) {
 			deleting = false;
 			deleteError = failure(error);
+			// Marked as a study account since this page loaded: trying again can't work.
+			if (error instanceof ApiError && error.code === 'study_account' && account.me) {
+				setMe({ ...account.me, isTestAccount: true });
+			}
 			return;
 		}
 		forgetAdmin();
@@ -116,6 +123,9 @@
 		examCount === undefined
 			? 'all your exams'
 			: `your ${examCount} exam${examCount === 1 ? '' : 's'}`
+	);
+	const deleteText = $derived(
+		`This removes your account, ${examsText} and every score. It can't be undone.`
 	);
 </script>
 
@@ -252,13 +262,28 @@
 
 	<!-- Delete account -->
 	<Panel title="Delete account" i={5} class="md:col-span-2 lg:col-span-5">
-		<p class="text-sm leading-relaxed text-muted-foreground">
-			This removes your account, {examsText} and every score. It can't be undone.
-		</p>
-		<Button variant="destructive" class={cn(pill, 'mt-4 self-start')} onclick={askToDelete}>
-			<Trash data-icon="inline-start" />
-			Delete account
-		</Button>
+		{#if studyAccount}
+			<p class="text-sm leading-relaxed text-muted-foreground">
+				This is a study account, so it can't be deleted here. To leave the study and delete it,
+				email <a
+					href="mailto:{PRIVACY_EMAIL}"
+					class="font-medium text-foreground underline underline-offset-4">{PRIVACY_EMAIL}</a
+				>.
+			</p>
+		{:else if !account.me && !me.error}
+			<!-- Until the account loads, no button: it may be a study account. (If loading fails, the
+			     button shows; the API checks again.) -->
+			<div aria-busy="true">
+				<p class="text-sm leading-relaxed" aria-hidden="true">{@render grey(deleteText)}</p>
+				<div class="mt-4 h-11 w-40 rounded-full bg-muted motion-safe:animate-pulse"></div>
+			</div>
+		{:else}
+			<p class="text-sm leading-relaxed text-muted-foreground">{deleteText}</p>
+			<Button variant="destructive" class={cn(pill, 'mt-4 self-start')} onclick={askToDelete}>
+				<Trash data-icon="inline-start" />
+				Delete account
+			</Button>
+		{/if}
 	</Panel>
 </div>
 
@@ -267,34 +292,40 @@
 	bind:open={deleteOpen}
 	dismissable={!deleting}
 	title="Delete your account?"
-	description="Your account, {examsText} and every score will be deleted for good. You can't undo this."
+	description={studyAccount
+		? undefined
+		: `Your account, ${examsText} and every score will be deleted for good. You can't undo this.`}
 >
-	<Field.Field>
-		<Field.Label for="confirm-delete">Type {CONFIRM_WORD} to confirm</Field.Label>
-		<Input
-			id="confirm-delete"
-			bind:value={confirmText}
-			autocomplete="off"
-			autocapitalize="characters"
-			spellcheck={false}
-			class="h-11"
-			disabled={deleting}
-		/>
-	</Field.Field>
+	{#if !studyAccount}
+		<Field.Field>
+			<Field.Label for="confirm-delete">Type {CONFIRM_WORD} to confirm</Field.Label>
+			<Input
+				id="confirm-delete"
+				bind:value={confirmText}
+				autocomplete="off"
+				autocapitalize="characters"
+				spellcheck={false}
+				class="h-11"
+				disabled={deleting}
+			/>
+		</Field.Field>
+	{/if}
 	{#if deleteError}
 		<p class="text-sm text-destructive" role="alert">{deleteError}</p>
 	{/if}
 	{#snippet actions()}
 		<Button variant="outline" class={pill} onclick={() => (deleteOpen = false)} disabled={deleting}>
-			Cancel
+			{studyAccount ? 'Close' : 'Cancel'}
 		</Button>
-		<Button
-			variant="destructive"
-			class={pill}
-			disabled={!confirmed || deleting}
-			onclick={removeAccount}
-		>
-			{deleting ? 'Deleting…' : deleteError ? 'Try again' : 'Delete account'}
-		</Button>
+		{#if !studyAccount}
+			<Button
+				variant="destructive"
+				class={pill}
+				disabled={!confirmed || deleting}
+				onclick={removeAccount}
+			>
+				{deleting ? 'Deleting…' : deleteError ? 'Try again' : 'Delete account'}
+			</Button>
+		{/if}
 	{/snippet}
 </Modal>

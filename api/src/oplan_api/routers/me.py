@@ -28,6 +28,11 @@ router = APIRouter(tags=["me"])
 # needs to outlive them; older ones are dropped on the next deletion.
 TOMBSTONE_TTL = timedelta(days=1)
 
+STUDY_ACCOUNT_MESSAGE = (
+    "Study accounts can't be deleted here. "
+    "Email privacy@oplanaral.tech to leave the study and delete it."
+)
+
 
 def settings_of(user: User) -> UserSettings:
     return UserSettings(
@@ -68,7 +73,11 @@ def update_settings(changes: SettingsPatch, user: CurrentUser, db: DbSession) ->
     return settings_of(user)
 
 
-@router.delete("/me", status_code=204, responses={502: {"description": "Clerk failed"}})
+@router.delete(
+    "/me",
+    status_code=204,
+    responses={403: {"description": "Study account"}, 502: {"description": "Clerk failed"}},
+)
 def delete_me(
     _confirm: DeleteAccount,
     user: CurrentUser,
@@ -78,12 +87,18 @@ def delete_me(
 ) -> Response:
     """Delete the account: every row of this user here, then the user at Clerk.
 
+    A study account is refused (403 ``study_account``) before anything is written, so a
+    participant cannot wipe their study data by mistake. They ask by email instead; an admin
+    unmarks the account and the student then deletes it here.
+
     The rows go first (cascading to exams, answers, results, seen questions,
     usage and question reports) but are only committed once Clerk confirms. If Clerk fails,
     nothing is deleted and the answer is 502 ``clerk_failed``. A tombstone
     written in the same transaction stops the account's still-valid session
     tokens from re-creating the user (``current_user``).
     """
+    if user.is_test_account:
+        raise AppError(403, "study_account", STUDY_ACCOUNT_MESSAGE)
     user_id = user.clerk_id
     db.execute(delete(User).where(User.clerk_id == user_id))
     db.execute(delete(DeletedUser).where(DeletedUser.deleted_at < func.now() - TOMBSTONE_TTL))

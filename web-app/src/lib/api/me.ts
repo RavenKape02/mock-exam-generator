@@ -13,6 +13,7 @@ export interface UserSettings {
 export interface Me {
 	/** Shows or hides admin links. The server still checks admin access on every admin call. */
 	role: Role;
+	/** A study account: the API refuses to delete it, so Settings gives an email address instead. */
 	isTestAccount: boolean;
 	settings: UserSettings;
 	usage: Usage;
@@ -31,7 +32,7 @@ export function updateSettings(changes: Partial<UserSettings>): Promise<UserSett
 
 /**
  * Delete the account here and at Clerk. Nothing is deleted if Clerk fails (502 `clerk_failed`),
- * so the student can try again.
+ * so the student can try again. A study account is always refused (403 `study_account`).
  */
 export function deleteAccount(): Promise<void> {
 	return api<void>('me', { method: 'DELETE', body: { confirm: 'DELETE' } });

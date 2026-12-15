@@ -13,6 +13,7 @@ from oplan_api.config import Settings
 from oplan_api.http_client import TIMEOUT_SECONDS
 from oplan_api.models import (
     Answer,
+    DeletedUser,
     Exam,
     ExamItem,
     ExamSection,
@@ -340,6 +341,41 @@ def test_delete_me_needs_the_confirm_word(
     assert response.status_code == 422
     assert seen == []
     assert rows_for(db_session, doomed.clerk_id) == (1, 1, 1)
+
+
+def test_delete_me_refuses_a_study_account_and_deletes_nothing(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, doomed: User, clerk_calls
+) -> None:
+    doomed.is_test_account = True
+    db_session.flush()
+    seen = clerk_calls(lambda _request: httpx.Response(200))
+
+    response = delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"})
+
+    assert response.status_code == 403
+    assert response.json()["code"] == "study_account"
+    assert "privacy@oplanaral.tech" in response.json()["message"]
+    assert seen == []
+    assert rows_for(db_session, doomed.clerk_id) == (1, 1, 1)
+    # No tombstone either: the account still works.
+    assert db_session.get(DeletedUser, doomed.clerk_id) is None
+    assert auth_client.get("/api/me", headers=tokens.headers(doomed.clerk_id)).status_code == 200
+
+
+def test_unmarked_study_account_can_delete(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, doomed: User, clerk_calls
+) -> None:
+    seen = clerk_calls(lambda _request: httpx.Response(200, json={"deleted": True}))
+    doomed.is_test_account = True
+    db_session.flush()
+    assert delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"}).status_code == 403
+
+    doomed.is_test_account = False
+    db_session.flush()
+
+    assert delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"}).status_code == 204
+    assert len(seen) == 1
+    assert rows_for(db_session, doomed.clerk_id) == (0, 0, 0)
 
 
 def test_delete_me_needs_a_token(auth_client: TestClient, clerk_calls) -> None:
