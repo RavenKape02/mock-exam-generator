@@ -3,8 +3,10 @@
 	// ClerkAuth mounts the log-in form. Clerk fetches the screen's code only once mounted, so the
 	// skeleton stays until the screen is drawn.
 	import type { Attachment } from 'svelte/attachments';
+	import { replaceState } from '$app/navigation';
+	import { page } from '$app/state';
 	import LoadError from '#lib/components/common/LoadError.svelte';
-	import { getClerkUI } from '#lib/auth/clerk.js';
+	import { getClerkUI, LIVE_COLORS } from '#lib/auth/clerk.js';
 	import { account } from '#lib/state/account.svelte.js';
 
 	let status = $state<'loading' | 'ready' | 'error'>('loading');
@@ -15,27 +17,13 @@
 
 	/**
 	 * On top of the app's own Clerk styles (clerk.ts): the screen lies flat in this page's card
-	 * instead of drawing a second one, and is as tall as its content. Colours are the app's tokens
-	 * themselves, not their values at load, because the account menu can switch the theme here.
+	 * instead of drawing a second one, and is as tall as its content.
 	 *
 	 * Left out: the photo and name (the app asks for an email and a password only), and Clerk's own
 	 * Delete account, which would leave the exams behind. Settings deletes both.
 	 */
 	const appearance = {
-		variables: {
-			colorPrimary: 'var(--primary)',
-			colorPrimaryForeground: 'var(--primary-foreground)',
-			colorForeground: 'var(--foreground)',
-			colorMutedForeground: 'var(--muted-foreground)',
-			colorMuted: 'var(--muted)',
-			colorNeutral: 'var(--foreground)',
-			colorBackground: 'var(--card)',
-			colorInput: 'var(--card)',
-			colorInputForeground: 'var(--foreground)',
-			colorDanger: 'var(--destructive)',
-			colorBorder: 'var(--input)',
-			colorRing: 'var(--ring)'
-		},
+		variables: LIVE_COLORS,
 		elements: {
 			cardBox: { '&&': { height: 'auto', minHeight: '20rem' } },
 			// On phones this is a drawer over the page, so it needs its own ground.
@@ -81,6 +69,18 @@
 		}
 	};
 
+	/**
+	 * Clerk opens its pages (Account, Security) by setting the address hash, which adds a history
+	 * entry SvelteKit knows nothing about: coming Back to it from another page changed the address
+	 * but left that page on screen. This marks the entry as one of this page's.
+	 */
+	function claimHistoryEntry() {
+		if (history.state !== null) return;
+		// The whole address, because '' would drop the hash and send Clerk back to its first page.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the address it is already at
+		void replaceState(location.href, page.state);
+	}
+
 	const clerkScreen: Attachment<HTMLDivElement> = (target) => {
 		let cancelled = false;
 		let cleanUp: (() => void) | undefined;
@@ -124,6 +124,8 @@
 		};
 	};
 </script>
+
+<svelte:window onhashchange={claimHistoryEntry} />
 
 {#if status === 'error'}
 	<!-- A reload starts Clerk afresh; it is loaded only once per page visit. -->

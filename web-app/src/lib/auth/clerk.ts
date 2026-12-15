@@ -97,6 +97,46 @@ function loadUiBundle(domain: string) {
 	});
 }
 
+/**
+ * The app's colour tokens themselves, not their values at load, for Clerk's screens behind log-in:
+ * the account menu can switch the theme while one is open.
+ */
+export const LIVE_COLORS = {
+	colorPrimary: 'var(--primary)',
+	colorPrimaryForeground: 'var(--primary-foreground)',
+	colorForeground: 'var(--foreground)',
+	colorMutedForeground: 'var(--muted-foreground)',
+	colorMuted: 'var(--muted)',
+	colorNeutral: 'var(--foreground)',
+	colorBackground: 'var(--card)',
+	colorInput: 'var(--card)',
+	colorInputForeground: 'var(--foreground)',
+	colorDanger: 'var(--destructive)',
+	colorBorder: 'var(--input)',
+	colorRing: 'var(--ring)'
+};
+
+/**
+ * Clerk's "verify it's you" dialog, which opens over Email and password when a change needs a fresh
+ * check. It takes its look from here only, not from the mounted screen, and the log-in form's
+ * see-through card would leave its text on top of the page behind.
+ */
+const userVerification = {
+	variables: LIVE_COLORS,
+	elements: {
+		cardBox: {
+			width: '25rem',
+			maxWidth: 'calc(100vw - 2rem)',
+			background: 'var(--card)',
+			border: '1px solid var(--border)',
+			borderRadius: 'var(--radius-card)',
+			boxShadow: 'var(--shadow-lift)'
+		},
+		card: { padding: '2.5rem clamp(1.25rem, 6vw, 2rem) 1.5rem' },
+		modalCloseButton: { minHeight: '2.75rem', minWidth: '2.75rem' }
+	}
+};
+
 function appearance() {
 	return {
 		variables: {
@@ -205,7 +245,8 @@ function appearance() {
 				textDecoration: 'underline',
 				textUnderlineOffset: '4px'
 			}
-		}
+		},
+		userVerification
 	};
 }
 
