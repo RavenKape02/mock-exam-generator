@@ -254,6 +254,19 @@ export function speechText(raw: string): string {
 		.trim();
 }
 
+/**
+ * A stem the API cut short (`services/text.snippet`, ending in "…") as one plain line. A cut can
+ * land inside `$…$`, so a `$` left open is closed before the LaTeX is cleaned.
+ */
+export function snippetText(raw: string): string {
+	// The "…" stays outside the cleaning, so a cut-off group can't swallow it.
+	const cut = raw.endsWith('…');
+	const body = cut ? raw.slice(0, -1) : raw;
+	const dollars = body.match(/(?<!\\)\$/g)?.length ?? 0;
+	const text = speechText(dollars % 2 ? body + '$' : body);
+	return cut ? `${text}…` : text;
+}
+
 /** Longest first sentence a fallback alt keeps before it is cut on a word. */
 const ALT_CHARS = 150;
 

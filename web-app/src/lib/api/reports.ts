@@ -24,6 +24,11 @@ export interface MyReport {
 	reportedAt: string;
 	/** `open` until an admin resolves (fixed) or dismisses (kept as it is) the report */
 	status: ReportStatus;
+	/**
+	 * Resolved because the question was fixed. A report resolved before resolving meant that (it
+	 * may have been right as it was) is `resolved` with this false: say it was checked, not fixed.
+	 */
+	fixed: boolean;
 	/** When it was resolved or dismissed; null while open */
 	closedAt: string | null;
 	/**
@@ -135,8 +140,9 @@ export function getQuestionReports(
 }
 
 /**
- * Close an open report: `resolve` when the question was fixed (edit it separately) or is fine
- * now, `dismiss` when nothing was wrong. 409 `report_closed` if it was already closed.
+ * Close an open report: `resolve` when the question was fixed (edit it separately; the student is
+ * told it was fixed), `dismiss` when nothing was wrong. 409 `report_closed` if it was already
+ * closed.
  */
 export function closeReport(
 	id: number,

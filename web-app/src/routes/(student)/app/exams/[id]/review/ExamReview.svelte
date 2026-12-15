@@ -34,6 +34,7 @@
 	} from '#lib/components/exam/exam.js';
 	import type { Review } from '#lib/api/results.js';
 	import type { MyReport } from '#lib/api/reports.js';
+	import { OUTCOME_SENTENCES, studentOutcome } from '#lib/data/reports.js';
 	import type ReportDialogComponent from './ReportDialog.svelte';
 	import { examScore, examTitle } from '#lib/data/exams.js';
 	import type { Question, SubjectSlug } from '#lib/types.js';
@@ -116,15 +117,19 @@
 	const wide = new MediaQuery('min-width: 64rem');
 	onMount(() => {
 		// A link to one question (#q-<id>, or #question-<n> from "Your reports" in Settings) builds
-		// every card at once, so there is one to scroll to.
+		// every card at once, so there is one to scroll to. The card is marked like a jump's target
+		// and takes focus, so a keyboard or screen reader user starts there, not at the top.
 		const linked = items.find(
 			(i) => location.hash === `#q-${i.question.id}` || location.hash === `#question-${i.n}`
 		);
 		if (linked) {
 			limit = items.length;
-			void tick().then(() =>
-				document.getElementById(`q-${linked.question.id}`)?.scrollIntoView({ block: 'start' })
-			);
+			current = linked.index;
+			void tick().then(() => {
+				const card = document.getElementById(`q-${linked.question.id}`);
+				card?.scrollIntoView({ block: 'start' });
+				card?.focus({ preventScroll: true });
+			});
 			return;
 		}
 		let timer: ReturnType<typeof setTimeout> | undefined;
@@ -360,6 +365,7 @@
 			{@const given = answers[item.question.id]}
 			{@const sec = sectionOf(item)}
 			{@const mine = reports[item.question.id]}
+			{@const outcome = mine ? studentOutcome(mine) : 'open'}
 			{#if firstWithPassage(item, k) && item.passage}
 				<details class="card-surface group p-4 sm:p-5">
 					<summary
@@ -379,8 +385,9 @@
 			     typical card's height (about 650px on phones, 590px wider), then the height it last had. -->
 			<article
 				id="q-{item.question.id}"
+				tabindex="-1"
 				class={cn(
-					'card-surface flex scroll-mt-24 flex-col gap-4 p-4 transition-shadow duration-200 [contain-intrinsic-size:auto_650px] [content-visibility:auto] sm:p-6 md:[contain-intrinsic-size:auto_590px] print:[content-visibility:visible]',
+					'card-surface flex scroll-mt-24 flex-col gap-4 p-4 transition-shadow duration-200 outline-none [contain-intrinsic-size:auto_650px] [content-visibility:auto] sm:p-6 md:[contain-intrinsic-size:auto_590px] print:[content-visibility:visible]',
 					item.index === current && 'ring-2 ring-brand'
 				)}
 				aria-labelledby="stem-{item.question.id}"
@@ -460,16 +467,15 @@
 
 				<footer class="-my-1 flex flex-col gap-1">
 					<!-- What happened to a closed report: plain text with an icon, never colour alone -->
-					{#if mine && mine.status !== 'open'}
+					{#if mine && outcome !== 'open'}
 						<div class="flex flex-col gap-1 pt-1">
 							<p class="flex items-start gap-2 text-xs text-muted-foreground">
-								{#if mine.status === 'resolved'}
+								{#if outcome === 'fixed'}
 									<CircleCheck class="mt-px size-3.5 flex-none text-success" aria-hidden="true" />
-									We fixed this question after your report.
 								{:else}
 									<SearchCheck class="mt-px size-3.5 flex-none" aria-hidden="true" />
-									We checked this question and kept it as it is.
 								{/if}
+								{OUTCOME_SENTENCES[outcome]}
 							</p>
 							{#if mine.resolutionNote}
 								<p
@@ -485,7 +491,7 @@
 							variant="ghost"
 							aria-haspopup="dialog"
 							class={cn(
-								'-ml-3 h-11 rounded-full px-3 text-[13px] font-medium',
+								'-ml-3 h-11 rounded-full px-3 text-[0.8125rem] font-medium',
 								mine?.status === 'open'
 									? 'text-foreground'
 									: 'text-muted-foreground hover:text-foreground'
@@ -501,7 +507,7 @@
 							{/if}
 						</Button>
 						{#if thanked === item.question.id && mine?.status === 'open'}
-							<p class="text-[13px] text-muted-foreground" aria-hidden="true">
+							<p class="text-[0.8125rem] text-muted-foreground" aria-hidden="true">
 								Thanks. We'll check this question.
 							</p>
 						{/if}

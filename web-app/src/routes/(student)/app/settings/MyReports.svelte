@@ -1,7 +1,7 @@
 <script lang="ts">
 	// "Your reports" in Settings: the questions this student reported from their exam reviews
-	// (the latest 50, newest first) and what happened to each: still waiting, fixed, or checked
-	// and kept. Each row links to the question on that exam's review.
+	// (the latest 50, newest first) and what happened to each: still waiting, fixed, checked, or
+	// checked and kept. Each row links to the question on that exam's review.
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
@@ -12,9 +12,15 @@
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
-	import { listMyReports, type MyReportRow, type ReportStatus } from '#lib/api/reports.js';
+	import { listMyReports, type MyReportRow } from '#lib/api/reports.js';
 	import { resource } from '#lib/api/resource.svelte.js';
-	import { REASON_SENTENCES, STUDENT_STATUS } from '#lib/data/reports.js';
+	import { snippetText } from '#lib/components/exam/exam.js';
+	import {
+		REASON_SENTENCES,
+		STUDENT_STATUS,
+		studentOutcome,
+		type StudentOutcome
+	} from '#lib/data/reports.js';
 	import { SUBJECTS } from '#lib/data/subjects.js';
 	import { cn } from '#lib/utils.js';
 
@@ -43,10 +49,11 @@
 		mounted && !reports.current && !reports.error ? 'Loading your reports' : ''
 	);
 
-	const PILL: Record<ReportStatus, string> = {
+	const PILL: Record<StudentOutcome, string> = {
 		open: 'bg-warning-soft text-warning',
-		resolved: 'bg-success-soft text-success',
-		dismissed: 'bg-muted text-muted-foreground'
+		fixed: 'bg-success-soft text-success',
+		checked: 'bg-muted text-muted-foreground',
+		kept: 'bg-muted text-muted-foreground'
 	};
 
 	/** The question's card on its exam's review (the review scrolls to #question-{n}). */
@@ -105,6 +112,7 @@
 	{:else}
 		<ul class="flex flex-col divide-y divide-border" aria-labelledby="my-reports-title">
 			{#each items as r (r.id)}
+				{@const outcome = studentOutcome(r)}
 				<li class="flex flex-col gap-2 py-3.5 first:pt-0 last:pb-0 md:flex-row md:items-center">
 					<div class="flex min-w-0 flex-1 flex-col gap-1">
 						<div class="flex items-start justify-between gap-3">
@@ -119,12 +127,12 @@
 									>· {SUBJECTS[r.subject].name}</span
 								>
 							</p>
-							<Badge variant="secondary" class={cn('flex-none', PILL[r.status])}>
-								{STUDENT_STATUS[r.status]}
+							<Badge variant="secondary" class={cn('flex-none', PILL[outcome])}>
+								{STUDENT_STATUS[outcome]}
 							</Badge>
 						</div>
-						<!-- One line here; the full question is on the review -->
-						<p class="truncate text-sm">{r.stem}</p>
+						<!-- One plain line here (no LaTeX or tags); the full question is on the review -->
+						<p class="truncate text-sm">{snippetText(r.stem)}</p>
 						<p class="text-xs text-muted-foreground">
 							{REASON_SENTENCES[r.reason]} ·
 							<span class="tabular">Reported {longDate(r.reportedAt)}</span>
