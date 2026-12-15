@@ -4,9 +4,11 @@
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
-	import { SvelteSet } from 'svelte/reactivity';
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import CircleX from '@lucide/svelte/icons/circle-x';
 	import CloudOff from '@lucide/svelte/icons/cloud-off';
 	import Eraser from '@lucide/svelte/icons/eraser';
 	import Flag from '@lucide/svelte/icons/flag';
@@ -18,6 +20,7 @@
 	import ExamStatus from './ExamStatus.svelte';
 	import Modal from '#lib/components/common/Modal.svelte';
 	import ExamTimer from '#lib/components/exam/ExamTimer.svelte';
+	import Explanation from '#lib/components/exam/Explanation.svelte';
 	import OptionBubble from '#lib/components/exam/OptionBubble.svelte';
 	import PassagePanel from '#lib/components/exam/PassagePanel.svelte';
 	import QuestionStem from '#lib/components/exam/QuestionStem.svelte';
@@ -29,7 +32,14 @@
 	} from '#lib/components/exam/exam.js';
 	import { ApiError } from '#lib/api/client.js';
 	import { sendToLogin } from '#lib/auth/login.js';
-	import { saveProgress, submitExam, type Paper, type Progress } from '#lib/api/taking.js';
+	import {
+		checkAnswer,
+		saveProgress,
+		submitExam,
+		type CheckResult,
+		type Paper,
+		type Progress
+	} from '#lib/api/taking.js';
 	import { refreshMe } from '#lib/state/account.svelte.js';
 	import {
 		clearBackup,
@@ -58,6 +68,8 @@
 	// The page keys this component by exam id, so the paper never changes underneath it.
 	const { record, progressRev, ...data } = untrack(() => paper);
 	const examId = record.id;
+	/** Practice: no timer, and Check shows each answer's key and explanation as you go. */
+	const practice = record.mode === 'practice';
 	// Start from the server's progress, or from the copy kept on this device when that copy is as
 	// new or newer (answers shaded offline, then a reload). See exam-backup.ts startingPoint.
 	const start = untrack(() => startingPoint(paper, readBackup(examId)));
@@ -82,7 +94,18 @@
 	const totalSeconds = Math.max(examSeconds, startSeconds);
 	const subjectOptions = sections.map((s) => ({ value: s.slug, label: s.short }));
 
-	const answers: Record<string, string | undefined> = $state({ ...saved.answers });
+	// Practice answers already locked with Check, by question id. They come from the server, so
+	// every device shows the same ones, and their labels win over the saved progress and the copy
+	// on this device.
+	const checks = new SvelteMap<string, CheckResult>();
+	for (const result of data.checks) {
+		const checkedItem = items[result.index];
+		if (checkedItem) checks.set(checkedItem.question.id, result);
+	}
+	const answers: Record<string, string | undefined> = $state({
+		...saved.answers,
+		...Object.fromEntries([...checks].map(([id, result]) => [id, result.chosen]))
+	});
 	const flags = new SvelteSet<string>(saved.flags);
 	const started = new SvelteSet<SubjectSlug>(saved.startedSubjects);
 
@@ -93,10 +116,10 @@
 	let sheetOpen = $state(false);
 	let submitOpen = $state(false);
 	let leaveOpen = $state(false);
-	let timerOn = $state(saved.timerOn);
+	let timerOn = $state(!practice && saved.timerOn);
 	let secondsLeft = $state(startSeconds);
 	/** Set once the clock runs out; it never resets. A device copy saved at time up restores it. */
-	let timeUp = $state(start.timeUp);
+	let timeUp = $state(!practice && start.timeUp);
 	const item = $derived(items[current]);
 	const section = $derived(sections.find((s) => s.slug === item.subject)!);
 	const onIntro = $derived(!started.has(item.subject));
@@ -104,6 +127,8 @@
 	const answeredCount = $derived(items.filter((i) => answers[i.question.id]).length);
 	const unanswered = $derived(items.length - answeredCount);
 	const flagged = $derived(flags.has(item.question.id));
+	/** The result of Check on the question on screen, once it is locked (practice only). */
+	const checked = $derived(checks.get(item.question.id));
 	const passageNote = $derived.by(() => {
 		if (!item.passage) return '';
 		const group = section.items.filter((i) => i.passage?.id === item.passage?.id);
@@ -767,8 +792,10 @@
 
 	function choose(letter: string) {
 		if (timeUp) return; // answers are final once time is up
+		if (checks.has(item.question.id)) return; // so is a checked practice answer
 		if (answers[item.question.id] === letter) return;
 		answers[item.question.id] = letter;
+		if (checkNote?.id === item.question.id) checkNote = null;
 		changed();
 	}
 
@@ -777,7 +804,7 @@
 	 * leaving it out, and it is graded as wrong with no penalty.
 	 */
 	async function clearAnswer() {
-		if (timeUp || !answers[item.question.id]) return;
+		if (timeUp || checks.has(item.question.id) || !answers[item.question.id]) return;
 		const n = item.n;
 		delete answers[item.question.id];
 		changed();
@@ -787,6 +814,91 @@
 		announcement = '';
 		await focusCard();
 		announcement = `Answer to question ${n} cleared.`;
+	}
+
+	// ---- Checking a practice answer ------------------------------------------------------------
+	// Check locks the shaded answer and shows whether it is right, the key and the explanation. It
+	// is never disabled: pressed with nothing shaded, it says what to do instead.
+	/** The question id whose Check is on its way, so a second press waits for it. */
+	let checking = $state<string | null>(null);
+	/** A note under the Check button of one question: what to do first, or why Check failed. */
+	let checkNote = $state<{ id: string; text: string; error: boolean } | null>(null);
+	/** The result line; it takes focus after Check, so it is read out at once. */
+	let resultLine = $state<HTMLElement>();
+
+	/** Show a note under Check and read it out once through the page's announcer. */
+	async function noteCheck(id: string, text: string, error: boolean) {
+		checkNote = { id, text, error };
+		// Emptied first, so the same note twice in a row is still a change that is read.
+		announcement = '';
+		await tick();
+		announcement = text;
+	}
+
+	async function check() {
+		const target = item;
+		const id = target.question.id;
+		if (closed || timeUp || checking === id || checks.has(id)) return;
+		const chosen = answers[id];
+		if (!chosen) {
+			noteCheck(id, 'Choose an answer, then check it.', false);
+			return;
+		}
+		checking = id;
+		checkNote = null;
+		try {
+			const result = await checkAnswer(examId, target.index, chosen);
+			if (closed) return;
+			checks.set(id, result);
+			// Checking again returns the answer locked in first, which wins over what is shaded here.
+			answers[id] = result.chosen;
+			changed();
+			if (item.question.id === id) {
+				// The result line names the question and the result, so moving focus to it reads it.
+				await tick();
+				resultLine?.focus({ preventScroll: true });
+				resultLine?.scrollIntoView({ block: 'nearest' });
+			} else {
+				// The student moved on while it was checking: say it instead.
+				announcement = '';
+				await tick();
+				announcement = result.correct
+					? `Question ${target.n}: correct.`
+					: `Question ${target.n}: not quite, the answer is ${result.key}.`;
+			}
+		} catch (error) {
+			if (closed) return;
+			if (error instanceof ApiError && error.code === 'exam_done') {
+				// Finished in another tab: its results are what is left to see.
+				closed = true;
+				clearBackup(examId);
+				goto(resolve(`app/exams/${examId}/results`), { replace: true });
+				return;
+			}
+			if (error instanceof ApiError && error.code === 'exam_abandoned') {
+				closed = true;
+				location.reload();
+				return;
+			}
+			if (isSignedOut(error)) {
+				logInEnded();
+				noteCheck(
+					id,
+					"Your log-in ended, so we couldn't check your answer. Log in again, then try again.",
+					true
+				);
+				return;
+			}
+			noteCheck(
+				id,
+				error instanceof ApiError && !isTransient(error)
+					? error.message
+					: "We couldn't check your answer. Check your connection, then try again.",
+				true
+			);
+		} finally {
+			if (checking === id) checking = null;
+		}
 	}
 
 	function toggleFlag() {
@@ -807,7 +919,12 @@
 		go((s.items.find((i) => !answers[i.question.id]) ?? s.items[0]).index);
 	}
 
-	const status = (i: ExamItem): BubbleStatus => (answers[i.question.id] ? 'answered' : 'blank');
+	/** Checked practice answers show right or wrong; the rest show whether they are shaded. */
+	function status(i: ExamItem): BubbleStatus {
+		const result = checks.get(i.question.id);
+		if (result) return result.correct ? 'correct' : 'wrong';
+		return answers[i.question.id] ? 'answered' : 'blank';
+	}
 	const isFlagged = (i: ExamItem) => flags.has(i.question.id);
 
 	/** The question card: single-letter keys only act while focus is inside it. */
@@ -822,7 +939,8 @@
 
 	// Keys: 1–5 or A–E choose, 0 (or Delete, Backspace) clears, N next, P back, F flag, only
 	// while focus is inside the question card, so a stray key press or speech input elsewhere
-	// cannot change an answer (WCAG 2.1.4).
+	// cannot change an answer (WCAG 2.1.4). In practice, Enter checks (C stays a choice, for
+	// option C); a checked answer is locked, so choosing and clearing keys do nothing on it.
 	// → and ← (not character keys) move between questions from anywhere.
 	function onkeydown(event: KeyboardEvent) {
 		const target = event.target as HTMLElement;
@@ -844,13 +962,21 @@
 				? letters[Number(key) - 1]
 				: letters.find((l) => l.toLowerCase() === key);
 
-		const clear = inCard && (key === '0' || key === 'delete' || key === 'backspace');
+		const clear = inCard && !checked && (key === '0' || key === 'delete' || key === 'backspace');
+		// Not on a button or link, where Enter already presses it.
+		const enter =
+			practice &&
+			inCard &&
+			!checked &&
+			key === 'enter' &&
+			!target.closest('button, a, [role="button"]');
 
-		if (clear) {
+		if (enter) check();
+		else if (clear) {
 			// Nothing shaded: nothing to erase, and the key keeps its usual meaning.
 			if (!answers[item.question.id]) return;
 			clearAnswer();
-		} else if (pick) {
+		} else if (pick && !checked) {
 			choose(pick);
 			focusCard(pick);
 		} else if ((key === 'n' && inCard) || (key === 'arrowright' && !inRadios)) {
@@ -875,7 +1001,7 @@
 		class={cn('rounded-full', className)}
 		onclick={() => (submitOpen = true)}
 	>
-		Submit exam
+		{practice ? 'Finish practice' : 'Submit exam'}
 	</Button>
 {/snippet}
 
@@ -890,7 +1016,9 @@
 			<!-- With one subject there is no subject switcher in the middle, so the title fills the gap -->
 			<div class={cn('min-w-0 flex-1', sections.length > 1 && 'md:flex-none')}>
 				<p class="truncate text-sm font-semibold tracking-[-0.01em]">{title}</p>
-				<p class="truncate text-xs text-muted-foreground">{section.name}</p>
+				<p class="truncate text-xs text-muted-foreground">
+					{section.name}{practice ? ' · Practice' : ''}
+				</p>
 			</div>
 			{#if sections.length > 1}
 				<Segmented
@@ -901,7 +1029,9 @@
 					onchange={openSubject}
 				/>
 			{/if}
-			<ExamTimer bind:on={() => timerOn, setTimerOn} {secondsLeft} {totalSeconds} />
+			{#if !practice}
+				<ExamTimer bind:on={() => timerOn, setTimerOn} {secondsLeft} {totalSeconds} />
+			{/if}
 			<Button
 				variant="ghost"
 				class="h-11 rounded-full px-3 max-sm:w-11"
@@ -964,27 +1094,39 @@
 							</dd>
 						</div>
 						<div>
-							<dt class="text-xs text-muted-foreground">
-								{!timerOn ? 'Time limit' : resuming ? 'Time left' : 'Time for this subject'}
-							</dt>
-							<dd class="text-2xl font-semibold tracking-[-0.03em] tabular">
-								{#if !timerOn}Off{:else if resuming}{Math.ceil(secondsLeft / 60)} min{:else}About
-									{section.minutes} min{/if}
-							</dd>
+							{#if practice}
+								<dt class="text-xs text-muted-foreground">Mode</dt>
+								<dd class="text-2xl font-semibold tracking-[-0.03em]">Practice</dd>
+							{:else}
+								<dt class="text-xs text-muted-foreground">
+									{!timerOn ? 'Time limit' : resuming ? 'Time left' : 'Time for this subject'}
+								</dt>
+								<dd class="text-2xl font-semibold tracking-[-0.03em] tabular">
+									{#if !timerOn}Off{:else if resuming}{Math.ceil(secondsLeft / 60)} min{:else}About
+										{section.minutes} min{/if}
+								</dd>
+							{/if}
 						</div>
 					</dl>
 					<div class="intro-notes flex max-w-[52ch] flex-col gap-3">
 						<ul class="flex flex-col gap-1.5 text-sm text-muted-foreground">
-							<li>Shade one bubble per question. You can change it until you submit.</li>
+							<li>
+								{practice
+									? 'Shade one bubble per question. You can change it until you check it.'
+									: 'Shade one bubble per question. You can change it until you submit.'}
+							</li>
 							<li>Flag a question to find it again on the answer sheet.</li>
 							<li>
-								{timerOn
-									? 'The clock runs only after you press Start.'
-									: 'No time limit. Take the time you need.'}
+								{practice
+									? "No timer. Press Check after each answer to see if it's right."
+									: timerOn
+										? 'The clock runs only after you press Start.'
+										: 'No time limit. Take the time you need.'}
 							</li>
 							<li class="hidden pointer-fine:list-item">
-								Keys, while a question has focus: number or letter keys choose, 0 clears, N next, P
-								back, F flag.
+								Keys, while a question has focus: number or letter keys choose, 0 clears,{practice
+									? ' Enter checks,'
+									: ''} N next, P back, F flag.
 							</li>
 						</ul>
 					</div>
@@ -1066,37 +1208,125 @@
 								)}
 							>
 								<QuestionStem question={item.question} id="q-stem" priority />
-								<fieldset class="flex flex-col gap-2">
-									<legend class="sr-only">Choose an answer</legend>
-									{#each item.question.options as option, i (option.label)}
-										<OptionBubble
-											name="answer-{item.question.id}"
-											letter={option.label}
-											text={option.text}
-											lang={questionLang(item.question)}
-											checked={answers[item.question.id] === option.label}
-											disabled={timeUp}
-											onselect={() => choose(option.label)}
-											shortcut={String(i + 1)}
-										/>
-									{/each}
-								</fieldset>
-								<!-- Below the options, so its appearing never moves an option -->
-								{#if answers[item.question.id] && !timeUp}
-									<Button
-										variant="ghost"
-										class="-ml-3 h-11 self-start rounded-full px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
-										onclick={clearAnswer}
-									>
-										<Eraser data-icon="inline-start" />Clear answer<span class="sr-only">
-											to question {item.n}</span
+								{#if checked}
+									<!-- Checked (practice): locked, drawn the way Answer review draws it -->
+									<ul class="flex flex-col gap-2" aria-label="Options">
+										{#each item.question.options as option (option.label)}
+											<li>
+												<OptionBubble
+													letter={option.label}
+													text={option.text}
+													lang={questionLang(item.question)}
+													review={option.label === checked.chosen
+														? checked.correct
+															? 'correct'
+															: 'wrong'
+														: option.label === checked.key
+															? 'key'
+															: 'idle'}
+												/>
+											</li>
+										{/each}
+									</ul>
+									<div class="flex animate-reveal flex-col items-start gap-4" style="--i: 0">
+										<!-- The icon and the words carry the result, not colour alone. Its scroll
+										     margins keep it clear of the sticky header and, on phones, of the fixed
+										     bottom bar when Check scrolls it into view. -->
+										<h2
+											bind:this={resultLine}
+											tabindex="-1"
+											class="flex scroll-mt-24 scroll-mb-[calc(6.5rem+env(safe-area-inset-bottom))] items-center gap-2 rounded-md text-base font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring lg:scroll-mb-4"
 										>
-									</Button>
-								{/if}
-								{#if isLast}
-									<p class="text-sm text-muted-foreground">
-										That was the last question. Check your answer sheet, then submit.
-									</p>
+											{#if checked.correct}
+												<CircleCheck class="size-5 flex-none text-success" aria-hidden="true" />
+												<span><span class="sr-only">Question {item.n}: </span>Correct.</span>
+											{:else}
+												<CircleX class="size-5 flex-none text-danger" aria-hidden="true" />
+												<span
+													><span class="sr-only">Question {item.n}: </span>Not quite. The answer is
+													{checked.key}.</span
+												>
+											{/if}
+										</h2>
+										<div class="self-stretch">
+											<Explanation text={checked.explanation} level={3} />
+										</div>
+										{#if isLast}
+											<Button class="h-11 rounded-full px-5" onclick={() => (submitOpen = true)}>
+												Finish practice
+											</Button>
+										{:else}
+											<Button
+												class="h-11 rounded-full px-5"
+												onclick={() => {
+													go(current + 1);
+													focusCard();
+												}}
+											>
+												Next question <ArrowRight data-icon="inline-end" />
+											</Button>
+										{/if}
+									</div>
+								{:else}
+									<fieldset class="flex flex-col gap-2">
+										<legend class="sr-only">Choose an answer</legend>
+										{#each item.question.options as option, i (option.label)}
+											<OptionBubble
+												name="answer-{item.question.id}"
+												letter={option.label}
+												text={option.text}
+												lang={questionLang(item.question)}
+												checked={answers[item.question.id] === option.label}
+												disabled={timeUp}
+												onselect={() => choose(option.label)}
+												shortcut={String(i + 1)}
+											/>
+										{/each}
+									</fieldset>
+									<!-- Below the options, so their appearing never moves an option. Check comes
+									     first, so Clear appearing beside it never moves it either. -->
+									{#if practice || (answers[item.question.id] && !timeUp)}
+										<div class="flex flex-col items-start gap-2">
+											<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+												{#if practice}
+													<Button class="h-11 rounded-full px-5" onclick={check}>
+														{checking === item.question.id ? 'Checking…' : 'Check answer'}
+													</Button>
+												{/if}
+												{#if answers[item.question.id] && !timeUp}
+													<Button
+														variant="ghost"
+														class={cn(
+															'h-11 rounded-full px-3 text-xs font-medium text-muted-foreground hover:text-foreground',
+															!practice && '-ml-3'
+														)}
+														onclick={clearAnswer}
+													>
+														<Eraser data-icon="inline-start" />Clear answer<span class="sr-only">
+															to question {item.n}</span
+														>
+													</Button>
+												{/if}
+											</div>
+											{#if checkNote?.id === item.question.id}
+												<p
+													class={cn(
+														'text-sm',
+														checkNote.error ? 'text-destructive' : 'text-muted-foreground'
+													)}
+												>
+													{checkNote.text}
+												</p>
+											{/if}
+										</div>
+									{/if}
+									{#if isLast}
+										<p class="text-sm text-muted-foreground">
+											{practice
+												? 'That was the last question. Look over your answer sheet, then finish.'
+												: 'That was the last question. Check your answer sheet, then submit.'}
+										</p>
+									{/if}
 								{/if}
 							</div>
 						{/key}
@@ -1119,7 +1349,9 @@
 								<ArrowLeft data-icon="inline-start" /> Back
 							</Button>
 							<p class="mx-auto hidden text-xs text-muted-foreground xl:block">
-								Keys: 1–{item.question.options.length} choose · 0 clear · N next · P back · F flag
+								Keys: 1–{item.question.options.length} choose · 0 clear ·{practice
+									? ' Enter check ·'
+									: ''} N next · P back · F flag
 							</p>
 							<Button
 								class="ml-auto h-11 rounded-full px-5"
@@ -1217,10 +1449,12 @@
 	bind:open={submitOpen}
 	dismissable={submitState !== 'submitting'}
 	{announcement}
-	title="Submit your exam?"
-	description={unanswered
-		? `You have ${unanswered} unanswered question${unanswered === 1 ? '' : 's'}. Once you submit, you can't change your answers.`
-		: "You answered every question. Once you submit, you can't change your answers."}
+	title={practice ? 'Finish practice?' : 'Submit your exam?'}
+	description={practice
+		? `You checked ${checks.size} of ${items.length}. Answers you didn't check are graded as they are, and blanks count as not answered.`
+		: unanswered
+			? `You have ${unanswered} unanswered question${unanswered === 1 ? '' : 's'}. Once you submit, you can't change your answers.`
+			: "You answered every question. Once you submit, you can't change your answers."}
 >
 	{#if submitState === 'error' && !timeUp}
 		<p class="text-sm text-destructive" role="alert">{submitError}</p>
@@ -1232,7 +1466,7 @@
 			onclick={() => (submitOpen = false)}
 			disabled={submitState === 'submitting'}
 		>
-			Keep going
+			{practice ? 'Keep practicing' : 'Keep going'}
 		</Button>
 		<Button
 			class="h-11 rounded-full px-5"
@@ -1240,10 +1474,14 @@
 			disabled={submitState === 'submitting'}
 		>
 			{submitState === 'submitting'
-				? 'Submitting…'
+				? practice
+					? 'Finishing…'
+					: 'Submitting…'
 				: submitState === 'error'
 					? 'Try again'
-					: 'Submit'}
+					: practice
+						? 'Finish'
+						: 'Submit'}
 		</Button>
 	{/snippet}
 </Modal>
@@ -1253,7 +1491,9 @@
 	bind:open={() => leaveOpen, setLeaveOpen}
 	{announcement}
 	title="Save and leave?"
-	description="Your answers and time left are saved. Continue this exam from your dashboard."
+	description={practice
+		? 'Your answers are saved. Continue this practice from your dashboard.'
+		: 'Your answers and time left are saved. Continue this exam from your dashboard.'}
 >
 	{#if leaveFailed}
 		<p class="text-sm text-destructive" role="alert">

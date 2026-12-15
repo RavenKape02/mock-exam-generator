@@ -1,4 +1,5 @@
-// Taking an exam: the paper (never with keys or explanations) and the progress saved on it.
+// Taking an exam: the paper (never with keys or explanations, except for practice answers already
+// checked), the progress saved on it, and checking a practice answer.
 
 import type { ExamRecord, Passage, PaperQuestion, SubjectSlug } from '#lib/types.js';
 import { api } from './client.js';
@@ -46,6 +47,22 @@ export interface Paper {
 	 * `progressRev` it tells whether a copy kept on the device is newer (see exam-backup.ts).
 	 */
 	progressTab: string | null;
+	/**
+	 * The practice answers already locked with Check, with their keys and explanations; always
+	 * empty for a mock. They win over the saved progress and the copy on this device.
+	 */
+	checks: CheckResult[];
+}
+
+/** One checked practice answer. A later key fix re-grades it, so `key` and `correct` can change. */
+export interface CheckResult {
+	/** Position in the whole exam, from 0 */
+	index: number;
+	/** The label locked in; a second Check returns the first one */
+	chosen: string;
+	key: string;
+	correct: boolean;
+	explanation: string | null;
 }
 
 /**
@@ -83,6 +100,21 @@ export function saveProgress(
 		body: progress,
 		keepalive: options.keepalive,
 		timeout: options.keepalive ? 0 : SAVE_TIMEOUT_MS,
+		onSignedOut: 'throw'
+	});
+}
+
+/**
+ * Lock a practice answer and see whether it is right. Checking again returns the first result,
+ * whatever is sent. Refused with 409 `not_practice` for a mock, `exam_done` / `exam_abandoned`
+ * once the exam is closed, and 422 `validation` for a label the question doesn't have. With no
+ * session it throws `unauthenticated` and stays on the page.
+ */
+export function checkAnswer(id: string, index: number, chosen: string): Promise<CheckResult> {
+	return api<CheckResult>(`exams/${encodeURIComponent(id)}/items/${index}/check`, {
+		method: 'POST',
+		body: { chosen },
+		timeout: SAVE_TIMEOUT_MS,
 		onSignedOut: 'throw'
 	});
 }
