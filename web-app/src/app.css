@@ -342,10 +342,10 @@
 		}
 	}
 	/* Short screens (a phone held sideways, a laptop at 200% zoom): the exam's top bar scrolls away
-	   (TakeExam's <style>, same media query), so only the bottom bar needs room. */
+	   (TakeExam's <style>, same media query) and only the status strip, when there is one, stays. */
 	@media (max-height: 30rem) and (max-width: 63.999rem) {
 		html:has([data-bars^='exam']) {
-			scroll-padding-top: 0.5rem;
+			scroll-padding-top: calc(var(--bars-status, 0rem) + 0.5rem);
 		}
 	}
 }

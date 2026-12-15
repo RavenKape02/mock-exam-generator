@@ -256,7 +256,7 @@ A cool green-grey classroom with one chalkboard green, one chalk yellow, ink for
 
 **Phone (under 768px):** the rail is replaced by a sticky top bar (logo and avatar, solid ground) and a fixed bottom tab bar with four tabs, each at least 56px tall. Cards stack in one column with a 16px side gutter, and the page leaves room at the bottom for the tab bar and the safe area.
 
-**Focus screens (Take exam):** no rail. A top bar holds the exam name, subject tabs (a segmented control), the timer and "Save and leave". The question card takes most of the width; the answer sheet card sits on the right on desktop and becomes a "0 / 28" pill in the bottom bar on phones. On a short screen below laptop width (a phone held sideways, a laptop at 200% zoom) the top bar scrolls away with the page and the phone subject strip hides, while the bottom bar stays.
+**Focus screens (Take exam):** no rail. A top bar holds the exam name, subject tabs (a segmented control), the timer and "Save and leave". The question card takes most of the width; the answer sheet card sits on the right on desktop and becomes a "0 / 28" pill in the bottom bar on phones. On a short screen below laptop width (a phone held sideways, a laptop at 200% zoom) the top bar scrolls away with the page and the phone subject strip hides, while the status strip (time warnings, offline, not saved) and the bottom bar stay. The bar comes back while keyboard focus is in it.
 
 **Bars never hide focus:** sticky and fixed bars have solid grounds (no blur), and `app.css` sets `scroll-padding` from their heights so a focused item always lands clear of them (WCAG 2.4.11). A bar marks its page with `data-bars`; if a bar changes height, change its numbers in `app.css` too.
 

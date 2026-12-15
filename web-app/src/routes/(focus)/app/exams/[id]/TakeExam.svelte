@@ -1137,11 +1137,12 @@
 	<p class="sr-only" aria-live="polite">{announcement}</p>
 	<!-- Top bar: exam name, subjects, clock. Solid ground, no blur. Its height (safe area + h-16,
 	     plus the phone subject strip and the status strip) is mirrored in app.css's scroll-padding
-	     rules: change both together. On short screens it scrolls away (see <style>). -->
+	     rules: change both together. On short screens all but the status strip scrolls away (see
+	     <style>). -->
 	<header
 		class="exam-header sticky top-0 z-30 flex-none bg-background pt-[env(safe-area-inset-top)]"
 	>
-		<div class="mx-auto flex h-16 max-w-[1440px] items-center gap-2.5 px-4 lg:px-6">
+		<div class="exam-bar mx-auto flex h-16 max-w-[1440px] items-center gap-2.5 px-4 lg:px-6">
 			<Logo size={34} />
 			<!-- With one subject there is no subject switcher in the middle, so the title fills the gap -->
 			<div class={cn('min-w-0 flex-1', sections.length > 1 && 'md:flex-none')}>
@@ -1292,7 +1293,7 @@
 						</div>
 						<section
 							class={cn(
-								'card-surface p-5 sm:p-6 md:sticky md:top-20 md:max-h-[calc(100dvh-10.5rem)] md:overflow-y-auto lg:static lg:h-full lg:max-h-none',
+								'exam-passage card-surface p-5 sm:p-6 md:sticky md:top-20 md:max-h-[calc(100dvh-10.5rem)] md:overflow-y-auto lg:static lg:h-full lg:max-h-none',
 								view !== 'passage' && 'max-md:hidden'
 							)}
 							aria-label="Reading passage"
@@ -1795,11 +1796,18 @@
 	   bar scrolls away with the page and the phone subject strip goes (the answer sheet groups
 	   questions by subject), so the question gets the height; the bottom bar stays. The intro goes
 	   two columns and hides its own Start button (the footer has one), so all of it fits above the
-	   fixed footer. Scoped selectors outrank the Tailwind utilities they override. app.css drops
+	   fixed footer. Scoped selectors outrank the Tailwind utilities they override. app.css sets
 	   the top scroll-padding for this same media query. */
 	@media (max-height: 30rem) and (max-width: 63.999rem) {
+		/* Still sticky, but held a bar's height above the screen, so only the status strip under the
+		   bar (time warnings, offline, not saved) stays in view. */
 		.exam-header {
-			position: static;
+			top: calc(-4rem - env(safe-area-inset-top, 0px));
+		}
+		/* Scrolling cannot bring a button back while its bar is held off screen, so the whole bar
+		   comes down when the keyboard moves to it. */
+		.exam-header:has(.exam-bar :global(:focus-visible)) {
+			top: 0;
 		}
 		.exam-subjects {
 			display: none;
@@ -1827,6 +1835,16 @@
 		}
 		.intro :global(.intro-start) {
 			display: none;
+		}
+	}
+	/* Beside the question (md and up) the passage takes the height the top bar leaves: from just
+	   under the status strip, if it shows (--bars-status, app.css), to just above the footer. */
+	@media (max-height: 30rem) and (min-width: 48rem) and (max-width: 63.999rem) {
+		.exam-passage {
+			top: calc(var(--bars-status, 0rem) + 0.5rem);
+			max-height: calc(
+				100dvh - var(--bars-status, 0rem) - 5.75rem - env(safe-area-inset-bottom, 0px)
+			);
 		}
 	}
 </style>

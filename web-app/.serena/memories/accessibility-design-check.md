@@ -37,7 +37,8 @@ Rules that came out of the fixes (keep them):
   solid (no backdrop-blur; only the landing header has one). If a bar's height changes, change its numbers in app.css.
   The padding adds to an element's own `scroll-mt-*`/`scroll-mb-*`, so keep those small on phones (review cards and the
   admin Reports card: `scroll-mt-4 md:scroll-mt-24`). The shell's bar is as tall as its 2.75rem account button, not the logo. Short screens
-  (max-height 30rem, below lg): the exam header is static and the phone subject strip hides.
+  (max-height 30rem, below lg): the exam header sticks at a negative top, so only ExamStatus stays in view (never `static`:
+  that hid the time warnings); it drops to top 0 while `.exam-bar` has :focus-visible. The phone subject strip hides.
 - Skip links: AppShell (student + admin), the landing page and the legal layout each start with a
   "Skip to content" link to `main#main` (`tabindex="-1"`, `outline-none`); its onclick focuses main by hand
   with preventScroll (Lenis handles anchors). Put its padding on `focus:px-5`: Tailwind's `not-sr-only`
