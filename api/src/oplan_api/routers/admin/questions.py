@@ -105,8 +105,11 @@ def question_not_found() -> AppError:
 
 @router.get("/questions/{question_id}")
 def read_question(question_id: str, db: DbSession, settings: AppSettings) -> AdminQuestionDetail:
-    """One question with its passage, exam use and batch check (flagged and removed included)."""
-    detail = load_question_detail(db, question_id, settings.figures_base_url)
+    """One question with its passage, exam use, batch check and how students answered it
+    (flagged and removed included)."""
+    detail = load_question_detail(
+        db, question_id, settings.figures_base_url, settings.admin_clerk_ids
+    )
     if detail is None:
         raise question_not_found()
     return detail

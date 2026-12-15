@@ -115,6 +115,27 @@ class LlmCheck(ApiModel):
     labelled_at: dt.datetime | None
 
 
+class OptionCount(ApiModel):
+    label: OptionLabel
+    count: int
+
+
+class AnswerStats(ApiModel):
+    """How students answered the question in submitted exams (mock and practice; admins left out).
+
+    ``right`` compares each pick with today's key. ``regraded`` counts answers whose key was
+    corrected after they were marked. ``options`` lists every option of the question in order,
+    plus any label picked from an option an edit has since removed.
+    """
+
+    total: int
+    blank: int
+    right: int
+    percent_right: int | None
+    options: list[OptionCount]
+    regraded: int
+
+
 class AdminQuestionDetail(AdminQuestion):
     """One question with its passage, how many exams used it and, for pool rows, the check."""
 
@@ -122,6 +143,7 @@ class AdminQuestionDetail(AdminQuestion):
     used_in_exams: int
     check: LlmCheck | None
     audit_log: list[AuditEntry]
+    answer_stats: AnswerStats
 
 
 # Whitespace is trimmed; an empty stem or option text is refused.

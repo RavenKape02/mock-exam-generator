@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from oplan_api.config import Settings
-from oplan_api.models import AuditLog, Passage, Question, Topic
+from oplan_api.models import AuditLog, Passage, Question, Topic, User
 from oplan_api.models.generation import HUMAN_LABELS
 from oplan_api.schemas.admin.questions import HumanLabel
 from oplan_api.services.timeutil import utc_now
@@ -25,6 +25,7 @@ from tests.factories import (
     seeded_subject,
 )
 from tests.papers import paper_exam
+from tests.results_factory import answered_exam
 from tests.tokens import TokenFactory
 
 BASE_URL = "https://figures.example.test"
@@ -678,3 +679,140 @@ def test_a_key_fix_nobody_answered_logs_no_regrade(
 
     assert response.status_code == 200
     assert [entry.action for entry in audit_rows(db_session, question.id)] == ["question.edit"]
+
+
+def answer(
+    db_session: Session,
+    question: Question,
+    chosen: str | None,
+    user: User | None = None,
+    **fields: Any,
+) -> None:
+    """One done exam (unless ``fields`` say otherwise) in which ``user`` picked ``chosen``."""
+    answered_exam(
+        db_session, user or make_user(db_session), utc_now(), [(question, chosen)], **fields
+    )
+
+
+def answer_stats(client: TestClient, tokens: TokenFactory, question: Question) -> dict[str, Any]:
+    response = get(client, tokens, f"/questions/{question.id}")
+    assert response.status_code == 200, response.json()
+    return response.json()["answerStats"]
+
+
+def test_answer_stats_count_each_option_and_blanks(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, topic: Topic
+) -> None:
+    question = make_question(db_session, topic)  # options A-D, key B
+    student = make_user(db_session)
+    for chosen in ("A", "B", "B", "C", None, None):
+        answer(db_session, question, chosen, student)
+    # A pick of an option an edit has since removed still counts, under its own label.
+    answer(db_session, question, "E")
+
+    stats = answer_stats(auth_client, tokens, question)
+
+    assert stats == {
+        "total": 7,
+        "blank": 2,
+        "right": 2,
+        "percentRight": 29,
+        "options": [
+            {"label": "A", "count": 1},
+            {"label": "B", "count": 2},
+            {"label": "C", "count": 1},
+            {"label": "D", "count": 0},
+            {"label": "E", "count": 1},
+        ],
+        "regraded": 0,
+    }
+
+
+def test_answer_stats_use_the_current_key_and_count_old_keys(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, topic: Topic
+) -> None:
+    question = make_question(db_session, topic)  # key B
+    for chosen in ("A", "B", "C"):
+        answer(db_session, question, chosen)
+    fixed = auth_client.patch(
+        f"/api/admin/questions/{question.id}",
+        json=edit_body(topic, stem=question.stem, options=question.options, key="A"),
+        headers=tokens.headers(ADMIN_ID),
+    )
+    assert fixed.status_code == 200, fixed.json()
+    db_session.expire_all()
+    # Graded with the new key from the start, so not re-graded.
+    answer(db_session, question, "A")
+
+    stats = answer_stats(auth_client, tokens, question)
+
+    assert (stats["total"], stats["right"], stats["percentRight"]) == (4, 2, 50)
+    assert stats["regraded"] == 3
+    assert [option["count"] for option in stats["options"]] == [2, 1, 1, 0]
+
+
+def test_answer_stats_leave_out_admins(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, topic: Topic
+) -> None:
+    question = make_question(db_session, topic)
+    answer(db_session, question, "A", make_user(db_session, clerk_id=ADMIN_ID))
+    answer(db_session, question, "B", make_user(db_session, clerk_id=STUDENT_ID))
+    # Test accounts are real takers, so they count.
+    answer(db_session, question, "C", make_user(db_session, is_test_account=True))
+
+    stats = answer_stats(auth_client, tokens, question)
+
+    assert (stats["total"], stats["right"], stats["percentRight"]) == (2, 1, 50)
+    assert [option["count"] for option in stats["options"]] == [0, 1, 1, 0]
+
+
+def test_answer_stats_for_an_unused_question_are_zero(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, topic: Topic
+) -> None:
+    question = make_question(
+        db_session,
+        topic,
+        options=[
+            {"label": "A", "text": "1"},
+            {"label": "B", "text": "2"},
+        ],
+    )
+    # In an exam, but never answered (still in progress).
+    exam = make_exam(db_session, make_user(db_session))
+    add_section(db_session, exam, seeded_subject(db_session))
+    add_item(db_session, exam, question, 0)
+
+    stats = answer_stats(auth_client, tokens, question)
+
+    assert stats == {
+        "total": 0,
+        "blank": 0,
+        "right": 0,
+        "percentRight": None,
+        "options": [{"label": "A", "count": 0}, {"label": "B", "count": 0}],
+        "regraded": 0,
+    }
+
+
+def test_answer_stats_ignore_in_progress_practice_rows(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, topic: Topic
+) -> None:
+    question = make_question(db_session, topic)
+    practice: dict[str, Any] = {
+        "type": "subject",
+        "subject_id": topic.subject_id,
+        "mode": "practice",
+        "source": "fresh",
+        "timed": False,
+    }
+    # A submitted practice counts like a mock.
+    answer(db_session, question, "B", **practice)
+    answer(db_session, question, "A")
+    # Rows Check wrote in a practice still in progress, or later discarded, do not count.
+    answer(db_session, question, "C", status="in_progress", **practice)
+    answer(db_session, question, "D", status="abandoned", abandoned_at=utc_now(), **practice)
+
+    stats = answer_stats(auth_client, tokens, question)
+
+    assert (stats["total"], stats["right"], stats["percentRight"]) == (2, 1, 50)
+    assert [option["count"] for option in stats["options"]] == [1, 1, 0, 0]

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -9,6 +11,7 @@ from oplan_api.models import ExamItem, GenerationItem, Passage, Question
 from oplan_api.schemas.admin.questions import AdminQuestionDetail, LlmCheck
 from oplan_api.schemas.paper import PassageOut
 from oplan_api.services.admin.audit import audit_entries
+from oplan_api.services.admin.item_analysis import answer_stats
 from oplan_api.services.admin.question_view import admin_question_select, to_admin_question
 
 
@@ -38,9 +41,12 @@ def used_in_exams(session: Session, question_id: str) -> int:
 
 
 def load_question_detail(
-    session: Session, question_id: str, figures_base_url: str
+    session: Session, question_id: str, figures_base_url: str, admin_ids: Sequence[str]
 ) -> AdminQuestionDetail | None:
-    """The question, whatever its status (flagged and removed included), or None."""
+    """The question, whatever its status (flagged and removed included), or None.
+
+    ``admin_ids`` are left out of the answer statistics.
+    """
     row = session.execute(admin_question_select().where(Question.id == question_id)).one_or_none()
     if row is None:
         return None
@@ -53,4 +59,5 @@ def load_question_detail(
         used_in_exams=used_in_exams(session, question_id),
         check=llm_check(item),
         audit_log=audit_entries(session, "question", question_id),
+        answer_stats=answer_stats(session, question, admin_ids),
     )
