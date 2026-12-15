@@ -13,7 +13,7 @@ from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from sqlalchemy import and_, exists, or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from oplan_api.models import Exam, ExamItem, Figure, Question, SeenQuestion, Subject, Topic
@@ -34,8 +34,23 @@ class SubjectPool:
         return [TopicSlot(topic_id=t.id, sort_order=t.sort_order) for t in self.topics]
 
 
+def in_progress_question_ids(session: Session, user_id: str) -> set[str]:
+    """The questions in the user's in-progress exam, which no new exam may reuse.
+
+    One small query: ``exams_one_in_progress`` allows at most one such exam,
+    so this is that exam's items, not a check per pool question.
+    """
+    return set(
+        session.scalars(
+            select(ExamItem.question_id)
+            .join(Exam, Exam.id == ExamItem.exam_id)
+            .where(Exam.user_id == user_id, Exam.status == "in_progress")
+        )
+    )
+
+
 def load_pools(session: Session, user_id: str, subjects: Sequence[Subject]) -> list[SubjectPool]:
-    """A pool for each of ``subjects``, in the same order. Two queries in all.
+    """A pool for each of ``subjects``, in the same order. Three queries in all.
 
     Only topics with at least one servable question are listed (step 1 of the
     building algorithm), sorted by ``sort_order``, then name.
@@ -43,15 +58,7 @@ def load_pools(session: Session, user_id: str, subjects: Sequence[Subject]) -> l
     subject_ids = [s.id for s in subjects]
     if not subject_ids:
         return []
-    in_progress = (
-        select(ExamItem.question_id)
-        .join(Exam, Exam.id == ExamItem.exam_id)
-        .where(
-            Exam.user_id == user_id,
-            Exam.status == "in_progress",
-            ExamItem.question_id == Question.id,
-        )
-    )
+    blocked = in_progress_question_ids(session, user_id)
     rows = session.execute(
         select(
             Question.id,
@@ -61,7 +68,6 @@ def load_pools(session: Session, user_id: str, subjects: Sequence[Subject]) -> l
             Question.passage_id,
             Question.depends_on,
             SeenQuestion.last_seen_at,
-            exists(in_progress).label("blocked"),
         )
         .join(Topic, and_(Topic.id == Question.topic_id, Topic.is_active))
         .outerjoin(Figure, Figure.id == Question.figure_id)
@@ -87,7 +93,7 @@ def load_pools(session: Session, user_id: str, subjects: Sequence[Subject]) -> l
                 passage_id=row.passage_id,
                 depends_on=row.depends_on,
                 last_seen_at=row.last_seen_at,
-                blocked=bool(row.blocked),
+                blocked=row.id in blocked,
             )
         )
 
