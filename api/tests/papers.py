@@ -30,7 +30,7 @@ class PaperExam:
 
 
 def paper_exam(session: Session, user: User, **exam_fields: object) -> PaperExam:
-    """Math (2 questions, a depends_on pair with a figure) then Science (3, two on a passage).
+    """Math (2 questions, a depends_on pair with a wide figure) then Science (3, two on a passage).
 
     The last Science question's figure was never uploaded.
     """
@@ -39,7 +39,7 @@ def paper_exam(session: Session, user: User, **exam_fields: object) -> PaperExam
     algebra = make_topic(session, math, slug="algebra")
     biology = make_topic(session, science, slug="biology")
     passage = make_passage(session, science, title="A made-up title", text="A made-up passage.")
-    shown = make_figure(session, math)
+    shown = make_figure(session, math, width=700, height=560, variant_widths=[480])
     hidden = make_figure(session, science, uploaded=False)
 
     first = make_question(session, algebra, explanation=EXPLANATION, sort_key=1)

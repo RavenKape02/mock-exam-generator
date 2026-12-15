@@ -77,7 +77,14 @@ def test_the_paper_lists_sections_items_and_passages(
     assert [o["label"] for o in pair["options"]] == list("ABCDE")
     assert pair["figure"]["alt"] == "A made-up chart"
     assert pair["figure"]["url"].startswith("https://figures.oplanaral.tech/test/")
-    assert (pair["figure"]["width"], pair["figure"]["height"]) == (100, 80)
+    assert (pair["figure"]["width"], pair["figure"]["height"]) == (700, 560)
+    assert pair["figure"]["variants"] == [
+        {
+            "url": pair["figure"]["url"].replace(".webp", "-w480r1.webp"),
+            "width": 480,
+            "height": 384,
+        }
+    ]
     assert items[0]["question"]["figure"] is None
     assert items[2]["question"]["passageId"] == on_a.passage_id
     assert body["passages"] == {

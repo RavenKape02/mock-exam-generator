@@ -14,13 +14,14 @@ from __future__ import annotations
 import posixpath
 
 from oplan_api.models.bank import Figure
-from oplan_api.schemas.common import FigureRef
+from oplan_api.schemas.common import FigureRef, FigureVariant
 
 # The smaller copies the loader makes of every figure wider than them, smallest first.
 VARIANT_WIDTHS = (480, 960)
 # Part of every copy's key. Copy keys hold no hash of the copy's own bytes, and R2
 # serves them as immutable, so bump this whenever the copies' bytes would change
-# (VARIANT_WIDTHS, or the WebP settings in loader/images.py) and re-run
+# (VARIANT_WIDTHS, or the WebP settings in loader/images.py). The API builds links with
+# it too, so run the new loader before the new API goes live:
 # ``oplan-load --upload-figures``.
 VARIANT_REV = 1
 
@@ -46,6 +47,18 @@ def figure_url(base_url: str, r2_key: str) -> str:
     return f"{base_url.rstrip('/')}/{r2_key.lstrip('/')}"
 
 
+def _variants(figure: Figure, base_url: str) -> list[FigureVariant]:
+    """The figure's smaller copies, with the heights the loader's resize gave them."""
+    return [
+        FigureVariant(
+            url=figure_url(base_url, variant_key(figure.r2_key, width)),
+            width=width,
+            height=max(1, round(figure.height * width / figure.width)),
+        )
+        for width in figure.variant_widths
+    ]
+
+
 def figure_ref(figure: Figure | None, base_url: str, alt: str | None = None) -> FigureRef | None:
     """The ``FigureRef`` for a question's figure, or ``None`` when it has none.
 
@@ -59,4 +72,5 @@ def figure_ref(figure: Figure | None, base_url: str, alt: str | None = None) -> 
         width=figure.width,
         height=figure.height,
         alt=alt or figure.alt,
+        variants=_variants(figure, base_url),
     )

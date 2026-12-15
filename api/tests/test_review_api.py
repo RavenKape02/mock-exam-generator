@@ -133,6 +133,9 @@ def test_the_review_shows_every_answer_with_its_key_and_explanation(
     ]
     assert items[1]["question"]["dependsOn"] == built.ids[0]
     assert items[1]["question"]["figure"]["alt"] == "A made-up chart"
+    assert [(v["width"], v["height"]) for v in items[1]["question"]["figure"]["variants"]] == [
+        (480, 384)
+    ]
     assert items[4]["question"]["figure"] is None  # never uploaded
     passage_id = items[2]["question"]["passageId"]
     assert list(body["passages"]) == [passage_id]

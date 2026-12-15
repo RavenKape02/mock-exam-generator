@@ -20,7 +20,8 @@ Modules (all under src/oplan_api/loader/ unless noted):
   `record` runs on the main thread. `mark_uploaded(conn, done)` sets r2_key/sha256/size/uploaded_at
   (uploaded_at kept while the key is unchanged); `record_each(engine)` commits each row alone.
 - services/figures.py: `figure_url(base, r2_key)`, `figure_ref(figure, base_url, alt)` -> schemas.common.FigureRef
-  (question figure_alt overrides figure.alt).
+  (question figure_alt overrides figure.alt). `FigureRef.variants` (list of FigureVariant url/width/height,
+  smallest first, [] when none) comes from `figures.variant_widths` + `variant_key`; paper, review and admin all send it.
 - Loader re-runs keep the resized values (upsert_figures keeps derived columns unless source_sha256 changes).
 - Phone copies (migration 0030, 2026-12-15): `figures.variant_widths smallint[]` (default '{}', CHECK <=4 entries,
   all >0) lists copies in R2, smallest first. services/figures.py holds `VARIANT_WIDTHS = (480, 960)`,

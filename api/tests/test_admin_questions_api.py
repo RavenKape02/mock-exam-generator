@@ -112,6 +112,7 @@ def test_a_bank_row_has_no_pool_fields(
         "width": 100,
         "height": 80,
         "alt": None,
+        "variants": [],
     }
     assert item["flags"] == ["odd"]
     assert (item["keySource"], item["status"], item["editedAt"]) == ("printed", "active", None)
