@@ -248,18 +248,13 @@
 		return saving;
 	}
 
-	// Any change to the answers, flags, place or timer setting saves shortly after.
-	let firstRun = true;
-	$effect(() => {
-		void JSON.stringify(answers);
-		void [...flags, ...started];
-		void [current, timerOn];
-		if (firstRun) {
-			firstRun = false;
-			return;
-		}
-		untrack(() => scheduleSave());
-	});
+	/**
+	 * Something worth keeping changed (an answer, a flag, the place, a subject started, the timer
+	 * setting): save shortly after. Every action that changes progress calls this.
+	 */
+	function changed() {
+		scheduleSave();
+	}
 
 	$effect(() => {
 		if (!clockRunning) return;
@@ -410,6 +405,7 @@
 		if (index < 0 || index >= items.length || index === current) return;
 		direction = index > current ? 'next' : 'prev';
 		current = index;
+		changed();
 		view = 'question';
 		sheetOpen = false;
 		if (window.scrollY > 0) window.scrollTo({ top: 0 });
@@ -418,6 +414,7 @@
 	function next() {
 		if (onIntro) {
 			started.add(item.subject);
+			changed();
 			// The intro (and its Start button) goes away: put focus on the question instead of
 			// dropping it to the page, so the keys work at once.
 			focusCard();
@@ -426,12 +423,22 @@
 
 	function choose(letter: string) {
 		if (timeUp) return; // answers are final once time is up
+		if (answers[item.question.id] === letter) return;
 		answers[item.question.id] = letter;
+		changed();
 	}
 
 	function toggleFlag() {
 		if (flags.has(item.question.id)) flags.delete(item.question.id);
 		else flags.add(item.question.id);
+		changed();
+	}
+
+	/** The timer switch in the top bar: turning it on or off is kept like any other change. */
+	function setTimerOn(value: boolean) {
+		if (value === timerOn) return;
+		timerOn = value;
+		changed();
 	}
 
 	function openSubject(slug: SubjectSlug) {
@@ -456,9 +463,12 @@
 	// card, so a stray key press or speech input elsewhere cannot change an answer (WCAG 2.1.4).
 	// → and ← (not character keys) move between questions from anywhere.
 	function onkeydown(event: KeyboardEvent) {
+		const target = event.target as HTMLElement;
+		// Keys typed or pressed inside any dialog (and a dialog opened from inside the card is
+		// still inside it) never choose, flag or move the question behind it.
+		if (target.closest('dialog')) return;
 		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
 		if (submitOpen || leaveOpen || timeUp || sheetOpen || onIntro) return;
-		const target = event.target as HTMLElement;
 		if (target.closest('textarea, select, [contenteditable], [role="menu"]')) return;
 		const inCard = !!card?.contains(target);
 		const inRadios =
@@ -523,7 +533,7 @@
 					onchange={openSubject}
 				/>
 			{/if}
-			<ExamTimer bind:on={timerOn} {secondsLeft} {totalSeconds} />
+			<ExamTimer bind:on={() => timerOn, setTimerOn} {secondsLeft} {totalSeconds} />
 			<Button
 				variant="ghost"
 				class="h-11 rounded-full px-3 max-sm:w-11"
