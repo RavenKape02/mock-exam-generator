@@ -784,12 +784,20 @@
 	// ---- Actions -------------------------------------------------------------------------
 	function go(index: number) {
 		if (index < 0 || index >= items.length || index === current) return;
+		// A move into a subject not yet started swaps the card (or the button that was pressed in
+		// it) for the subject intro. When focus was in the card or the bottom bar, or nowhere,
+		// it goes to the intro heading, so it never drops to the page and the subject is read
+		// out. Anything else (the subject switcher, the answer sheet) keeps its own focus.
+		const active = document.activeElement;
+		const hadFocus = !!card?.contains(active) || !!phoneBar?.contains(active);
+		const idle = !active || active === document.body;
 		direction = index > current ? 'next' : 'prev';
 		current = index;
 		changed();
 		view = 'question';
 		sheetOpen = false;
 		if (window.scrollY > 0) window.scrollTo({ top: 0 });
+		if (!started.has(items[index].subject) && (hadFocus || idle)) void focusIntro();
 	}
 
 	function next() {
@@ -1025,8 +1033,19 @@
 	/** After the card re-renders, put focus on an option (by label) or on the card itself. */
 	async function focusCard(label?: string) {
 		await tick();
+		// A subject intro replaced the card: go() has put focus on its heading.
+		if (onIntro) return;
 		const option = label ? card?.querySelector<HTMLInputElement>(`input[value="${label}"]`) : null;
 		(option ?? card)?.focus({ preventScroll: true });
+	}
+
+	/** The phone and tablet bottom bar (Back, answer sheet, Next). */
+	let phoneBar = $state<HTMLElement>();
+
+	/** After the subject intro renders, put focus on its heading, so its name is read out. */
+	async function focusIntro() {
+		await tick();
+		document.getElementById('intro-title')?.focus({ preventScroll: true });
 	}
 
 	// Keys: 1–5 or A–E choose, 0 (or Delete, Backspace) clears, N next, P back, F flag, only
@@ -1166,9 +1185,12 @@
 					class="intro reveal card-surface flex flex-col items-start gap-6 p-6 sm:p-8 lg:h-full lg:justify-center lg:overflow-y-auto lg:px-12"
 					aria-label="{section.name}: before you start"
 				>
+					<!-- Focus moves here in code when Next opens a new subject (not in the tab order,
+					     so no ring) -->
 					<h2
 						id="intro-title"
-						class="flex items-center gap-3 text-[clamp(1.75rem,1.4rem+1.6vw,2.5rem)] leading-tight font-semibold tracking-[-0.035em] text-balance"
+						tabindex="-1"
+						class="flex items-center gap-3 text-[clamp(1.75rem,1.4rem+1.6vw,2.5rem)] leading-tight font-semibold tracking-[-0.035em] text-balance outline-none"
 					>
 						<span class="size-3 flex-none rounded-full" style:background={section.color}></span>
 						{done ? `Continue ${section.name}` : section.name}
@@ -1512,8 +1534,12 @@
 		</aside>
 	</div>
 
-	<!-- Phones and tablets: Back, answer sheet, Next fixed within thumb reach -->
+	<!-- Phones and tablets: Back, answer sheet, Next fixed within thumb reach. Back becomes
+	     disabled on the first question, so focus moves to the card instead of the page. The
+	     right-hand button is one element that only changes its label (Start, Next, then Submit
+	     or Finish on the last question), so focus never drops while using it. -->
 	<nav
+		bind:this={phoneBar}
 		class="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
 		aria-label="Questions"
 	>
@@ -1521,7 +1547,10 @@
 			<Button
 				variant="secondary"
 				class="h-12 rounded-full px-4 max-[379px]:w-12 max-[379px]:px-0"
-				onclick={() => go(current - 1)}
+				onclick={() => {
+					go(current - 1);
+					if (current === 0) focusCard();
+				}}
 				disabled={current === 0}
 				aria-label="Back"
 			>
@@ -1538,9 +1567,13 @@
 				{answeredCount} / {items.length}
 				<span class="sr-only">answered</span>
 			</Button>
-			<Button class="h-12 rounded-full px-5" onclick={next} disabled={isLast && !onIntro}>
-				{onIntro ? 'Start' : 'Next'}
-				<ArrowRight data-icon="inline-end" />
+			<!-- Submit and Finish open the confirm dialog, so a double tap never submits -->
+			<Button
+				class="h-12 rounded-full px-5"
+				onclick={() => (onIntro || !isLast ? next() : (submitOpen = true))}
+			>
+				{onIntro ? 'Start' : isLast ? (practice ? 'Finish' : 'Submit') : 'Next'}
+				{#if onIntro || !isLast}<ArrowRight data-icon="inline-end" />{/if}
 			</Button>
 		</div>
 	</nav>
