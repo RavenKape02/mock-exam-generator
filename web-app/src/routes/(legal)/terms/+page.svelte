@@ -43,8 +43,8 @@
 <LegalDocument
 	title="Terms of use"
 	summary="The rules for using Oplan Aral, a free mock-exam study tool."
-	effective="2026-12-06"
-	effectiveLabel="6 December 2026"
+	effective="2026-12-15"
+	effectiveLabel="15 December 2026"
 	sections={SECTIONS}
 >
 	<section id="short-version" tabindex="-1" aria-labelledby="short-version-h">
@@ -91,8 +91,8 @@
 			will get you into any school.
 		</p>
 		<p>
-			If you spot a wrong question or answer, use <strong>Report a problem</strong> on that question
-			in your answer review, or email <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a>.
+			If you spot a wrong question or answer, report it on that question, during the exam or in your
+			answer review, or email <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a>.
 		</p>
 	</section>
 
@@ -103,6 +103,7 @@
 			<li>Keep your password to yourself. You are responsible for what happens in your account.</li>
 			<li>
 				You can delete your account at any time in <a href={resolve('app/settings')}>Settings</a>.
+				To delete a study account, email <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a>.
 			</li>
 		</ul>
 	</section>
@@ -111,8 +112,9 @@
 		<h2 id="fair-use-h">Fair use</h2>
 		<p>
 			To keep the app fast and fair for everyone, it has limits: a daily cap on how many questions
-			you can start (currently 1,200, counted by Philippine day), one exam in progress at a time,
-			limits on how fast requests can come in, and a bot check before each exam.
+			you can start (currently 1,200, counted by Philippine day; retrying questions you got wrong
+			does not count), one exam or practice session in progress at a time, limits on how fast
+			requests can come in, and a bot check before each one.
 		</p>
 		<p>Please do not:</p>
 		<ul>
@@ -170,6 +172,7 @@
 		<p>
 			If you own the rights to any of this content and want it credited differently or taken out,
 			email <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a> with the book or page it comes from.
+			We take those questions out of new exams while we check, and reply within 14 days.
 		</p>
 	</section>
 

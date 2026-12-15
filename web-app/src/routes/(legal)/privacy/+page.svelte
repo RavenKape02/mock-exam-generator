@@ -1,9 +1,11 @@
 <!--
 	Privacy policy. Every statement here is checked against the code (api/src/oplan_api models,
-	routers/me.py, routers/reports.py, services/turnstile.py, security_headers.py; web-app lib/state for browser
-	storage). Change the copy when the code changes what is collected, kept or deleted. The
-	research section and the study's parent-consent wording are commitments the
-	researcher makes, not code facts: keep them in step with the study's ethics approval.
+	routers/me.py, services/my_data.py, services/reports.py, services/seen.py, services/admin/,
+	services/turnstile.py, security_headers.py; web-app lib/state for browser storage). Change the
+	copy when the code changes what is collected, kept or deleted; api/tests/test_legal_pages.py
+	fails when a new table or browser storage key is missing here. The research section, the study's
+	parent-consent wording and the 7 days for study accounts are commitments the researcher makes,
+	not code facts: keep them in step with the study's ethics approval.
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
@@ -21,7 +23,7 @@
 		{ id: 'your-account', title: 'Your account, kept by Clerk' },
 		{ id: 'what-we-store', title: 'What our server stores' },
 		{ id: 'your-browser', title: 'What stays in your browser' },
-		{ id: 'checks-and-logs', title: 'Bot checks, pictures and logs' },
+		{ id: 'checks-and-logs', title: 'Bot checks, pictures, logs and emails' },
 		{ id: 'how-we-use-it', title: 'How we use your data' },
 		{ id: 'research', title: 'Use in the research study' },
 		{ id: 'who-sees-it', title: 'Who can see it' },
@@ -44,8 +46,8 @@
 <LegalDocument
 	title="Privacy policy"
 	summary="What Oplan Aral collects when you use it, why, who handles it, and how to delete it."
-	effective="2026-12-06"
-	effectiveLabel="6 December 2026"
+	effective="2026-12-15"
+	effectiveLabel="15 December 2026"
 	sections={SECTIONS}
 >
 	<section id="short-version" tabindex="-1" aria-labelledby="short-version-h">
@@ -57,15 +59,22 @@
 			</li>
 			<li>
 				Our own database knows you only by a random account code. It stores your exams, answers,
-				scores and settings so the app can grade you and pick your next questions, and any questions
-				you report so we can fix them.
+				scores and settings so the app can grade you and pick your next questions. It also stores
+				the questions you save, and the ones you report so we can fix them.
 			</li>
 			<li>
 				Oplan Aral is part of a research study. Using the app does not sign you up for it. The study
 				uses site-wide totals, and the exams of a small group of people invited to test the app.
 			</li>
 			<li>No ads, no selling your data, and no analytics or tracking tools.</li>
-			<li>You can delete your account and your exam history at any time in Settings.</li>
+			<li>
+				In Settings you can download your data, and delete your account and your exam history at any
+				time. Study accounts are <a
+					href="#study-accounts"
+					onclick={() => document.getElementById('study-accounts')?.focus({ preventScroll: true })}
+					>deleted by email</a
+				> instead.
+			</li>
 			<li>Questions? Email <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a>.</li>
 		</ul>
 	</section>
@@ -104,8 +113,12 @@
 			</li>
 		</ul>
 		<p>
-			Clerk also sends the emails that come with signing in, such as verification codes. Our server
-			does not copy your email, name or picture into its database. The Settings page shows your
+			Clerk also sends the emails that come with signing in, such as verification codes. To change
+			your email or password, or see the devices you are logged in on, go to Settings and choose
+			<strong>Email and password</strong>. That screen comes from Clerk.
+		</p>
+		<p>
+			Our server does not copy your email, name or picture into its database. The app shows your
 			email by reading it from Clerk in your browser.
 		</p>
 	</section>
@@ -126,34 +139,45 @@
 				the timer is on by default.
 			</li>
 			<li>
-				<strong>Your exams:</strong> for each exam you start, the level, whether it covers every subject
-				or one, how many questions it has, whether the timer is on, which questions it holds and in what
-				order, and when it started and ended. While you take it, the app saves your answers, the questions
-				you flagged, the question you are on, the time left, the subjects you have opened and when it
-				last saved. It also keeps whether you finished the exam, ran out of time or abandoned it. Abandoned
-				exams are kept too.
+				<strong>Your exams:</strong> for each mock exam or practice session you start, the level, whether
+				it covers every subject, one subject or one topic, how many questions it has, whether the timer
+				is on, which questions it holds and in what order, and when it started and ended. If it retries
+				questions you got wrong in an earlier exam, it keeps which exam. While you take it, the app saves
+				your answers, the questions you flagged, the question you are on, the time left, the subjects
+				you have opened, when it last saved, and a random code for the browser tab that saved it. It also
+				keeps whether you finished, ran out of time or discarded the exam, and whether the time limit
+				was kept. Discarded exams are kept too.
 			</li>
 			<li>
-				<strong>Your results:</strong> each graded answer (what you picked, the right answer, and whether
-				you got it right), and your score for each subject and topic.
+				<strong>Your results:</strong> each graded answer (what you picked, the right answer, whether
+				you got it right, whether you flagged the question and, in practice, when you checked it), and
+				your score for each subject and topic. If we correct a wrong answer key later, we mark your answer
+				again and keep the old key and the date.
 			</li>
 			<li>
-				<strong>Questions you have seen:</strong> which questions were in your submitted exams, when you
-				saw them and how many times, so your next exam gives you new ones first.
+				<strong>Questions you have seen:</strong> which questions you have seen, when, and how many times,
+				so your next exam gives you new ones first. These are the questions in exams you submitted, the
+				ones you checked in practice, and, in an exam you discarded, the ones you answered, flagged or
+				had open.
+			</li>
+			<li>
+				<strong>Questions you save:</strong> which questions you saved from an answer review, which exam
+				each came from and when you saved it. You can remove one at any time, and then its record is deleted.
 			</li>
 			<li>
 				<strong>Your daily count:</strong> how many questions you started each day (Philippine time),
-				for the daily limit.
+				for the daily limit. Retrying questions you got wrong is not counted.
 			</li>
 			<li>
-				<strong>Questions you report:</strong> when you use “Report a problem” on an answer review, which
-				question you reported and which of your exams it came from, the reason you picked, the note you
-				wrote (if any) and when you sent it. If you report the same question again while your earlier
-				report is still open, we change that report instead of adding a new one. Please don't put your
-				name or other personal details in the note.
+				<strong>Questions you report:</strong> when you report a problem with a question, during an exam
+				or in an answer review, which question it was and which of your exams it came from, the reason
+				you picked, the note you wrote (if any) and when you sent it. Once the researcher has checked
+				it, we also keep what was decided, when, and the researcher's note (if any). If you report the
+				same question again while your earlier report is still open, we change that report instead of
+				adding a new one. Please don't put your name or other personal details in the note.
 			</li>
 			<li>
-				<strong>A test-account mark:</strong> whether the researcher has marked the account as one made
+				<strong>A study-account mark:</strong> whether the researcher has marked the account as one made
 				for the study or for testing the app.
 			</li>
 		</ul>
@@ -165,14 +189,27 @@
 
 	<section id="your-browser" tabindex="-1" aria-labelledby="your-browser-h">
 		<h2 id="your-browser-h">What stays in your browser</h2>
-		<p>The app saves two small settings in your browser's local storage:</p>
+		<p>The app saves these in your browser's local storage:</p>
 		<ul>
 			<li><code>oplan-theme</code>: light or dark, if you choose one.</li>
 			<li>
 				<code>oplan-level</code>: the level you are studying for (college or high school entrance).
+				The app sends it when it asks our server for that level's pages, and the server does not
+				store the choice.
+			</li>
+			<li>
+				<code>oplan:exam:</code> and the exam's code: a copy of your answers, flags, time left and place
+				in an exam you are taking, so they are not lost if your connection drops. It is removed when you
+				submit or discard the exam in that browser, log out from the account menu, or delete your account
+				there. A copy left for more than seven days is removed the next time someone opens an exam in
+				that browser.
+			</li>
+			<li>
+				<code>oplan-admin</code>: only in the researcher's own browser, a mark that an admin account
+				was used there.
 			</li>
 		</ul>
-		<p>They are not sent to our server. Clearing your browser's data for this site removes them.</p>
+		<p>Clearing your browser's data for this site removes all of them.</p>
 		<h3>Cookies</h3>
 		<p>
 			Oplan Aral sets no cookies of its own. Clerk's sign-in code sets the cookies, and saves the
@@ -182,7 +219,7 @@
 	</section>
 
 	<section id="checks-and-logs" tabindex="-1" aria-labelledby="checks-and-logs-h">
-		<h2 id="checks-and-logs-h">Bot checks, pictures and logs</h2>
+		<h2 id="checks-and-logs-h">Bot checks, pictures, logs and emails</h2>
 		<h3>The checks at sign-up and before an exam</h3>
 		<p>
 			When you sign up, Clerk runs a bot check that uses Cloudflare Turnstile. Before an exam
@@ -203,6 +240,15 @@
 			address asked for, the result and the IP address it came from. We use these logs to fix
 			problems and stop abuse. They stay with Heroku; we do not copy them to any other service.
 		</p>
+		<h3>Emails you send us</h3>
+		<p>
+			If you email us, we get your email address and whatever you write. <strong
+				>Send feedback</strong
+			>
+			in the app starts an email that already names the page you were on, which can include the code of
+			one of your exams. You can take that line out before you send it. Emails stay in our mailbox, apart
+			from the app's database.
+		</p>
 	</section>
 
 	<section id="how-we-use-it" tabindex="-1" aria-labelledby="how-we-use-it-h">
@@ -211,12 +257,18 @@
 		<ul>
 			<li>to make your account and let you log in</li>
 			<li>
-				to build each mock exam from questions you have not seen, with more questions on your weak
-				topics
+				to build each mock exam with questions you have not seen first, and more questions on your
+				weak topics
 			</li>
+			<li>to let you practise one subject or topic, and retry questions you got wrong</li>
 			<li>to save your place during an exam, grade it, and show your results and progress</li>
 			<li>to apply the daily question limit and the one-exam-at-a-time rule</li>
-			<li>to check and fix questions that students report as wrong or unclear</li>
+			<li>
+				to check and fix questions that students report as wrong or unclear, and tell you what
+				happened to your report
+			</li>
+			<li>to mark your answers again when we correct a wrong answer key</li>
+			<li>to answer you when you email us</li>
 			<li>
 				to keep out bots and abuse, with the bot check and limits on how fast requests come in
 			</li>
@@ -278,10 +330,15 @@
 		<h3>The researcher</h3>
 		<p>
 			Only the student researcher can open the app's admin pages. They show each account's Clerk
-			code, when it was made, when it was last active, how many exams it has finished and whether it
-			is a test account, plus totals such as sign-ups. The researcher can also open any exam, with
-			its questions, the account code it belongs to and its scores. The reports page shows each
-			reported question with the reason and note, but not which account sent it.
+			code, when it was made, when it was last active, its exams with their scores, and whether it
+			is a study or test account. The researcher can open any exam to see its questions, the account
+			code it belongs to and its scores. Where the pages list reported questions, they show the
+			reason and note, but not which account sent the report.
+		</p>
+		<p>
+			The admin pages also show totals: how many people signed up, started exams and came back for
+			another one, how scores changed on average from a student's first full mock exam to the latest
+			one, and how many times each answer to a question was picked.
 		</p>
 		<p>
 			As the person running the server, the researcher can also see everything in the database. In
@@ -320,9 +377,11 @@
 			inactive.
 		</p>
 		<p>
-			A question report stays open until the researcher checks it. When it is resolved or dismissed,
-			we keep it, with your note, as a record of what was done about it, until you delete your
-			account.
+			A question report stays open until the researcher checks it. After that we keep it, with your
+			note, what was decided and any note the researcher wrote, until you delete your account. You
+			can see what happened to a report under <strong>Your reports</strong> in Settings and in your answer
+			review. If the researcher wrote you a note, it shows once you have submitted the exam the report
+			came from.
 		</p>
 		<h3>Deleting your account</h3>
 		<p>
@@ -331,8 +390,9 @@
 		</p>
 		<ul>
 			<li>
-				deletes your account from our database, and with it every exam, saved answer, score, topic
-				result, seen-question record, question report and daily count
+				deletes your account from our database, and with it your settings and every exam, answer,
+				flag, score, topic result, seen-question record, saved question, question report and daily
+				count
 			</li>
 			<li>
 				asks Clerk to delete your Clerk account, with your email, password and any Google sign-in
@@ -341,9 +401,15 @@
 		</ul>
 		<p>
 			If Clerk does not confirm the deletion, nothing is deleted, and you can try again. Logging out
-			does not delete anything.
+			does not delete anything from our server.
 		</p>
-		<h3>What stays for a while</h3>
+		<h3 id="study-accounts" tabindex="-1" class="scroll-mt-4 outline-none">Study accounts</h3>
+		<p>
+			An account marked as a study account can't be deleted in Settings, so that study data is not
+			deleted by mistake. To leave the study and delete the account, email
+			<a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a>, and we will delete it within 7 days.
+		</p>
+		<h3>What stays after you delete it</h3>
 		<ul>
 			<li>
 				Your Clerk account code goes on a short list of deleted accounts, so a sign-in still open in
@@ -351,10 +417,16 @@
 				the next time any account is deleted.
 			</li>
 			<li>
-				If the researcher ever marked your account as a test account, the admin log keeps that
-				entry: your Clerk account code, the change and when it was made. The log holds no email or
-				name.
+				If the researcher ever marked your account as a study or test account, or took the mark off,
+				the admin log keeps that entry: your Clerk account code, the change and when it was made.
+				The log holds no email or name.
 			</li>
+			<li>
+				For each report the researcher has checked, the admin log keeps the question, the report's
+				number, what was decided and the researcher's note. It does not hold your account code or
+				what you wrote.
+			</li>
+			<li>Emails you sent us stay in our mailbox until we delete them. You can ask us to.</li>
 			<li>Server logs stay with Heroku until they age out.</li>
 			<li>
 				Heroku may keep backup copies of the database for a limited time under its own policies.
@@ -402,7 +474,11 @@
 		<p>Under the Data Privacy Act of 2012, you have the right to:</p>
 		<ul>
 			<li>be told how your data is used (this page)</li>
-			<li>see the data we hold about you, and get a copy</li>
+			<li>
+				see the data we hold about you, and get a copy (<a href={resolve('app/settings')}
+					>Settings</a
+				>, Download my data)
+			</li>
 			<li>have wrong data corrected</li>
 			<li>object to how we use it, and have it deleted or blocked</li>
 			<li>be paid damages if wrong use of your data harms you</li>
@@ -411,9 +487,33 @@
 			</li>
 		</ul>
 		<p>
-			You can see most of your data in the app: your exams, results and progress. For anything else,
-			email <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a> from your account's email address. We
-			may ask you to confirm that the account is yours.
+			You can see most of your data in the app: your exams, results, progress, saved questions and
+			reports. <strong>Download my data</strong> gives you a file with your settings, exams, scores, submitted
+			answers and flags, daily counts, seen and saved questions, and reports. The file leaves out:
+		</p>
+		<ul>
+			<li>
+				the text of the questions and the right answers (it lists each question by its code; your
+				answer reviews show the rest)
+			</li>
+			<li>
+				the questions, saved answers and flags of an exam you have not submitted, or one you
+				discarded
+			</li>
+			<li>
+				small technical details, such as when an answer was checked in practice or marked again
+			</li>
+			<li>
+				notes about your reports that the app does not show you, such as ones on an exam you have
+				not submitted
+			</li>
+			<li>admin log entries about your account, and your Clerk account code</li>
+			<li>what Clerk keeps, such as your email and sign-ins</li>
+		</ul>
+		<p>
+			To ask about any of these, or to use your other rights, email
+			<a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a> from your account's email address. We may ask
+			you to confirm that the account is yours.
 		</p>
 	</section>
 
