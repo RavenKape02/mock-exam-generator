@@ -47,6 +47,7 @@ class LoadResult:
     counts: dict[str, WriteCounts]
     deactivated_topics: int
     kept_edited: list[str] = field(default_factory=list)
+    explanation_filled: list[str] = field(default_factory=list)
     overwritten_edited: list[str] = field(default_factory=list)
     retired: list[str] = field(default_factory=list)
     totals: list[CountRow] = field(default_factory=list)
@@ -77,6 +78,7 @@ def write_bank(conn: Connection, bank: PreparedBank, *, force_edited: bool = Fal
         counts=counts,
         deactivated_topics=catalog.deactivated_topics,
         kept_edited=questions.kept_edited,
+        explanation_filled=questions.explanation_filled,
         overwritten_edited=questions.overwritten_edited,
         retired=retired,
         totals=bank_counts(conn, levels),

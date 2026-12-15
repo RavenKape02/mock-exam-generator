@@ -118,6 +118,7 @@ def format_report(bank: PreparedBank, result: LoadResult, *, dry_run: bool) -> s
     sections = [
         *_inactive_sections(bank.marked_inactive),
         ("Kept admin edits (use --force-edited to overwrite)", result.kept_edited),
+        ("Edited questions given the bank's explanation", result.explanation_filled),
         ("Overwrote admin edits", result.overwritten_edited),
         ("Retired (missing from bank)", result.retired),
     ]

@@ -27,6 +27,8 @@ KEPT_STATUSES = ("removed", "flagged")
 class QuestionResult:
     counts: WriteCounts
     kept_edited: list[str] = field(default_factory=list)
+    # Kept edits whose empty explanation was filled from the bank (a subset of kept_edited).
+    explanation_filled: list[str] = field(default_factory=list)
     overwritten_edited: list[str] = field(default_factory=list)
 
 
@@ -114,17 +116,19 @@ def _update_values(columns: Sequence[str], *, force_edited: bool) -> dict[str, C
     return values
 
 
-def _edited_ids(conn: Connection, ids: list[str]) -> list[str]:
+def _edited(conn: Connection, ids: list[str]) -> dict[str, bool]:
+    """Admin-edited question ids, each mapped to whether its stored explanation is empty."""
     questions = table("questions")
-    found: list[str] = []
+    found: dict[str, bool] = {}
     for start in range(0, len(ids), 1000):
-        found += conn.scalars(
-            select(questions.c.id).where(
+        rows = conn.execute(
+            select(questions.c.id, questions.c.explanation.is_(None)).where(
                 questions.c.id.in_(ids[start : start + 1000]),
                 questions.c.edited_at.is_not(None),
             )
         ).all()
-    return sorted(found)
+        found.update((qid, bool(empty)) for qid, empty in rows)
+    return found
 
 
 def upsert_questions(
@@ -138,7 +142,7 @@ def upsert_questions(
     rows = [question_row(f, q, ids, figures) for f, q in parents_first(files)]
     if not rows:
         return QuestionResult(WriteCounts())
-    edited = _edited_ids(conn, [row["id"] for row in rows])
+    edited = _edited(conn, [row["id"] for row in rows])
     counts = upsert(
         conn,
         table("questions"),
@@ -148,5 +152,9 @@ def upsert_questions(
         touch={"updated_at": func.now()},
     )
     if force_edited:
-        return QuestionResult(counts, overwritten_edited=edited)
-    return QuestionResult(counts, kept_edited=edited)
+        return QuestionResult(counts, overwritten_edited=sorted(edited))
+    # _update_values lets the bank's explanation into an edited question that has none.
+    filled = sorted(
+        row["id"] for row in rows if edited.get(row["id"]) and row["explanation"] is not None
+    )
+    return QuestionResult(counts, kept_edited=sorted(edited), explanation_filled=filled)

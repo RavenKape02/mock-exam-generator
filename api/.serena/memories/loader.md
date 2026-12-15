@@ -33,7 +33,7 @@ Gotchas:
   key, key_source, explanation. --force-edited overwrites them and clears edited_at.
 - Explanation merge: blank explanations become NULL (normalize.blank_to_none; migration 0020 did the
   same to old rows), so "has one" = IS NOT NULL. An edited question whose explanation is NULL still
-  takes the bank's; one an admin wrote is never overwritten. It still counts in kept_edited.
+  takes the bank's; one an admin wrote is never overwritten. It still counts in kept_edited, and is also listed in explanation_filled (QuestionResult/LoadResult), which the report prints as "Edited questions given the bank's explanation".
 - Language (migration 0021, questions.language 'en'|'fil', check constraint): BankQuestion.language is
   None unless the bank says it. language.assign_languages sets the final value: the question's own key,
   else its passage's language, else 'fil' for a filipino-* topic, else 'en'. validate.py refuses any
