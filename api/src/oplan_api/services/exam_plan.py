@@ -11,16 +11,22 @@ from oplan_api.schemas.usage import Usage
 from oplan_api.services.builder import SubjectBuild, build_exam, section_minutes
 from oplan_api.services.planner import topic_history
 from oplan_api.services.pool import load_pools
-from oplan_api.services.scope import ExamScope
+from oplan_api.services.scope import ExamSpec
 
 
-def build_for(
-    session: Session, user_id: str, scope: ExamScope, per_subject: int, seed: int
-) -> list[SubjectBuild]:
-    """Load the pools and past results for ``scope`` and build every subject."""
-    pools = load_pools(session, user_id, scope.subjects)
-    history = topic_history(session, user_id, [s.id for s in scope.subjects])
-    return build_exam(pools, per_subject, history, seed)
+def build_for(session: Session, user_id: str, spec: ExamSpec, seed: int) -> list[SubjectBuild]:
+    """Load the pools and past results for ``spec``'s subjects and build every subject.
+
+    A mock and a fresh practice run the same builder; a fresh practice has one
+    subject, ``per_subject`` questions in all, and may keep to one topic.
+    """
+    if spec.source == "mistakes":
+        raise NotImplementedError("retrying mistakes is not built yet")
+    subjects = spec.scope.subjects
+    pools = load_pools(session, user_id, subjects)
+    history = topic_history(session, user_id, [s.id for s in subjects])
+    topic_id = spec.topic.id if spec.topic is not None else None
+    return build_exam(pools, spec.per_subject, history, seed, topic_id)
 
 
 def plan_subject(build: SubjectBuild, minutes_per_question: float) -> PlanSubject:
@@ -29,8 +35,20 @@ def plan_subject(build: SubjectBuild, minutes_per_question: float) -> PlanSubjec
     ``unseen`` comes from the same pool the build used, so it needs no extra query:
     a question counts when the user never saw it and it is not in their in-progress
     exam (the ``blocked`` ones, which the builder may not pick either).
+
+    A topic practice has a target for its one topic only; every other topic of
+    the subject is listed with count 0 and its miss rate from the user's history.
     """
     targets = {t.topic_id: t for t in build.targets}
+
+    def missed(topic_id: int) -> float | None:
+        if (target := targets.get(topic_id)) is not None:
+            rate = target.miss_rate
+        else:
+            past = build.history.get(topic_id)
+            rate = past.miss_rate if past is not None and past.total > 0 else None
+        return float(rate) if rate is not None else None
+
     unseen = Counter(
         q.topic_id for q in build.pool.questions if q.last_seen_at is None and not q.blocked
     )
@@ -41,7 +59,7 @@ def plan_subject(build: SubjectBuild, minutes_per_question: float) -> PlanSubjec
                 slug=topic.slug,
                 name=topic.name,
                 count=build.charged.get(topic.id, 0),
-                missed=(float(rate) if (rate := targets[topic.id].miss_rate) is not None else None),
+                missed=missed(topic.id),
                 unseen=unseen[topic.id],
             )
             for topic in build.pool.topics
@@ -54,10 +72,16 @@ def plan_subject(build: SubjectBuild, minutes_per_question: float) -> PlanSubjec
     )
 
 
-def exam_plan(builds: list[SubjectBuild], minutes_per_question: float, usage: Usage) -> ExamPlan:
+def exam_plan(
+    builds: list[SubjectBuild],
+    minutes_per_question: float,
+    usage: Usage,
+    charges_limit: bool = True,
+) -> ExamPlan:
     """The plan of every subject, with the totals the new-exam page shows.
 
-    ``charge`` is what ``start_exam`` takes from today's limit: every question built.
+    ``charge`` is what ``start_exam`` takes from today's limit: every question
+    built, or nothing when the exam does not charge the limit (``ExamSpec.charges_limit``).
     """
     subjects = [plan_subject(build, minutes_per_question) for build in builds]
     total = sum(s.total for s in subjects)
@@ -68,5 +92,5 @@ def exam_plan(builds: list[SubjectBuild], minutes_per_question: float, usage: Us
         usage=usage,
         repeats=sum(s.repeats for s in subjects),
         short_by=sum(s.short_by for s in subjects),
-        charge=total,
+        charge=total if charges_limit else 0,
     )

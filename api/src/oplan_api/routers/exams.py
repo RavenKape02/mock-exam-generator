@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import secrets
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -25,12 +26,17 @@ from oplan_api.models.users import QUESTION_COUNTS
 from oplan_api.rate_limit import PlanRateLimit, StartRateLimit
 from oplan_api.schemas.exam_record import ExamList, ExamStatus
 from oplan_api.schemas.exams import (
+    PRACTICE_COUNTS,
     CreatedExam,
     CreateExam,
     ExamLevel,
+    ExamMode,
     ExamPlan,
     ExamType,
+    PracticeSource,
     SubjectSlug,
+    TopicSlug,
+    practice_shape_error,
 )
 from oplan_api.services.exam_create import (
     DailyLimitError,
@@ -41,7 +47,7 @@ from oplan_api.services.exam_create import (
 from oplan_api.services.exam_list import CursorError, ExamFilter, decode_cursor, list_exams
 from oplan_api.services.exam_plan import build_for, exam_plan
 from oplan_api.services.records import exam_records
-from oplan_api.services.scope import ExamScope, ScopeError, resolve_scope
+from oplan_api.services.scope import ExamSpec, ScopeError, resolve_scope, resolve_topic
 from oplan_api.services.turnstile import TurnstileError, client_ip, verify_turnstile
 from oplan_api.services.usage import usage_for
 
@@ -54,20 +60,63 @@ def new_seed() -> int:
     return secrets.randbits(63)
 
 
-def scope_or_error(
-    db: Session, level: str, exam_type: str, subject: str | None, per_subject: int
-) -> ExamScope:
-    """Check the request's shape, then resolve the level and subjects (422 when wrong)."""
-    if per_subject not in QUESTION_COUNTS:
+def spec_or_error(
+    db: Session,
+    *,
+    level: str,
+    exam_type: ExamType,
+    subject: str | None,
+    per_subject: int,
+    timed: bool,
+    mode: ExamMode = "mock",
+    source: PracticeSource | None = None,
+    topic: str | None = None,
+    from_exam: uuid.UUID | None = None,
+) -> ExamSpec:
+    """Check the request's shape, then resolve the level, subjects and topic (422 when wrong).
+
+    A practice ``source`` defaults to ``'fresh'``. Both ``GET /exams/plan`` and
+    ``POST /exams`` come through here, so the preview refuses what a start would.
+    """
+    if mode == "practice" and source is None:
+        source = "fresh"
+    if mode == "mock" and per_subject not in QUESTION_COUNTS:
         raise AppError(422, "validation", "Pick 10, 20, 30, 40, 50 or 60 questions per subject.")
     if (exam_type == "subject") != (subject is not None):
         raise AppError(
             422, "validation", "Name a subject for a one-subject exam, and only for one."
         )
+    shape = practice_shape_error(
+        mode=mode,
+        source=source,
+        exam_type=exam_type,
+        per_subject=per_subject,
+        timed=timed,
+        topic=topic,
+        from_exam=from_exam,
+    )
+    if shape is not None:
+        raise AppError(422, "validation", shape)
+    if source == "mistakes":
+        # Retrying mistakes has its own builder, which is not here yet.
+        raise AppError(422, "validation", "Retrying mistakes is not available yet.")
     try:
-        return resolve_scope(db, level, exam_type, subject)
+        scope = resolve_scope(db, level, exam_type, subject)
+        resolved = (
+            resolve_topic(db, scope.subjects[0], topic)
+            if topic is not None and scope.subject is not None
+            else None
+        )
     except ScopeError as exc:
         raise AppError(422, exc.code, exc.message) from None
+    return ExamSpec(
+        scope=scope,
+        per_subject=per_subject,
+        timed=timed,
+        mode=mode,
+        source=source,
+        topic=resolved,
+    )
 
 
 @router.get("/exams")
@@ -103,17 +152,40 @@ def plan(
     exam_type: Annotated[ExamType, Query(alias="type")] = "full",
     subject: SubjectSlug | None = None,
     per_subject: Annotated[int | None, Query(alias="perSubject")] = None,
+    mode: ExamMode = "mock",
+    source: PracticeSource | None = None,
+    topic: Annotated[TopicSlug | None, Query()] = None,
+    from_exam: Annotated[uuid.UUID | None, Query(alias="fromExam")] = None,
 ) -> ExamPlan:
     """How many questions each topic would get, the total, the minutes and today's usage.
 
     It runs the same builder as ``POST /exams``, so the preview matches what is
     built unless the pool changes in between. ``perSubject`` defaults to the
-    user's default count.
+    user's default count; for practice it is the total and defaults to that
+    count capped at 30. ``mode``, ``source``, ``topic`` and ``fromExam`` are
+    checked as ``POST /exams`` checks them.
     """
-    count = per_subject if per_subject is not None else user.default_count
-    scope = scope_or_error(db, level, exam_type, subject, count)
-    builds = build_for(db, user.clerk_id, scope, count, new_seed())
-    return exam_plan(builds, settings.minutes_per_question, usage_for(db, user.clerk_id, settings))
+    if per_subject is not None:
+        count = per_subject
+    elif mode == "practice":
+        count = min(user.default_count, max(PRACTICE_COUNTS))
+    else:
+        count = user.default_count
+    spec = spec_or_error(
+        db,
+        level=level,
+        exam_type=exam_type,
+        subject=subject,
+        per_subject=count,
+        timed=False,
+        mode=mode,
+        source=source,
+        topic=topic,
+        from_exam=from_exam,
+    )
+    builds = build_for(db, user.clerk_id, spec, new_seed())
+    usage = usage_for(db, user.clerk_id, settings)
+    return exam_plan(builds, settings.minutes_per_question, usage, spec.charges_limit)
 
 
 def verified_start(
@@ -155,12 +227,24 @@ def create_exam(
     db: DbSession,
     settings: AppSettings,
 ) -> CreatedExam:
-    """Build and save a new exam and charge its questions to today's limit, in one transaction."""
-    scope = scope_or_error(db, start.level, start.type, start.subject, start.per_subject)
+    """Build and save a new mock or practice exam and charge today's limit, in one transaction.
+
+    A mistakes practice is not charged (``ExamSpec.charges_limit``).
+    """
+    spec = spec_or_error(
+        db,
+        level=start.level,
+        exam_type=start.type,
+        subject=start.subject,
+        per_subject=start.per_subject,
+        timed=start.timed,
+        mode=start.mode,
+        source=start.source,
+        topic=start.topic,
+        from_exam=start.from_exam,
+    )
     try:
-        started = start_exam(
-            db, user.clerk_id, scope, start.per_subject, start.timed, new_seed(), settings
-        )
+        started = start_exam(db, user.clerk_id, spec, new_seed(), settings)
     except ExamInProgressError as exc:
         raise AppError(
             409,

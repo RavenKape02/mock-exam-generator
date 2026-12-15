@@ -9,12 +9,17 @@ from typing import Any, Literal
 from pydantic import SerializerFunctionWrapHandler, model_serializer
 
 from oplan_api.schemas.base import ApiModel
-from oplan_api.schemas.exams import ExamLevel, ExamType, SubjectSlug
+from oplan_api.schemas.exams import ExamLevel, ExamMode, ExamType, PracticeSource, SubjectSlug
 
 ExamStatus = Literal["in-progress", "done"]
 
 # Keys the TypeScript type marks optional, sent only when they apply.
 _IN_PROGRESS_ONLY = ("msLeft", "ms_left")
+_PRACTICE_ONLY = {
+    "source": ("source",),
+    "topic": ("topic",),
+    "from_exam": ("fromExam", "from_exam"),
+}
 
 
 class SubjectScore(ApiModel):
@@ -53,6 +58,11 @@ class ExamRecord(ApiModel):
     was submitted and its answers were re-graded, so the scores already use the
     corrected key (``exams.regraded_at`` is set). It is always sent, and is
     false while the exam is in progress.
+
+    ``mode`` is ``'mock'`` or ``'practice'``; for practice ``perSubject`` is the
+    total and ``timed`` is false. ``source`` (``'fresh'`` or ``'mistakes'``),
+    ``topic`` (the slug of the one topic a fresh practice keeps to) and
+    ``fromExam`` (the exam a mistakes practice retries) are sent only when set.
     """
 
     id: uuid.UUID
@@ -71,6 +81,10 @@ class ExamRecord(ApiModel):
     subjects: list[SubjectScore]
     topics: list[TopicScore]
     regraded: bool
+    mode: ExamMode
+    source: PracticeSource | None = None
+    topic: str | None = None
+    from_exam: uuid.UUID | None = None
     answered: int | None = None
     ms_left: int | None = None
     ms_used: int | None = None
@@ -80,6 +94,10 @@ class ExamRecord(ApiModel):
         data: dict[str, Any] = handler(self)
         if self.subject is None:
             data.pop("subject", None)
+        for field, keys in _PRACTICE_ONLY.items():
+            if getattr(self, field) is None:
+                for key in keys:
+                    data.pop(key, None)
         if self.status != "in-progress":
             for key in _IN_PROGRESS_ONLY:
                 data.pop(key, None)

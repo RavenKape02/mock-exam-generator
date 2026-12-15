@@ -1,4 +1,4 @@
-"""``start_exam``'s late failure paths: a raced in-progress exam and a raced daily limit."""
+"""``start_exam``'s late failure paths, and the daily-limit gate for exams not charged."""
 
 from datetime import UTC, datetime
 
@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from oplan_api.models import Exam, ExamItem, ExamSection, UsageDay
 from oplan_api.services import exam_create
 from oplan_api.services.exam_create import DailyLimitError, ExamInProgressError, start_exam
-from oplan_api.services.scope import resolve_scope
+from oplan_api.services.scope import ExamSpec, resolve_scope
 from oplan_api.services.timeutil import local_day
 from tests.conftest import make_settings
 from tests.factories import make_exam, make_question, make_topic, make_user, seeded_subject
@@ -34,7 +34,7 @@ def test_an_exam_started_by_a_racing_request_is_reported(
     user = make_user(db_session)
     raced = make_exam(db_session, user)
     db_session.commit()  # the racing request's exam is already saved
-    scope = resolve_scope(db_session, "college", "subject", "math")
+    spec = ExamSpec(resolve_scope(db_session, "college", "subject", "math"), 10, True)
     # The first check runs before the other request's insert, so it sees nothing.
     checks = iter([None])
     real_check = exam_create.in_progress_exam_id
@@ -45,7 +45,7 @@ def test_an_exam_started_by_a_racing_request_is_reported(
     )
 
     with pytest.raises(ExamInProgressError) as caught:
-        start_exam(db_session, user.clerk_id, scope, 10, True, 7, make_settings(), now=NOW)
+        start_exam(db_session, user.clerk_id, spec, 7, make_settings(), now=NOW)
 
     assert caught.value.exam_id == raced.id
     assert _count(db_session, Exam) == 1
@@ -61,7 +61,7 @@ def test_a_used_up_limit_is_refused_before_building(
     day = local_day(NOW, settings.tz)
     db_session.add(UsageDay(user_id=user.clerk_id, day=day, questions=settings.daily_limit))
     db_session.flush()
-    scope = resolve_scope(db_session, "college", "subject", "math")
+    spec = ExamSpec(resolve_scope(db_session, "college", "subject", "math"), 10, True)
 
     def no_build(*args, **kwargs):
         raise AssertionError("the exam should not be built")
@@ -69,7 +69,7 @@ def test_a_used_up_limit_is_refused_before_building(
     monkeypatch.setattr(exam_create, "build_for", no_build)
 
     with pytest.raises(DailyLimitError) as caught:
-        start_exam(db_session, user.clerk_id, scope, 10, True, 7, settings, now=NOW)
+        start_exam(db_session, user.clerk_id, spec, 7, settings, now=NOW)
 
     assert (caught.value.used_today, caught.value.left) == (settings.daily_limit, 0)
     assert _count(db_session, Exam) == 0
@@ -83,7 +83,7 @@ def test_a_limit_used_up_while_building_rolls_the_exam_back(
     settings = make_settings()
     day = local_day(NOW, settings.tz)
     db_session.commit()
-    scope = resolve_scope(db_session, "college", "subject", "math")
+    spec = ExamSpec(resolve_scope(db_session, "college", "subject", "math"), 10, True)
 
     charged: list[int] = []
 
@@ -95,7 +95,7 @@ def test_a_limit_used_up_while_building_rolls_the_exam_back(
     monkeypatch.setattr(exam_create, "charge_questions", refused_charge)
 
     with pytest.raises(DailyLimitError) as caught:
-        start_exam(db_session, user.clerk_id, scope, 10, True, 7, settings, now=NOW)
+        start_exam(db_session, user.clerk_id, spec, 7, settings, now=NOW)
 
     assert charged == [10]
     assert (caught.value.used_today, caught.value.left) == (0, settings.daily_limit)
@@ -103,3 +103,37 @@ def test_a_limit_used_up_while_building_rolls_the_exam_back(
     assert _count(db_session, ExamSection) == 0
     assert _count(db_session, ExamItem) == 0
     assert db_session.get(UsageDay, (user.clerk_id, day)) is None
+
+
+def test_an_exam_that_does_not_charge_skips_the_limit(
+    db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _math_bank(db_session)
+    user = make_user(db_session)
+    settings = make_settings()
+    day = local_day(NOW, settings.tz)
+    db_session.add(UsageDay(user_id=user.clerk_id, day=day, questions=settings.daily_limit))
+    db_session.flush()
+    scope = resolve_scope(db_session, "college", "subject", "math")
+    fresh = ExamSpec(scope, 10, False, mode="practice", source="fresh")
+    mistakes = ExamSpec(scope, 10, False, mode="practice", source="mistakes")
+    # Retrying mistakes has its own builder later; build fresh questions in its place.
+    real_build = exam_create.build_for
+    monkeypatch.setattr(
+        exam_create,
+        "build_for",
+        lambda session, user_id, spec, seed: real_build(session, user_id, fresh, seed),
+    )
+
+    with pytest.raises(DailyLimitError):
+        start_exam(db_session, user.clerk_id, fresh, 7, settings, now=NOW)
+    started = start_exam(db_session, user.clerk_id, mistakes, 7, settings, now=NOW)
+
+    assert mistakes.charges_limit is False and fresh.charges_limit is True
+    assert (started.exam.mode, started.exam.source, started.exam.question_count) == (
+        "practice",
+        "mistakes",
+        10,
+    )
+    usage = db_session.get(UsageDay, (user.clerk_id, day))
+    assert usage is not None and usage.questions == settings.daily_limit

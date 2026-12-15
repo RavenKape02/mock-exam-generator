@@ -1,4 +1,4 @@
-"""Which level and subjects an exam covers."""
+"""Which level, subjects and (for practice) topic an exam covers, and how it is built."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from oplan_api.models import Level, Subject
+from oplan_api.models import Exam, Level, Subject, Topic
 
 
 class ScopeError(Exception):
@@ -53,3 +53,43 @@ def resolve_scope(
         if not subjects:
             raise ScopeError("validation", "That subject is not part of this level.")
     return ExamScope(level=level, type=exam_type, subjects=subjects)
+
+
+def resolve_topic(session: Session, subject: Subject, slug: str) -> Topic:
+    """The active topic ``slug`` of ``subject``.
+
+    Raises ``ScopeError`` with ``validation`` when the subject has no such topic
+    or the topic is switched off.
+    """
+    topic = session.scalar(
+        select(Topic).where(Topic.subject_id == subject.id, Topic.slug == slug, Topic.is_active)
+    )
+    if topic is None:
+        raise ScopeError("validation", "That topic is not part of this subject.")
+    return topic
+
+
+@dataclass(frozen=True, slots=True)
+class ExamSpec:
+    """Everything needed to build and save one exam: a mock or a practice session.
+
+    For practice ``per_subject`` is the total (a fresh practice has one subject),
+    ``timed`` is always false and ``source`` is set. ``topic`` keeps a fresh
+    practice to one topic; ``from_exam`` is the exam a mistakes practice retries.
+    """
+
+    scope: ExamScope
+    per_subject: int
+    timed: bool
+    mode: str = "mock"  # 'mock' | 'practice'
+    source: str | None = None  # 'fresh' | 'mistakes'; practice only
+    topic: Topic | None = None
+    from_exam: Exam | None = None
+
+    @property
+    def charges_limit(self) -> bool:
+        """Whether starting it takes from today's question limit.
+
+        Everything does except retrying mistakes: those keys were already shown.
+        """
+        return not (self.mode == "practice" and self.source == "mistakes")

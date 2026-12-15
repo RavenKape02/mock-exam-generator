@@ -36,7 +36,12 @@ def answered_count(progress: dict[str, Any]) -> int:
 
 
 def timer_on(exam: Exam) -> bool:
-    """Whether the exam's timer is on now: the saved progress wins over the start setting."""
+    """Whether the exam's timer is on now: the saved progress wins over the start setting.
+
+    Practice never has a timer, whatever the saved progress says.
+    """
+    if exam.mode == "practice":
+        return False
     saved = exam.progress.get("timerOn")
     return saved if isinstance(saved, bool) else exam.timed
 
@@ -88,6 +93,12 @@ def _answered_counts(session: Session, exam_ids: list[Any]) -> dict[Any, int]:
     return {exam_id: count for exam_id, count in rows}
 
 
+def _topic_slugs(session: Session, topic_ids: set[int]) -> dict[int, str]:
+    """The slugs of the topics practice sessions kept to."""
+    rows = session.execute(select(Topic.id, Topic.slug).where(Topic.id.in_(topic_ids)))
+    return {topic_id: slug for topic_id, slug in rows}
+
+
 def _minutes(session: Session, exam_ids: list[Any]) -> dict[Any, int]:
     """Time allowed per exam: the sum of its section minutes."""
     rows = session.execute(
@@ -119,7 +130,8 @@ def exam_records(session: Session, exams: Sequence[Exam], tz: ZoneInfo) -> list[
     """One ``ExamRecord`` per exam, in the given order. Abandoned exams are not allowed.
 
     It runs six small queries whatever the number of exams: levels, subjects,
-    minutes allowed, subject scores, topic results and answered counts.
+    minutes allowed, subject scores, topic results and answered counts, plus one
+    for topic slugs when a practice session kept to one topic.
     """
     if not exams:
         return []
@@ -134,6 +146,8 @@ def exam_records(session: Session, exams: Sequence[Exam], tz: ZoneInfo) -> list[
     subject_scores = _subject_scores(session, done_ids) if done_ids else {}
     topic_scores = _topic_scores(session, done_ids) if done_ids else {}
     answered = _answered_counts(session, done_ids) if done_ids else {}
+    topic_ids = {exam.topic_id for exam in exams if exam.topic_id is not None}
+    topic_slugs = _topic_slugs(session, topic_ids) if topic_ids else {}
 
     records = []
     for exam in exams:
@@ -157,6 +171,10 @@ def exam_records(session: Session, exams: Sequence[Exam], tz: ZoneInfo) -> list[
                 subjects=subject_scores.get(exam.id, []),
                 topics=topic_scores.get(exam.id, []),
                 regraded=exam.regraded_at is not None,
+                mode=exam.mode,
+                source=exam.source,
+                topic=topic_slugs[exam.topic_id] if exam.topic_id is not None else None,
+                from_exam=exam.from_exam_id,
                 answered=(
                     answered_count(exam.progress) if in_progress else answered.get(exam.id, 0)
                 ),

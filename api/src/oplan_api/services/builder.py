@@ -27,6 +27,8 @@ class SubjectBuild:
     requested: int
     targets: list[TopicTarget]
     units: list[Unit] = field(default_factory=list)
+    # The user's past results per topic, kept so the plan can show every topic's miss rate.
+    history: Mapping[int, TopicHistory] = field(default_factory=dict)
     # Questions charged to each home topic (a depends_on chain counts for its root's topic).
     charged: dict[int, int] = field(default_factory=dict)
 
@@ -74,11 +76,29 @@ def section_minutes(count: int, minutes_per_question: float) -> int:
 
 
 def build_subject(
-    pool: SubjectPool, n: int, history: Mapping[int, TopicHistory], rng: Random
+    pool: SubjectPool,
+    n: int,
+    history: Mapping[int, TopicHistory],
+    rng: Random,
+    topic_id: int | None = None,
 ) -> SubjectBuild:
-    """Pick up to ``n`` questions of one subject for the user the pool was loaded for."""
-    targets = split_counts(pool.slots, n, history)
-    picker = SubjectPicker(build_units(pool.questions), targets, n, rng)
+    """Pick up to ``n`` questions of one subject for the user the pool was loaded for.
+
+    With ``topic_id`` every question comes from that topic: it gets the whole
+    target, and the picker only sees units built from that topic's questions.
+    Filtering the units (not just the targets) matters, because the shortfall and
+    repeat steps ignore topic room and would otherwise pull in other topics. A
+    chain whose parent is in another topic is left out, as is any other topic's
+    passage sibling. The pool itself stays whole, so the plan can still count
+    every topic's unseen questions.
+    """
+    slots = pool.slots
+    questions = pool.questions
+    if topic_id is not None:
+        slots = [slot for slot in slots if slot.topic_id == topic_id]
+        questions = [q for q in questions if q.topic_id == topic_id]
+    targets = split_counts(slots, n, history)
+    picker = SubjectPicker(build_units(questions), targets, n, rng)
     picker.fill_fresh()
     picker.cover_shortfall()
     picker.fill_repeats()
@@ -87,16 +107,24 @@ def build_subject(
         requested=n,
         targets=targets,
         units=order_units(picker.picked, rng),
+        history=history,
         charged=dict(picker.charged),
     )
 
 
 def build_exam(
-    pools: Sequence[SubjectPool], n: int, history: Mapping[int, TopicHistory], seed: int
+    pools: Sequence[SubjectPool],
+    n: int,
+    history: Mapping[int, TopicHistory],
+    seed: int,
+    topic_id: int | None = None,
 ) -> list[SubjectBuild]:
-    """Build every subject in ``pools`` (already in section order) from one seeded RNG."""
+    """Build every subject in ``pools`` (already in section order) from one seeded RNG.
+
+    ``topic_id`` keeps a one-subject practice to one topic (see ``build_subject``).
+    """
     rng = Random(seed)
-    return [build_subject(pool, n, history, rng) for pool in pools]
+    return [build_subject(pool, n, history, rng, topic_id) for pool in pools]
 
 
 def lay_out(builds: Sequence[SubjectBuild]) -> list[PlannedItem]:
