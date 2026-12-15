@@ -423,6 +423,16 @@
 						</Field.Label>
 					{/each}
 				</RadioGroup.Root>
+				<!-- Always present, so picking a new key reads the note out. While empty, -mt-3 takes
+				     back the set's gap; the note brings its own. -->
+				<div aria-live="polite" class="-mt-3">
+					{#if q && form.key !== q.key}
+						<Field.Description class="pt-3">
+							Changing the key re-grades every past answer to this question. Students' scores and
+							topic results update.
+						</Field.Description>
+					{/if}
+				</div>
 				{#if tried && errors.key}
 					<Field.Error>{errors.key}</Field.Error>
 				{/if}

@@ -161,12 +161,29 @@ export interface AuditEntry {
 	createdAt: string;
 }
 
+/**
+ * How students answered a question in submitted exams (mock and practice; admins left out).
+ * `right` compares each pick with today's key. `regraded` counts answers whose key was
+ * corrected after they were marked. `options` lists every option in order, plus any label
+ * picked from an option an edit has since removed.
+ */
+export interface AnswerStats {
+	total: number;
+	blank: number;
+	right: number;
+	/** null when total is 0 */
+	percentRight: number | null;
+	options: { label: string; count: number }[];
+	regraded: number;
+}
+
 export interface AdminQuestionDetail extends AdminQuestion {
 	passage: Passage | null;
 	usedInExams: number;
 	/** Pool questions only */
 	check: LlmCheck | null;
 	auditLog: AuditEntry[];
+	answerStats: AnswerStats;
 }
 
 /** A full edit of a question's content. `key` must be one of the option labels. */

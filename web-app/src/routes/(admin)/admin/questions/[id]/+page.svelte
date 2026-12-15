@@ -13,6 +13,7 @@
 	import { questionLang } from '#lib/components/exam/exam.js';
 	import SubjectTile from '#lib/components/admin/SubjectTile.svelte';
 	import OutcomeBadge from '#lib/components/admin/OutcomeBadge.svelte';
+	import BarList from '#lib/components/data-viz/BarList.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
@@ -68,6 +69,7 @@
 	};
 	const ACTIONS: Record<string, string> = {
 		'question.edit': 'Edited',
+		'question.regrade': 'Past answers re-graded',
 		'question.remove': 'Removed',
 		'question.restore': 'Restored',
 		'item.label': 'Labelled',
@@ -75,6 +77,48 @@
 		'report.dismiss': 'Report dismissed'
 	};
 	const actionLabel = (entry: AuditEntry) => ACTIONS[entry.action] ?? entry.action;
+	const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+	// A re-grade row also says how far it reached: "{answers} answers in {exams} exams".
+	function actionDetail(entry: AuditEntry) {
+		if (entry.action !== 'question.regrade') return undefined;
+		const { answers, exams } = entry.after ?? {};
+		if (typeof answers !== 'number' || typeof exams !== 'number') return undefined;
+		return `${count(answers, 'answer', 'answers')} in ${count(exams, 'exam', 'exams')}`;
+	}
+
+	// ---- How students answered ----
+	const stats = $derived(q?.answerStats);
+	const answerRows = $derived.by(() => {
+		if (!q || !stats?.total) return [];
+		const total = stats.total;
+		const current = q.options.map((o) => o.label);
+		const row = (label: string, n: number, isKey = false) => ({
+			label,
+			percent: Math.round((n / total) * 100),
+			detail: `${n}`,
+			color: isKey ? 'var(--success)' : 'var(--muted-foreground)'
+		});
+		return [
+			...stats.options.map((o) =>
+				o.label === q.key
+					? row(`${o.label} · key`, o.count, true)
+					: row(current.includes(o.label) ? o.label : `${o.label} · removed option`, o.count)
+			),
+			row('Blank', stats.blank)
+		];
+	});
+	// From 10 answers on, flag an option (still on the question) picked more often than the key.
+	const keyCount = $derived(stats?.options.find((o) => o.label === q?.key)?.count ?? 0);
+	const rival = $derived.by(() => {
+		if (!q || !stats || stats.total < 10) return undefined;
+		const current = q.options.map((o) => o.label);
+		let best: { label: string; count: number } | undefined;
+		for (const o of stats.options) {
+			if (o.label === q.key || !current.includes(o.label) || o.count <= keyCount) continue;
+			if (!best || o.count > best.count) best = o;
+		}
+		return best?.label;
+	});
 
 	const failure = (error: unknown) =>
 		error instanceof ApiError
@@ -394,7 +438,50 @@
 				<QuestionReports questionId={q.id} onclosed={detail.retry} i={2} />
 			{/key}
 
-			<section class="card-surface reveal p-[18px]" style="--i: 3" aria-labelledby="details-title">
+			{#if stats}
+				<section
+					class="card-surface reveal p-[18px]"
+					style="--i: 3"
+					aria-labelledby="answers-title"
+				>
+					<h2 id="answers-title" class="mb-4 text-sm font-semibold">How students answered</h2>
+					{#if stats.total === 0 || stats.percentRight === null}
+						<p class="text-[0.8125rem] text-muted-foreground">
+							No student has answered this question yet.
+						</p>
+					{:else}
+						<p class="text-sm">
+							<span class="text-2xl font-semibold tabular">{stats.percentRight}%</span> got it right
+						</p>
+						<p class="mt-0.5 text-[0.8125rem] text-muted-foreground tabular">
+							{count(stats.total, 'answer', 'answers')}, {stats.blank} left blank
+						</p>
+						<BarList rows={answerRows} class="mt-4" />
+						{#if rival || stats.total < 10 || stats.regraded > 0}
+							<div class="mt-4 flex flex-col gap-2.5">
+								{#if rival}
+									<p class="rounded-xl bg-warning-soft p-3 text-sm text-warning">
+										Most students chose {rival}, not the key {q.key}. Check the key.
+									</p>
+								{/if}
+								{#if stats.total < 10}
+									<p class="text-xs leading-relaxed text-muted-foreground">
+										Fewer than 10 answers, so read these numbers loosely.
+									</p>
+								{/if}
+								{#if stats.regraded > 0}
+									<p class="text-xs leading-relaxed text-muted-foreground">
+										The key was corrected after {stats.regraded} of these answers. “Got it right” uses
+										today's key.
+									</p>
+								{/if}
+							</div>
+						{/if}
+					{/if}
+				</section>
+			{/if}
+
+			<section class="card-surface reveal p-[18px]" style="--i: 4" aria-labelledby="details-title">
 				<h2 id="details-title" class="mb-4 text-sm font-semibold">Details</h2>
 				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 text-[13px]">
 					<dt class="text-muted-foreground">ID</dt>
@@ -431,14 +518,20 @@
 			{#if q.auditLog.length}
 				<section
 					class="card-surface reveal p-[18px]"
-					style="--i: 4"
+					style="--i: 5"
 					aria-labelledby="history-title"
 				>
 					<h2 id="history-title" class="mb-3 text-sm font-semibold">History</h2>
 					<ol class="flex flex-col gap-2 text-[13px]">
 						{#each q.auditLog as entry (entry.id)}
+							{@const note = actionDetail(entry)}
 							<li class="flex items-baseline justify-between gap-3">
-								<span class="font-medium">{actionLabel(entry)}</span>
+								<span class="flex min-w-0 flex-col gap-0.5">
+									<span class="font-medium">{actionLabel(entry)}</span>
+									{#if note}
+										<span class="text-xs text-muted-foreground tabular">{note}</span>
+									{/if}
+								</span>
 								<span class="text-xs text-muted-foreground tabular">
 									{formatDate(entry.createdAt)}
 								</span>
