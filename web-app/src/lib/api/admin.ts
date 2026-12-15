@@ -70,6 +70,55 @@ export function getOverview(signal?: AbortSignal): Promise<Overview> {
 	return api<Overview>('admin/overview', { signal });
 }
 
+/** "students": accounts that are neither admins nor test accounts. "test": test accounts only. */
+export type StudyAccounts = 'students' | 'test';
+
+/** Totals for one Manila week (Monday to Sunday). Mock and practice exams both count. */
+export interface StudyWeek {
+	/** The week's Monday, YYYY-MM-DD */
+	weekStart: string;
+	/** Accounts in the group created that week */
+	signUps: number;
+	/** Exams created that week, discarded ones included */
+	examsStarted: number;
+	/** Exams submitted that week */
+	examsDone: number;
+	/** Distinct accounts that started an exam that week */
+	activeStudents: number;
+}
+
+/** `students` have at least one done exam (either mode); `repeaters` at least two. */
+export interface RepeatRate {
+	students: number;
+	repeaters: number;
+	/** null when no student has finished an exam */
+	percent: number | null;
+}
+
+/** First to latest full mock exam at one level (practice is left out). */
+export interface ScoreChange {
+	level: ExamLevel;
+	/** Accounts with at least two done full mock exams at the level */
+	students: number;
+	/** Mean change in percentage points, one decimal; null below five students */
+	averageChange: number | null;
+	improved: number;
+}
+
+/** Study numbers for one group of accounts. Admins are never counted. */
+export interface Study {
+	accounts: StudyAccounts;
+	/** The last 12 Manila weeks, oldest first, the current week last */
+	weeks: StudyWeek[];
+	repeat: RepeatRate;
+	/** One entry per level, in level order */
+	scoreChange: ScoreChange[];
+}
+
+export function getStudy(accounts: StudyAccounts, signal?: AbortSignal): Promise<Study> {
+	return api<Study>('admin/study', { query: { accounts }, signal });
+}
+
 export type QuestionStatus = 'active' | 'inactive' | 'flagged' | 'removed';
 export type Outcome = 'agreed' | 'replaced';
 export type HumanLabel =
