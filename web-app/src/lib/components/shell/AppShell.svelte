@@ -52,6 +52,13 @@
 		if (mainLenis) mainLenis.scrollTo(0, { immediate: true, force: true });
 		else if (mainEl) mainEl.scrollTop = 0;
 	});
+
+	// The skip link: smooth scrolling handles in-page links itself, so focus moves by hand, as on
+	// the legal pages. The next Tab then lands on the page's first control, past the rail or top bar.
+	// Its padding is a focus: class because Tailwind's not-sr-only sets padding back to 0.
+	function skipToMain() {
+		mainEl?.focus({ preventScroll: true });
+	}
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- every href here comes pre-resolved from nav.ts or resolve() -->
@@ -66,6 +73,14 @@
 	data-bars="shell"
 	class="min-h-dvh md:flex md:h-dvh md:gap-4 md:overflow-hidden md:p-3.5 print:block print:h-auto print:overflow-visible print:p-0"
 >
+	<a
+		href="#main"
+		onclick={skipToMain}
+		class="sr-only z-50 rounded-full bg-foreground text-background focus:not-sr-only focus:fixed focus:top-[max(0.75rem,env(safe-area-inset-top))] focus:left-3 focus:inline-flex focus:min-h-11 focus:items-center focus:px-5 print:hidden"
+	>
+		Skip to content
+	</a>
+
 	<!-- Icon rail -->
 	<aside
 		class="hidden w-16 flex-none flex-col items-center gap-6 rounded-[26px] bg-sidebar py-3.5 md:flex print:hidden"
@@ -149,9 +164,10 @@
 
 	<main
 		id="main"
+		tabindex="-1"
 		bind:this={mainEl}
 		{@attach smoothMain}
-		class="mx-auto w-full max-w-[1440px] px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:min-w-0 md:flex-1 md:overflow-x-hidden md:overflow-y-auto md:px-0.5 md:pt-0.5 md:pb-7 print:max-w-none print:overflow-visible print:p-0"
+		class="mx-auto w-full max-w-[1440px] px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] outline-none md:min-w-0 md:flex-1 md:overflow-x-hidden md:overflow-y-auto md:px-0.5 md:pt-0.5 md:pb-7 print:max-w-none print:overflow-visible print:p-0"
 	>
 		<!-- flow-root keeps the page's top margin inside, as AuthGate's flex skeleton does: otherwise
 		     it collapses through <main> on phones and moves it 8px when the page replaces the gate. -->

@@ -512,9 +512,14 @@
 					'card-surface flex scroll-mt-24 flex-col gap-4 p-4 transition-shadow duration-200 outline-none [contain-intrinsic-size:auto_650px] [content-visibility:auto] sm:p-6 md:[contain-intrinsic-size:auto_590px] print:[content-visibility:visible]',
 					item.index === current && 'ring-2 ring-brand'
 				)}
-				aria-labelledby="stem-{item.question.id}"
+				aria-labelledby="qh-{item.question.id}"
 			>
-				<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+				<!-- Each question is an h2 (with an h3 Explanation), so a screen reader can jump by heading
+				     to "Question 37"; it names the card too, short instead of the whole stem. -->
+				<h2
+					id="qh-{item.question.id}"
+					class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-normal text-muted-foreground"
+				>
 					<span class="size-2 rounded-full" style:background={sec.color}></span>
 					{sec.name} · Question {item.n}
 					{#if isFlagged(item)}
@@ -523,8 +528,8 @@
 							<span><span class="sr-only">, </span>Flagged</span>
 						</span>
 					{/if}
-				</p>
-				<QuestionStem question={item.question} id="stem-{item.question.id}" />
+				</h2>
+				<QuestionStem question={item.question} />
 
 				<!-- Result right under the question (Coursera) -->
 				<p
@@ -591,7 +596,7 @@
 					{/each}
 				</ul>
 
-				<Explanation text={item.question.explanation} />
+				<Explanation text={item.question.explanation} level={3} />
 
 				<footer class="-my-1 flex flex-col gap-1">
 					<!-- What happened to a closed report: plain text with an icon, never colour alone -->

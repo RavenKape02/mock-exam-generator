@@ -33,6 +33,13 @@ Rules that came out of the fixes (keep them):
   (exam: `--bars-top` + `--bars-status` for ExamStatus's `.exam-status[data-kind]`). Bars are solid (no
   backdrop-blur). If a bar's height changes, change its numbers in app.css. Short screens
   (max-height 30rem, below lg): the exam header is static and the phone subject strip hides.
+- Skip links: AppShell (student + admin), the landing page and the legal layout each start with a
+  "Skip to content" link to `main#main` (`tabindex="-1"`, `outline-none`); its onclick focuses main by hand
+  with preventScroll (Lenis handles anchors). Put its padding on `focus:px-5`: Tailwind's `not-sr-only`
+  resets padding to 0, so a plain `px-5` is lost.
+- Answer review outline (a11y F7): h1 "Answer review", an h2 per question card ("Math · Question 37",
+  id `qh-<question id>`, which also names the `<article>` via aria-labelledby) with an h3 Explanation
+  (`Explanation level={3}`), then the h2 "Answer sheet" in the aside.
 - Every page needs a meta description; (student) and (admin) layouts and the Take-exam page set one.
 
 See also `mem:project-overview`, `mem:screens/public-landing-and-auth`.
