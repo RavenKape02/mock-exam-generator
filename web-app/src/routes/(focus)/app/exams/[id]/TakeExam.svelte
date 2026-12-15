@@ -7,6 +7,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import Eraser from '@lucide/svelte/icons/eraser';
 	import Flag from '@lucide/svelte/icons/flag';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import Logo from '#lib/components/brand/Logo.svelte';
@@ -430,6 +431,23 @@
 		changed();
 	}
 
+	/**
+	 * Erase the shaded answer back to blank, as with an eraser on paper. A blank is saved by
+	 * leaving it out, and it is graded as wrong with no penalty.
+	 */
+	async function clearAnswer() {
+		if (timeUp || !answers[item.question.id]) return;
+		const n = item.n;
+		delete answers[item.question.id];
+		changed();
+		// The Clear answer button goes away with the answer, so focus moves to the card. The
+		// announcement is emptied first and set after the focus move, so the same text for a
+		// second clear is still a change the screen reader reads.
+		announcement = '';
+		await focusCard();
+		announcement = `Answer to question ${n} cleared.`;
+	}
+
 	function toggleFlag() {
 		if (flags.has(item.question.id)) flags.delete(item.question.id);
 		else flags.add(item.question.id);
@@ -461,8 +479,9 @@
 		(option ?? card)?.focus({ preventScroll: true });
 	}
 
-	// Keys: 1–5 or A–E choose, N next, P back, F flag, only while focus is inside the question
-	// card, so a stray key press or speech input elsewhere cannot change an answer (WCAG 2.1.4).
+	// Keys: 1–5 or A–E choose, 0 (or Delete, Backspace) clears, N next, P back, F flag, only
+	// while focus is inside the question card, so a stray key press or speech input elsewhere
+	// cannot change an answer (WCAG 2.1.4).
 	// → and ← (not character keys) move between questions from anywhere.
 	function onkeydown(event: KeyboardEvent) {
 		const target = event.target as HTMLElement;
@@ -484,7 +503,13 @@
 				? letters[Number(key) - 1]
 				: letters.find((l) => l.toLowerCase() === key);
 
-		if (pick) {
+		const clear = inCard && (key === '0' || key === 'delete' || key === 'backspace');
+
+		if (clear) {
+			// Nothing shaded: nothing to erase, and the key keeps its usual meaning.
+			if (!answers[item.question.id]) return;
+			clearAnswer();
+		} else if (pick) {
 			choose(pick);
 			focusCard(pick);
 		} else if ((key === 'n' && inCard) || (key === 'arrowright' && !inRadios)) {
@@ -615,8 +640,8 @@
 									: 'No time limit. Take the time you need.'}
 							</li>
 							<li class="hidden pointer-fine:list-item">
-								Keys, while a question has focus: number or letter keys choose, N next, P back, F
-								flag.
+								Keys, while a question has focus: number or letter keys choose, 0 clears, N next, P
+								back, F flag.
 							</li>
 						</ul>
 					</div>
@@ -713,6 +738,18 @@
 										/>
 									{/each}
 								</fieldset>
+								<!-- Below the options, so its appearing never moves an option -->
+								{#if answers[item.question.id] && !timeUp}
+									<Button
+										variant="ghost"
+										class="-ml-3 h-11 self-start rounded-full px-3 text-xs font-medium text-muted-foreground hover:text-foreground"
+										onclick={clearAnswer}
+									>
+										<Eraser data-icon="inline-start" />Clear answer<span class="sr-only">
+											to question {item.n}</span
+										>
+									</Button>
+								{/if}
 								{#if isLast}
 									<p class="text-sm text-muted-foreground">
 										That was the last question. Check your answer sheet, then submit.
@@ -739,7 +776,7 @@
 								<ArrowLeft data-icon="inline-start" /> Back
 							</Button>
 							<p class="mx-auto hidden text-xs text-muted-foreground xl:block">
-								Keys: 1–{item.question.options.length} choose · N next · P back · F flag
+								Keys: 1–{item.question.options.length} choose · 0 clear · N next · P back · F flag
 							</p>
 							<Button
 								class="ml-auto h-11 rounded-full px-5"
