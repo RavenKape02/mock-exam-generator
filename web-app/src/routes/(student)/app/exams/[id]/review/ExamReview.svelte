@@ -529,7 +529,7 @@
 						</span>
 					{/if}
 				</h2>
-				<QuestionStem question={item.question} />
+				<QuestionStem question={item.question} n={item.n} />
 
 				<!-- Result right under the question (Coursera) -->
 				<p

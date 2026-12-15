@@ -1,8 +1,12 @@
 // Question figures: which copy of a figure the browser downloads, and fetching the next one early.
 import type { FigureRef } from '#lib/types.js';
 
-/** The tallest a figure is drawn, in px. It mirrors QuestionStem's max-h classes: change both. */
-const MAX_HEIGHT = 300;
+/**
+ * The tallest a figure is drawn, in rem: on phones and tablets, and on laptops. They mirror
+ * QuestionStem's max-h classes: change both.
+ */
+const MAX_HEIGHT = 24;
+const MAX_HEIGHT_LAPTOP = 20;
 
 /** The figure's copies and the main image as a `srcset`; undefined when there is only the main. */
 export function figureSrcset(figure: FigureRef): string | undefined {
@@ -21,8 +25,13 @@ export function figureSrcset(figure: FigureRef): string | undefined {
  */
 export function figureSizes(figure: FigureRef): string | undefined {
 	if (!figure.variants.length) return undefined;
-	const widest = Math.min(figure.width, Math.ceil((MAX_HEIGHT * figure.width) / figure.height));
-	return `(min-width: 64rem) min(${widest}px, 100vw - 27rem), min(${widest}px, 100vw - 4.5rem)`;
+	// Rounded up, so the width is never a hair less than the one drawn at the tallest height.
+	const atHeight = (rem: number) =>
+		`${Math.ceil((rem * 100 * figure.width) / figure.height) / 100}rem`;
+	return (
+		`(min-width: 64rem) min(${figure.width}px, ${atHeight(MAX_HEIGHT_LAPTOP)}, 100vw - 27rem), ` +
+		`min(${figure.width}px, ${atHeight(MAX_HEIGHT)}, 100vw - 4.5rem)`
+	);
 }
 
 /** Figures already fetched early on this visit, by main URL. */

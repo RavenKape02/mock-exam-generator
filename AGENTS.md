@@ -142,8 +142,9 @@ repo is public.
 4. **Lightweight:** no new npm packages (Lenis is the one approved extra; it
    is already set up in `lib/motion/smooth-scroll.ts`).
    Prefer the zero-library building blocks over bits-ui based shadcn parts:
-   `common/Modal.svelte` (native `<dialog>`, centred or bottom sheet) instead
-   of Dialog/AlertDialog/Sheet, `common/NativeSelect.svelte` instead of Select,
+   `common/Modal.svelte` (native `<dialog>`: centred, a bottom sheet, or
+   `variant="full"` for the full-screen figure viewer) instead of
+   Dialog/AlertDialog/Sheet, `common/NativeSelect.svelte` instead of Select,
    and the `popover` attribute (see `shell/AccountMenu.svelte`) instead of
    DropdownMenu. bits-ui emits `data-state=…` / `data-orientation=…`, so style
    with `data-[state=open]:`, never bare `data-open:` or `data-checked:`. Icons: one import per icon from
@@ -155,7 +156,8 @@ repo is public.
    844×390 (phone sideways), 820 and 1180 (iPad), 1366×768, 1920. No
    sideways scroll at 320. Tap targets ≥ 44px (answer options ≥ 48px),
    inputs ≥ 16px text, `dvh` and safe-area insets. Tables become stacked
-   cards on phones. Dialogs slide up from the bottom on phones.
+   cards on phones. Dialogs slide up from the bottom on phones, except the
+   full-screen figure viewer (`exam/FigureZoom.svelte`), which opens in place.
 6. **Copy:** plain English, sentence case, buttons name their action. Never
    invent testimonials, user counts, pass rates or affiliations. No UP,
    PSHS or DOST logos. Name levels, not the real tests.

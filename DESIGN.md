@@ -323,6 +323,9 @@ A full-width row drawn like a line of the answer sheet: a 32px lettered circle (
 ### Answer Sheet (signature)
 A card listing every question as a numbered oval, grouped under each subject's colour dot with a "done / total" count. Blank ovals have a faint ink ring; answered ovals fill with ink; the current question gets a 2px brand-green ring with an offset. A small amber flag sits on the corner of flagged ovals. A key at the bottom explains the marks. In review the fills switch to green and red, and blanks become dashed. Wrong ovals also carry a small red X badge in the top-left corner (in review, and on checked answers in a practice), so right and wrong differ without colour; the key's "Wrong" mark carries the same badge.
 
+### Question Figure
+A scan on a white 19.6px-radius frame with a hairline, white in dark mode too, at most half the screen tall on phones (24rem) and 30% on laptops (20rem). A round Soft Slate enlarge button sits beside the figure, or under one as wide as the card, never on top of it. Pressing it, or the figure, opens the full-screen viewer: the figure fitted to the screen, with "Show actual size" to scroll around it at its stored size. The viewer fades in place; it is the one dialog that does not slide up on phones.
+
 ### Data Viz
 - **Score ring:** a thick arc that fills from Chalkboard Glow to Chalkboard Green, with the percentage and "166 of 240" in the middle.
 - **Bars:** 6–8px rounded tracks in Muted Slate, filled in the subject colour, growing from the left (380ms). Percent and "5/12" sit right-aligned in tabular figures.

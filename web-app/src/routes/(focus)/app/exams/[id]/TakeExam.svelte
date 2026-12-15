@@ -264,7 +264,7 @@
 		writeLocal(true);
 		if (!ask || timeUp) return;
 		// This dialog replaces whatever was open.
-		submitOpen = leaveOpen = sheetOpen = reportOpen = false;
+		submitOpen = leaveOpen = sheetOpen = reportOpen = zoomOpen = false;
 		signedOutOpen = true;
 	}
 
@@ -514,7 +514,7 @@
 			active instanceof HTMLElement && active !== document.body && !active.closest('dialog')
 				? active
 				: leaveButton;
-		submitOpen = sheetOpen = signedOutOpen = reportOpen = false;
+		submitOpen = sheetOpen = signedOutOpen = reportOpen = zoomOpen = false;
 		openLeave(opener);
 	});
 	onDestroy(() => {
@@ -783,7 +783,7 @@
 		if (!timeUp) return;
 		untrack(() => {
 			// The time-up dialog replaces whatever was open.
-			submitOpen = leaveOpen = sheetOpen = signedOutOpen = reportOpen = false;
+			submitOpen = leaveOpen = sheetOpen = signedOutOpen = reportOpen = zoomOpen = false;
 			writeLocal();
 			submit('time-up');
 		});
@@ -957,6 +957,9 @@
 	/** The thanks to read out once the form has closed (the page is inert while it is open). */
 	let reportThanks = '';
 
+	/** The question's figure is open full screen (QuestionStem opens and closes it). */
+	let zoomOpen = $state(false);
+
 	/** Read `text` out through the page's announcer, even when it is the same as the last one. */
 	async function say(text: string) {
 		announcement = '';
@@ -1067,7 +1070,7 @@
 		// still inside it) never choose, flag or move the question behind it.
 		if (target.closest('dialog')) return;
 		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-		if (submitOpen || leaveOpen || reportOpen || timeUp || sheetOpen || onIntro) return;
+		if (submitOpen || leaveOpen || reportOpen || zoomOpen || timeUp || sheetOpen || onIntro) return;
 		if (target.closest('textarea, select, [contenteditable], [role="menu"]')) return;
 		const inCard = !!card?.contains(target);
 		const inRadios =
@@ -1364,7 +1367,14 @@
 									direction === 'next' ? 'animate-slide-next' : 'animate-slide-prev'
 								)}
 							>
-								<QuestionStem question={item.question} id="q-stem" priority />
+								<QuestionStem
+									question={item.question}
+									id="q-stem"
+									n={item.n}
+									priority
+									{announcement}
+									bind:zoomOpen
+								/>
 								{#if checked}
 									<!-- Checked (practice): locked, drawn the way Answer review draws it -->
 									<ul class="flex flex-col gap-2" aria-label="Options">
