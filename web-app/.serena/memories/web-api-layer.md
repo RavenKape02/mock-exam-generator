@@ -2,7 +2,7 @@
 
 All web-app screens now call the FastAPI backend (camelCase JSON, error envelope {code,message,details}).
 
-- `web-app/src/lib/api/*.ts`: typed clients per area: me.ts (me, settings, delete), exams.ts (create/list/discard), taking.ts (paper, saveProgress with keepalive, submitExam), results.ts (getExam, getReview), insights.ts (getProgress by level), admin.ts (overview, questions list/detail/PATCH/DELETE/restore, runs).
+- `web-app/src/lib/api/*.ts`: typed clients per area: me.ts (me, settings, export, delete), exams.ts (create/list/discard), taking.ts (paper, saveProgress with keepalive, submitExam), results.ts (getExam, getReview), insights.ts (getProgress by level), admin.ts (overview, questions list/detail/PATCH/DELETE/restore, runs).
 - `lib/api/resource.svelte.ts`: `resource(fn)` returns {current, error, loading, retry(), set()}; it re-runs when state read before the first await changes and aborts the old request. Pages guard stale data with `shown = res.current?.id === param ? res.current : undefined`; paging appends via `res.set` only if `res.current === base`.
 - Pattern: route `+page.svelte` is a loader (skeleton / `LoadError` with `heading` + notFound / Empty states) that renders a data component in `{#key}`: TakeExam.svelte, ExamResults.svelte, ExamReview.svelte.
 - `lib/state/account.svelte.ts` (me, refreshMe, setMe), `lib/state/level.svelte.ts` (studyLevel) + `components/student/LevelSwitch.svelte`.
@@ -17,4 +17,8 @@ All web-app screens now call the FastAPI backend (camelCase JSON, error envelope
   - results.ts `ReviewItem.flagged`, `ReviewItem.saved`; insights.ts `ProgressReport.mistakes`, `ProgressReport.saved`.
   - saved.ts: `saveItem` (PUT …/items/{index}/saved -> {savedAt}), `unsaveItem` (DELETE, 204), `listSaved({level, subject, limit, cursor}, signal)` -> {items: SavedQuestion, nextCursor}. 409 exam_not_done / exam_abandoned, 404.
   - reports.ts `reportItem(examId, index, input, options?)` takes `onSignedOut`; during an exam a 422 means the key reason before the key was seen; 409 is only exam_abandoned.
+- Account and contact (Track 6, 2026-12-15):
+  - me.ts `exportMyData()` (GET /me/export, 60 s timeout instead of the client's 20 s) -> `MyData`; types mirror `api/src/oplan_api/schemas/my_data.py` (change both together). `deleteAccount()` can also fail with 403 `study_account`, which trying again cannot fix; 502 `clerk_failed` can be retried. `Me.isTestAccount` = study account.
+  - results.ts: review questions are `ReviewQuestion` (types.ts) with `source: string | null`, a raw slug that can name a real test. Show it only through `creditFor()` in `lib/data/sources.ts`. The admin question type's own `source` (bank or pool) is a different field.
+  - `lib/data/contact.ts`: `CONTACT_EMAIL`, `SITE_URL` (no slash at the end), `feedbackHref(where)` (mailto with CRLF line breaks, RFC 6068). The one place for both, except two copies to change with it: the study-account message in `api/src/oplan_api/routers/me.py` and the og:image address in `src/app.html` (`api/tests/test_link_preview.py` checks that one). mailto links need an eslint-disable for svelte/no-navigation-without-resolve.
 - Slice 14 removed the prototype leftovers (mock.ts, questions.ts, figures.ts, preview.ts, prototype.svelte.ts, the skip-to-time-up control, the login admin shortcut, verify-email and forgot-password). Theme state is `lib/state/theme.svelte.ts`.
