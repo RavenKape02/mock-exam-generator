@@ -23,7 +23,8 @@ def user(db_session: Session) -> User:
 
 @pytest.fixture
 def built(db_session: Session, user: User) -> PaperExam:
-    return paper_exam(db_session, user, progress={"answers": {}, "timerOn": True}, ms_left=9000)
+    # Saved once with the whole 5 minutes left, so a submit's time left is never above it.
+    return paper_exam(db_session, user, progress={"answers": {}, "timerOn": True}, ms_left=300_000)
 
 
 def submit(client: TestClient, tokens: TokenFactory, exam_id: object, body: dict, sub: str = USER):
@@ -164,6 +165,107 @@ def test_time_left_is_capped_at_the_exams_time(
     assert response.status_code == 200
     db_session.refresh(built.exam)
     assert built.exam.ms_left == 300_000
+
+
+def save_running(
+    client: TestClient,
+    tokens: TokenFactory,
+    db_session: Session,
+    built: PaperExam,
+    *,
+    ms_left: int,
+    ago: timedelta,
+) -> None:
+    """Save progress with the clock running (math begun, timer on), then age it."""
+    progress = {
+        "answers": {},
+        "current": 0,
+        "startedSubjects": ["math"],
+        "timerOn": True,
+        "msLeft": ms_left,
+    }
+    saved = client.put(
+        f"/api/exams/{built.exam.id}/progress", json=progress, headers=tokens.headers(USER)
+    )
+    assert saved.status_code == 204
+    db_session.refresh(built.exam)
+    assert built.exam.progress_saved_at is not None
+    built.exam.progress_saved_at -= ago
+    db_session.commit()
+
+
+def test_a_submit_with_the_timer_off_is_not_timed_throughout(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    body = {"answers": answers_for(built), "msLeft": None, "reason": "submit"}
+
+    response = submit(auth_client, tokens, built.exam.id, body)
+
+    assert response.status_code == 200
+    db_session.refresh(built.exam)
+    assert built.exam.ms_left is None
+    assert built.exam.timer_interrupted is True
+
+
+def test_an_untimed_exam_submitted_with_the_timer_off_is_not_marked(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    built = paper_exam(db_session, user, timed=False)
+
+    response = submit(auth_client, tokens, built.exam.id, {"answers": {}, "reason": "submit"})
+
+    assert response.status_code == 200
+    db_session.refresh(built.exam)
+    assert built.exam.timer_interrupted is False
+
+
+def test_a_late_time_up_submit_after_an_offline_gap_is_accepted_and_not_marked(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    # Last save with 20 s left, then the phone went offline; time ran out and the
+    # page submits an hour later, once it is back online.
+    save_running(auth_client, tokens, db_session, built, ms_left=20_000, ago=timedelta(hours=1))
+
+    body = {"answers": answers_for(built), "msLeft": 0, "reason": "time-up"}
+    response = submit(auth_client, tokens, built.exam.id, body)
+
+    assert response.status_code == 200
+    db_session.refresh(built.exam)
+    assert built.exam.status == "done"
+    assert built.exam.submit_reason == "time-up"
+    assert built.exam.ms_left == 0
+    assert built.exam.timer_interrupted is False
+
+
+def test_time_left_on_submit_is_bounded_by_the_servers_clock(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    save_running(auth_client, tokens, db_session, built, ms_left=250_000, ago=timedelta(seconds=40))
+
+    # The page says no time passed since its last save, 40 s ago.
+    body = {"answers": {}, "msLeft": 260_000, "reason": "submit"}
+    response = submit(auth_client, tokens, built.exam.id, body)
+
+    assert response.status_code == 200
+    db_session.refresh(built.exam)
+    assert 210_000 <= built.exam.ms_left <= 215_000
+    assert built.exam.timer_interrupted is False
+
+
+def test_a_submit_with_the_clock_held_past_zero_is_accepted_and_marked(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    # The page saved 70 s ago with 2 s left, and still claims time left.
+    save_running(auth_client, tokens, db_session, built, ms_left=2_000, ago=timedelta(seconds=70))
+
+    body = {"answers": answers_for(built), "msLeft": 2_000, "reason": "submit"}
+    response = submit(auth_client, tokens, built.exam.id, body)
+
+    assert response.status_code == 200
+    db_session.refresh(built.exam)
+    assert built.exam.status == "done"
+    assert built.exam.ms_left == 0
+    assert built.exam.timer_interrupted is True
 
 
 def test_a_repeat_submit_returns_the_same_record_and_changes_nothing(

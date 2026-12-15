@@ -19,3 +19,10 @@
   `stored_progress` (nulls dropped, dedupe), `save_progress` (msLeft -> exams.ms_left).
 - Tests: tests/papers.py `paper_exam` (hand-laid 5-question exam), test_exam_list_api, test_paper_api
   (walks JSON keys), test_progress_api, test_abandon_api; test_exam_create_api gained Turnstile/level_closed cases.
+- Server clock (2.11, migration 0024): services/progress.py `server_ms_left(exam, shape, sent_ms, now) -> ServerClock
+  (ms_left, held, over_ms)`: time left never goes up; while the stored progress had the clock running
+  (`clock_running` = timerOn and `shape.subject_at[current]` in startedSubjects) and the last save is <= 75 s old,
+  the elapsed time less 5 s slack is charged. How far past zero the server's clock is stays in
+  `exams.progress["clockOverMs"]` (server-only, dropped by the paper); > 60 s past zero while the page sends
+  msLeft > 0 = held. `exams.timer_interrupted` (sticky) is set on timed exams by a save with timerOn false,
+  a submit with msLeft null, or held. submit.py uses exam_shape (exam_ms is gone); submits are never refused.

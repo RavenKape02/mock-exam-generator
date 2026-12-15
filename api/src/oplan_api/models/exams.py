@@ -36,7 +36,11 @@ class Exam(Base):
     a single in-progress exam per user (resume or abandon). Only a submit sets
     ``status = 'done'`` and marks its questions as seen; an abandoned exam
     does not. The timer runs on the client; the server keeps the start
-    (``created_at``) and submit times.
+    (``created_at``) and submit times, never lets the time left go back up,
+    and charges the time that passes while the page keeps saving
+    (``services/progress.py`` ``server_ms_left``). ``timer_interrupted`` marks
+    a timed exam whose time limit did not hold all the way: the timer was
+    turned off, or the clock was held past zero.
     """
 
     __tablename__ = "exams"
@@ -85,9 +89,11 @@ class Exam(Base):
     abandoned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     submit_reason: Mapped[str | None] = mapped_column(Text)  # 'submit' | 'time-up'
     ms_left: Mapped[int | None] = mapped_column(Integer)
-    # {answers, flags, current, startedSubjects, timerOn}, saved while the exam runs.
+    # {answers, flags, current, startedSubjects, timerOn}, saved while the exam runs, plus the
+    # server's own ``writer`` and ``clockOverMs`` entries (services/progress.py).
     progress: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'"))
     progress_saved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    timer_interrupted: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
 
 
 class ExamSection(Base):

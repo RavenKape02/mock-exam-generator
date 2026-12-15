@@ -186,3 +186,54 @@ def test_0021_marks_filipino_topics_fil(db_connection: Connection, tmp_path: Pat
     assert languages.pop("c-lp-1") == "fil"
     assert set(languages.values()) == {"en"}
     command.upgrade(config, "head")
+
+
+def test_0024_marks_old_exams_whose_time_limit_did_not_hold(db_connection: Connection) -> None:
+    config = alembic_config(db_connection)
+    command.downgrade(config, "0023")
+    # One user per exam (one exam in progress per user), named for the case.
+    rows = {
+        "user_doneTimerOff": ("true", "done", None, "{}"),
+        "user_doneTimed": ("true", "done", 5_000, "{}"),
+        "user_runningTimerOff": ("true", "in_progress", 90_000, '{"timerOn": false}'),
+        "user_runningTimed": ("true", "in_progress", 90_000, '{"timerOn": true}'),
+        "user_untimedDone": ("false", "done", None, "{}"),
+        "user_abandonedTimerOff": ("true", "abandoned", 90_000, '{"timerOn": false}'),
+    }
+    for name, (timed, status, ms_left, progress) in rows.items():
+        db_connection.execute(text("INSERT INTO users (clerk_id) VALUES (:id)"), {"id": name})
+        db_connection.execute(
+            text(
+                "INSERT INTO exams (user_id, level_id, type, per_subject, timed, status,"
+                " question_count, seed, submitted_at, abandoned_at, ms_left, progress)"
+                " SELECT :id, min(id), 'full', 10, CAST(:timed AS boolean), :status, 40, 1,"
+                " CASE WHEN :status = 'done' THEN now() END,"
+                " CASE WHEN :status = 'abandoned' THEN now() END,"
+                " :ms_left, CAST(:progress AS jsonb) FROM levels"
+            ),
+            {
+                "id": name,
+                "timed": timed,
+                "status": status,
+                "ms_left": ms_left,
+                "progress": progress,
+            },
+        )
+
+    command.upgrade(config, "0024")
+
+    flags = db_connection.execute(
+        text("SELECT user_id, timer_interrupted FROM exams WHERE user_id IN :ids").bindparams(
+            bindparam("ids", expanding=True)
+        ),
+        {"ids": list(rows)},
+    )
+    assert dict(flags.all()) == {
+        "user_doneTimerOff": True,
+        "user_doneTimed": False,
+        "user_runningTimerOff": True,
+        "user_runningTimed": False,
+        "user_untimedDone": False,
+        "user_abandonedTimerOff": False,
+    }
+    command.upgrade(config, "head")
