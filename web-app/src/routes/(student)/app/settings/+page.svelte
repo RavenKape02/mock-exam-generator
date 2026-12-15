@@ -20,6 +20,7 @@
 	import { resource } from '#lib/api/resource.svelte.js';
 	import { QUESTION_COUNTS } from '#lib/data/subjects.js';
 	import { account, forgetAdmin, loadMe, setMe } from '#lib/state/account.svelte.js';
+	import { clearAllBackups } from '#lib/state/exam-backup.js';
 	import { theme } from '#lib/state/theme.svelte.js';
 	import { cn } from '#lib/utils.js';
 	import type { PageProps } from './$types';
@@ -99,6 +100,8 @@
 			return;
 		}
 		forgetAdmin();
+		// The account's exams are gone, so the copies of their answers on this device go too.
+		clearAllBackups();
 		try {
 			// The Clerk user is gone already; this clears the session in this browser.
 			await (await getClerk()).signOut();

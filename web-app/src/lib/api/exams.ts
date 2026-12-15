@@ -8,6 +8,7 @@ import type {
 	SubjectSlug,
 	Usage
 } from '#lib/types.js';
+import { clearBackup } from '#lib/state/exam-backup.js';
 import { api } from './client.js';
 
 export interface PlanTopic {
@@ -82,7 +83,11 @@ export function listExams(query: ExamQuery = {}, signal?: AbortSignal): Promise<
 	return api<ExamPage>('exams', { query: { ...query }, signal });
 }
 
-/** Discard an in-progress exam. Its questions stay counted against today's limit. */
-export function abandonExam(id: string): Promise<void> {
-	return api<void>(`exams/${encodeURIComponent(id)}`, { method: 'DELETE' });
+/**
+ * Discard an in-progress exam. Its questions stay counted against today's limit. The copy of its
+ * answers kept on this device goes too, whichever screen discarded it.
+ */
+export async function abandonExam(id: string): Promise<void> {
+	await api<void>(`exams/${encodeURIComponent(id)}`, { method: 'DELETE' });
+	clearBackup(id);
 }

@@ -41,6 +41,11 @@ export interface Paper {
 	progress: Progress;
 	/** How many progress saves the exam has had; sent back as `baseRev` */
 	progressRev: number;
+	/**
+	 * The writer `tab` of the last save the server applied; null before any save. With
+	 * `progressRev` it tells whether a copy kept on the device is newer (see exam-backup.ts).
+	 */
+	progressTab: string | null;
 }
 
 /**

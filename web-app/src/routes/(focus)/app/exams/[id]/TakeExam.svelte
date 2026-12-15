@@ -28,6 +28,13 @@
 	import { ApiError } from '#lib/api/client.js';
 	import { saveProgress, submitExam, type Paper, type Progress } from '#lib/api/taking.js';
 	import { refreshMe } from '#lib/state/account.svelte.js';
+	import {
+		clearBackup,
+		readBackup,
+		startingPoint,
+		sweepBackups,
+		writeBackup
+	} from '#lib/state/exam-backup.js';
 	import { examTitle } from '#lib/data/exams.js';
 	import type { SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
@@ -46,8 +53,12 @@
 
 	// ---- The exam (fixed for this visit) -------------------------------------------------
 	// The page keys this component by exam id, so the paper never changes underneath it.
-	const { record, progress: saved, progressRev, ...data } = untrack(() => paper);
+	const { record, progressRev, ...data } = untrack(() => paper);
 	const examId = record.id;
+	// Start from the server's progress, or from the copy kept on this device when that copy is as
+	// new or newer (answers shaded offline, then a reload). See exam-backup.ts startingPoint.
+	const start = untrack(() => startingPoint(paper, readBackup(examId)));
+	const saved = start.progress;
 	const sections = toSections(record.level, data.sections, data.passages);
 	const items = sections.flatMap((s) => s.items);
 	const title = examTitle(record);
@@ -81,8 +92,8 @@
 	let leaveOpen = $state(false);
 	let timerOn = $state(saved.timerOn);
 	let secondsLeft = $state(startSeconds);
-	/** Set once the clock runs out; it never resets. */
-	let timeUp = $state(false);
+	/** Set once the clock runs out; it never resets. A device copy saved at time up restores it. */
+	let timeUp = $state(start.timeUp);
 	const item = $derived(items[current]);
 	const section = $derived(sections.find((s) => s.slug === item.subject)!);
 	const onIntro = $derived(!started.has(item.subject));
@@ -116,8 +127,11 @@
 		if (!clockRunning) return;
 		deadline = Date.now() + msLeft;
 		const tick = setInterval(syncClock, 250);
+		// The device copy keeps the time left too, even between changes and saves.
+		const keep = setInterval(() => writeLocal(), 5000);
 		return () => {
 			clearInterval(tick);
+			clearInterval(keep);
 			syncClock();
 			deadline = 0;
 		};
@@ -147,6 +161,37 @@
 			: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 	let seq = 0;
 	const writer = () => ({ tab, seq: ++seq, baseRev: progressRev });
+
+	// ---- The copy on this device ------------------------------------------------------------
+	// Every change is also written to localStorage at once, so answers shaded offline survive a
+	// reload or a closed tab. `changes` counts changes and `acked` the last one the server
+	// confirmed, so the copy knows whether it holds anything the server doesn't. A restored copy
+	// with unsent changes starts one change ahead.
+	let changes = start.restored ? 1 : 0;
+	let acked = 0;
+	/** False when the browser refused to keep the copy (storage full or blocked). */
+	let backupOk = $state(true);
+
+	/** Write the device copy; `dirty` defaults to whether any change is still unconfirmed. */
+	function writeLocal(dirty = changes > acked) {
+		// Submitted, overtaken or left: the copy was cleared or is no longer this page's to keep.
+		if (closed) return;
+		backupOk = writeBackup(examId, {
+			v: 1,
+			tab,
+			baseRev: progressRev,
+			dirty,
+			timeUp,
+			savedAt: Date.now(),
+			progress: progressNow()
+		});
+	}
+
+	/** The server confirmed a save sent when `changes` was `sentAt`. */
+	function confirmed(sentAt: number) {
+		acked = Math.max(acked, sentAt);
+		writeLocal();
+	}
 
 	/** Set while the claim on opening (see onMount) is in flight. */
 	let claiming = false;
@@ -188,8 +233,12 @@
 			// server skips whichever of the two is older, and the save in flight is followed by
 			// another one with the latest state, in case this one is lost.
 			if (saving) saveAgain = true;
+			const sentAt = changes;
 			return saveProgress(examId, { ...progressNow(), ...writer() }, options).then(
-				(): SaveResult => 'saved',
+				(): SaveResult => {
+					confirmed(sentAt);
+					return 'saved';
+				},
 				(error: unknown): SaveResult => {
 					if (closed) return 'closed';
 					if (error instanceof ApiError && error.code === 'progress_stale') {
@@ -208,9 +257,11 @@
 			return saving;
 		}
 		saveState = 'saving';
+		const sentAt = changes;
 		saving = saveProgress(examId, { ...progressNow(), ...writer() }, options)
 			.then((): SaveResult => {
 				saveState = 'saved';
+				confirmed(sentAt);
 				return 'saved';
 			})
 			.catch((error: unknown): SaveResult => {
@@ -223,6 +274,7 @@
 				if (error instanceof ApiError && error.code === 'exam_done') {
 					// Submitted in another tab: its results are what is left to see.
 					closed = true;
+					clearBackup(examId);
 					goto(resolve(`app/exams/${examId}/results`), { replace: true });
 					return 'closed';
 				}
@@ -251,9 +303,12 @@
 
 	/**
 	 * Something worth keeping changed (an answer, a flag, the place, a subject started, the timer
-	 * setting): save shortly after. Every action that changes progress calls this.
+	 * setting): keep it on this device at once and save it shortly after. Every action that
+	 * changes progress calls this.
 	 */
 	function changed() {
+		changes++;
+		writeLocal(true);
 		scheduleSave();
 	}
 
@@ -265,10 +320,26 @@
 
 	function onvisibilitychange() {
 		syncClock();
-		// The tab is going to the background or closing: send what we have, even if it closes.
-		if (document.visibilityState === 'hidden') saveNow({ keepalive: true });
+		// The tab is going to the background or closing: keep and send what we have, even if it
+		// closes.
+		if (document.visibilityState === 'hidden') {
+			writeLocal();
+			saveNow({ keepalive: true });
+		}
 		// Back in front: send the latest again, in case the save on the way out was lost.
 		else if (!closed) scheduleSave(0);
+	}
+
+	// The page is being unloaded or put in the back/forward cache: keep the latest copy (with the
+	// time left) on this device.
+	function onpagehide() {
+		syncClock();
+		writeLocal();
+	}
+
+	// The connection is back: send what was kept while offline at once, not at the next retry.
+	function ononline() {
+		if (!closed) scheduleSave(0);
 	}
 
 	// Leaving by a link or the back button saves on the way out.
@@ -283,7 +354,13 @@
 	// A page opening an exam that was saved before claims it at once, so a tab or device left
 	// open elsewhere stops at its next save instead of overwriting what is done here.
 	onMount(() => {
-		if (progressRev <= 0) return;
+		sweepBackups();
+		if (progressRev <= 0) {
+			// Changes kept on this device that never reached the server: send them now. (With a
+			// saved exam, the claim below sends them.)
+			if (start.restored) scheduleSave(0);
+			return;
+		}
 		claiming = true;
 		saveNow().finally(() => (claiming = false));
 	});
@@ -303,7 +380,10 @@
 	$effect(() => {
 		if (saveState === 'saving') return; // a retry in flight changes nothing yet
 		if (saveState === 'error' && lastSettled !== 'error') {
-			announcement = 'Your answers are not saved yet. Check your connection.';
+			// Whether the copy on this device is working decides what the student should do.
+			announcement = backupOk
+				? 'Not saved yet. Retrying. Your answers are kept on this device.'
+				: 'Not saved yet. Retrying. Keep this page open.';
 		} else if (saveState === 'saved' && lastSettled === 'error') {
 			announcement = 'Your answers are saved.';
 		}
@@ -366,6 +446,8 @@
 				baseRev: progressRev
 			});
 			submitState = 'done';
+			// Graded: nothing is left to keep on this device (`closed` stops any further writes).
+			clearBackup(examId);
 			// The dashboard and new exam page read the usage and latest result from here.
 			refreshMe().catch(() => {});
 			if (reason === 'submit') {
@@ -393,12 +475,14 @@
 		}
 	}
 
-	// Time up: submit what is shaded, at once and only once.
+	// Time up: keep the locked answers on this device, then submit what is shaded, at once and
+	// only once. After a reload the copy restores `timeUp`, so this submits again.
 	$effect(() => {
 		if (!timeUp) return;
 		untrack(() => {
 			// The time-up dialog replaces whatever was open.
 			submitOpen = leaveOpen = sheetOpen = false;
+			writeLocal();
 			submit('time-up');
 		});
 	});
@@ -524,7 +608,7 @@
 	}
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} {onpagehide} {ononline} />
 <!-- Catch up at once when the tab comes back to the front; save when it goes to the back -->
 <svelte:document {onvisibilitychange} />
 

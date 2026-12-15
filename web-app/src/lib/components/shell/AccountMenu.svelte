@@ -9,6 +9,7 @@
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import { getClerk } from '#lib/auth/clerk.js';
 	import { account, forgetAdmin, initialsOf } from '#lib/state/account.svelte.js';
+	import { clearAllBackups } from '#lib/state/exam-backup.js';
 	import { theme } from '#lib/state/theme.svelte.js';
 	import type { ShellVariant } from './nav.js';
 	import { cn } from '#lib/utils.js';
@@ -31,10 +32,12 @@
 	let signingOut = $state(false);
 
 	// Sign out of Clerk, then a full page load of the landing page, which also drops everything
-	// this visit kept in memory (the user's /me, their exams).
+	// this visit kept in memory (the user's /me, their exams). The copies of exam answers kept on
+	// this device go too, in case it is a shared phone.
 	async function signOut() {
 		signingOut = true;
 		forgetAdmin();
+		clearAllBackups();
 		try {
 			const clerk = await getClerk();
 			await clerk.signOut();

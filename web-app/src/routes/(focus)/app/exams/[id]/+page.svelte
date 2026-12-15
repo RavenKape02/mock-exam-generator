@@ -14,6 +14,7 @@
 	import { ApiError } from '#lib/api/client.js';
 	import { resource } from '#lib/api/resource.svelte.js';
 	import { getPaper, type Paper } from '#lib/api/taking.js';
+	import { clearBackup } from '#lib/state/exam-backup.js';
 	import { examTitle } from '#lib/data/exams.js';
 	import TakeExam from './TakeExam.svelte';
 
@@ -54,7 +55,9 @@
 	}
 
 	// Already submitted (another tab, or the back button after submitting): show its results.
+	// Submitted or discarded, it has nothing left to keep on this device.
 	$effect(() => {
+		if (code === 'exam_done' || code === 'exam_abandoned') clearBackup(examId);
 		if (code === 'exam_done') goto(resolve(`app/exams/${examId}/results`), { replace: true });
 	});
 
