@@ -18,10 +18,10 @@
 	import Modal from '#lib/components/common/Modal.svelte';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import AnswerSheet from '#lib/components/exam/AnswerSheet.svelte';
+	import Explanation from '#lib/components/exam/Explanation.svelte';
 	import OptionBubble from '#lib/components/exam/OptionBubble.svelte';
 	import PassagePanel from '#lib/components/exam/PassagePanel.svelte';
 	import QuestionStem from '#lib/components/exam/QuestionStem.svelte';
-	import RichText from '#lib/components/exam/RichText.svelte';
 	import { longDate } from '#lib/components/student/format.js';
 	import {
 		passageParts,
@@ -423,17 +423,7 @@
 					{/each}
 				</ul>
 
-				<section class="rounded-2xl bg-muted p-4">
-					<h2 class="mb-1.5 text-sm font-semibold">Explanation</h2>
-					{#if item.question.explanation}
-						<RichText
-							text={item.question.explanation}
-							class="max-w-[68ch] text-sm leading-relaxed text-foreground/85"
-						/>
-					{:else}
-						<p class="text-sm text-muted-foreground">No explanation yet.</p>
-					{/if}
-				</section>
+				<Explanation text={item.question.explanation} />
 
 				<footer class="-my-1 flex flex-wrap items-center gap-x-3 gap-y-1">
 					<Button
