@@ -457,26 +457,28 @@
 							{count(stats.total, 'answer', 'answers')}, {stats.blank} left blank
 						</p>
 						<BarList rows={answerRows} class="mt-4" />
-						{#if rival || stats.total < 10 || stats.regraded > 0}
-							<div class="mt-4 flex flex-col gap-2.5">
-								{#if rival}
-									<p class="rounded-xl bg-warning-soft p-3 text-sm text-warning">
-										Most students chose {rival}, not the key {q.key}. Check the key.
-									</p>
-								{/if}
-								{#if stats.total < 10}
-									<p class="text-xs leading-relaxed text-muted-foreground">
-										Fewer than 10 answers, so read these numbers loosely.
-									</p>
-								{/if}
-								{#if stats.regraded > 0}
-									<p class="text-xs leading-relaxed text-muted-foreground">
-										The key was corrected after {stats.regraded} of these answers. “Got it right” uses
-										today's key.
-									</p>
-								{/if}
-							</div>
-						{/if}
+						<div class="mt-4 flex flex-col gap-2.5">
+							{#if rival}
+								<p class="rounded-xl bg-warning-soft p-3 text-sm text-warning">
+									Most students chose {rival}, not the key {q.key}. Check the key.
+								</p>
+							{/if}
+							{#if stats.total < 10}
+								<p class="text-xs leading-relaxed text-muted-foreground">
+									Fewer than 10 answers, so read these numbers loosely.
+								</p>
+							{/if}
+							{#if stats.regraded > 0}
+								<p class="text-xs leading-relaxed text-muted-foreground">
+									The key was corrected after {stats.regraded} of these answers. “Got it right” uses today's
+									key.
+								</p>
+							{/if}
+							<p class="text-xs leading-relaxed text-muted-foreground">
+								Counts submitted mock exams and practice sessions, where a question left unanswered
+								counts as blank. Admins are left out.
+							</p>
+						</div>
 					{/if}
 				</section>
 			{/if}
