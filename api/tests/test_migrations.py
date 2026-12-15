@@ -343,3 +343,44 @@ def test_0026_keeps_notes_and_outcomes_from_before_it_hidden(
         ).one()
         assert tuple(column) == ("NO", "false")
     command.upgrade(config, "head")
+
+
+def test_0027_makes_every_existing_exam_a_mock(db_connection: Connection) -> None:
+    config = alembic_config(db_connection)
+    command.downgrade(config, "0026")
+    # A timed full mock and an untimed 60-per-subject one: both stay valid as mocks.
+    for name, timed, per_subject in (("user_oldTimed", True, 10), ("user_oldLong", False, 60)):
+        db_connection.execute(text("INSERT INTO users (clerk_id) VALUES (:id)"), {"id": name})
+        db_connection.execute(
+            text(
+                "INSERT INTO exams (user_id, level_id, type, per_subject, timed, status,"
+                " question_count, seed, submitted_at)"
+                " SELECT :id, min(id), 'full', :n, :timed, 'done', 4 * :n, 1, now() FROM levels"
+            ),
+            {"id": name, "n": per_subject, "timed": timed},
+        )
+
+    command.upgrade(config, "0027")
+
+    rows = db_connection.execute(
+        text(
+            "SELECT user_id, mode, source, topic_id, from_exam_id FROM exams"
+            " WHERE user_id IN ('user_oldTimed', 'user_oldLong')"
+        )
+    )
+    assert {row[0]: tuple(row[1:]) for row in rows} == {
+        "user_oldTimed": ("mock", None, None, None),
+        "user_oldLong": ("mock", None, None, None),
+    }
+    checked_at = db_connection.execute(
+        text(
+            "SELECT is_nullable, column_default FROM information_schema.columns"
+            " WHERE table_name = 'answers' AND column_name = 'checked_at'"
+        )
+    ).one()
+    assert tuple(checked_at) == ("YES", None)
+    index = db_connection.execute(
+        text("SELECT indexdef FROM pg_indexes WHERE indexname = 'exams_from_exam_idx'")
+    ).scalar_one()
+    assert index.endswith("(from_exam_id) WHERE (from_exam_id IS NOT NULL)")
+    command.upgrade(config, "head")
