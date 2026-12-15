@@ -51,6 +51,12 @@ export interface RequestOptions {
 	 * offer Try again. Default 20 s; keepalive requests (the page is closing) have none.
 	 */
 	timeout?: number;
+	/**
+	 * With no Clerk session: go to the log-in page (`'login'`, the default), or only throw the
+	 * `unauthenticated` error (`'throw'`), for a page that must keep its unsaved work, such as an
+	 * exam in progress. Either way, a device that is offline gets a network error instead.
+	 */
+	onSignedOut?: 'login' | 'throw';
 }
 
 const REQUEST_TIMEOUT_MS = 20_000;
@@ -58,6 +64,12 @@ const REQUEST_TIMEOUT_MS = 20_000;
 const NETWORK_ERROR: ApiErrorBody = {
 	code: 'network',
 	message: 'We could not reach Oplan Aral. Check your connection and try again.',
+	details: {}
+};
+
+const UNAUTHENTICATED: ApiErrorBody = {
+	code: 'unauthenticated',
+	message: 'Please log in to continue.',
 	details: {}
 };
 
@@ -76,6 +88,9 @@ function url(path: string, query?: Record<string, QueryValue>): string {
 	const search = params.toString();
 	return `${API_BASE}/${path.replace(/^\/+/, '')}${search ? `?${search}` : ''}`;
 }
+
+/** The browser says it has no connection (`navigator.onLine` is only trusted when false). */
+const offline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
 /** The session token; `fresh` skips Clerk's cached one and asks for a new one. */
 async function sessionToken(fresh = false): Promise<string | null> {
@@ -140,12 +155,15 @@ async function errorBody(response: Response): Promise<ApiErrorBody> {
 /**
  * Call the API and return the parsed JSON (undefined for 204 No Content).
  *
- * With no Clerk session, the user goes to the log-in page. Every failure throws an `ApiError`.
- * A 401 is tried once more with a newly minted token (the cached one may have expired on the
- * way, say while the server restarted); a 401 despite that has the code `session_rejected`.
+ * With no Clerk session, the user goes to the log-in page (unless `onSignedOut` is `'throw'`).
+ * Every failure throws an `ApiError`. A 401 is tried once more with a newly minted token (the
+ * cached one may have expired on the way, say while the server restarted); a 401 despite that
+ * has the code `session_rejected`. Offline, a missing or failed token is a network error: Clerk
+ * cannot refresh a session without a connection, and that is no reason to log in again.
  */
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
 	const { method = 'GET', body, query, auth = true, keepalive, signal } = options;
+	const { onSignedOut = 'login' } = options;
 	const { timeout = keepalive ? 0 : REQUEST_TIMEOUT_MS } = options;
 	const headers = new Headers({ Accept: 'application/json' });
 	if (body !== undefined) headers.set('Content-Type', 'application/json');
@@ -158,19 +176,20 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 		deadline?.aborted && !signal?.aborted ? new ApiError(0, NETWORK_ERROR) : error;
 	const tokenFor = (fresh = false) =>
 		untilAborted(sessionToken(fresh), stop).catch((error: unknown) => {
+			// Clerk throws when it cannot reach its servers; offline, that is a network failure.
+			if (!signal?.aborted && offline()) throw new ApiError(0, NETWORK_ERROR);
 			throw timedOut(error);
 		});
+	/** No session token: the error to throw, after leaving for the log-in page if asked to. */
+	const signedOut = () => {
+		if (offline()) return new ApiError(0, NETWORK_ERROR);
+		if (onSignedOut === 'login') sendToLogin();
+		return new ApiError(401, UNAUTHENTICATED);
+	};
 
 	if (auth) {
 		const token = await tokenFor();
-		if (!token) {
-			sendToLogin();
-			throw new ApiError(401, {
-				code: 'unauthenticated',
-				message: 'Please log in to continue.',
-				details: {}
-			});
-		}
+		if (!token) throw signedOut();
 		headers.set('Authorization', `Bearer ${token}`);
 	}
 
@@ -193,10 +212,10 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
 	// A page that is closing (keepalive) has no time for a second round trip.
 	if (response.status === 401 && auth && !keepalive) {
 		const token = await tokenFor(true);
-		if (token) {
-			headers.set('Authorization', `Bearer ${token}`);
-			response = await send();
-		}
+		// No new token: the session ended on the way (logged out in another tab, say).
+		if (!token) throw signedOut();
+		headers.set('Authorization', `Bearer ${token}`);
+		response = await send();
 	}
 
 	if (response.status === 401 && auth) {

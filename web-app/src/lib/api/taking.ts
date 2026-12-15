@@ -71,7 +71,7 @@ const SUBMIT_TIMEOUT_MS = 30_000;
 /**
  * Save where the student is. With `keepalive` the request outlives the page, for saving when
  * the tab is hidden or closed (fetch, since a beacon cannot send the session token); without
- * it, the save fails after 15 s.
+ * it, the save fails after 15 s. With no session it throws `unauthenticated` and stays on the page.
  */
 export function saveProgress(
 	id: string,
@@ -82,7 +82,8 @@ export function saveProgress(
 		method: 'PUT',
 		body: progress,
 		keepalive: options.keepalive,
-		timeout: options.keepalive ? 0 : SAVE_TIMEOUT_MS
+		timeout: options.keepalive ? 0 : SAVE_TIMEOUT_MS,
+		onSignedOut: 'throw'
 	});
 }
 
@@ -100,12 +101,14 @@ export interface Submission {
 
 /**
  * Grade the exam. Repeating it is harmless: the server returns the same record, so a submit that
- * timed out (after 30 s) can simply be tried again.
+ * timed out (after 30 s) can simply be tried again. With no session it throws `unauthenticated`
+ * and stays on the page.
  */
 export function submitExam(id: string, submission: Submission): Promise<ExamRecord> {
 	return api<ExamRecord>(`exams/${encodeURIComponent(id)}/submit`, {
 		method: 'POST',
 		body: submission,
-		timeout: SUBMIT_TIMEOUT_MS
+		timeout: SUBMIT_TIMEOUT_MS,
+		onSignedOut: 'throw'
 	});
 }

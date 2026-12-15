@@ -27,6 +27,7 @@
 		type ExamItem
 	} from '#lib/components/exam/exam.js';
 	import { ApiError } from '#lib/api/client.js';
+	import { sendToLogin } from '#lib/auth/login.js';
 	import { saveProgress, submitExam, type Paper, type Progress } from '#lib/api/taking.js';
 	import { refreshMe } from '#lib/state/account.svelte.js';
 	import {
@@ -191,7 +192,42 @@
 	/** The server confirmed a save sent when `changes` was `sentAt`. */
 	function confirmed(sentAt: number) {
 		acked = Math.max(acked, sentAt);
+		// A save got through, so the log-in is back (say, the student logged in in another tab).
+		signedOut = signedOutOpen = false;
 		writeLocal();
+	}
+
+	// ---- The log-in ended ---------------------------------------------------------------------
+	// Logged out in another tab, or the session expired: saves and submits fail with
+	// `unauthenticated` and stay on this page (they never leave for the log-in page on their own).
+	// The answers stay here and on this device, and the student is asked once to log in again.
+	let signedOut = $state(false);
+	let signedOutOpen = $state(false);
+
+	const isSignedOut = (error: unknown) =>
+		error instanceof ApiError && error.code === 'unauthenticated';
+
+	/**
+	 * A save or submit found no log-in: keep the copy on this device, stop retrying (each change
+	 * still tries again), and ask to log in again. `ask` defaults to the first time only. Once time
+	 * is up, the time-up dialog asks instead.
+	 */
+	function logInEnded(ask = !signedOut) {
+		clearTimeout(saveTimer);
+		signedOut = true;
+		saveState = 'error';
+		writeLocal(true);
+		if (!ask || timeUp) return;
+		// This dialog replaces whatever was open.
+		submitOpen = leaveOpen = sheetOpen = false;
+		signedOutOpen = true;
+	}
+
+	/** Leave for the log-in page; it brings the student back here, to the copy on this device. */
+	function logIn() {
+		writeLocal(true);
+		allowLeave = true;
+		sendToLogin();
 	}
 
 	/** Set while the claim on opening (see onMount) is in flight. */
@@ -246,6 +282,10 @@
 						goStale();
 						return 'closed';
 					}
+					if (isSignedOut(error)) {
+						logInEnded();
+						return 'failed';
+					}
 					// Still open (only hidden): show it and retry like any failed save.
 					saveState = 'error';
 					scheduleSave(RETRY_DELAY);
@@ -287,6 +327,10 @@
 				if (error instanceof ApiError && error.code === 'progress_stale') {
 					goStale();
 					return 'closed';
+				}
+				if (isSignedOut(error)) {
+					logInEnded();
+					return 'failed';
 				}
 				saveState = 'error';
 				scheduleSave(RETRY_DELAY);
@@ -413,7 +457,7 @@
 			active instanceof HTMLElement && active !== document.body && !active.closest('dialog')
 				? active
 				: leaveButton;
-		submitOpen = sheetOpen = false;
+		submitOpen = sheetOpen = signedOutOpen = false;
 		openLeave(opener);
 	});
 	onDestroy(() => {
@@ -455,7 +499,9 @@
 				: 'Offline, keep this page open'
 	);
 	/** The header strip: shown only while offline or while saves keep failing. */
-	const statusKind = $derived(!online ? 'offline' : saveState === 'error' ? 'unsaved' : null);
+	const statusKind = $derived(
+		!online ? 'offline' : signedOut ? 'signed-out' : saveState === 'error' ? 'unsaved' : null
+	);
 
 	// ---- Screen reader announcements -----------------------------------------------------------
 	// The save note and the clock are visual only (the clock is not a live region, on purpose), so
@@ -467,9 +513,10 @@
 	$effect(() => {
 		if (saveState === 'saving') return; // a retry in flight changes nothing yet
 		if (saveState === 'error' && lastSettled !== 'error') {
-			// Offline, the offline announcement already said it: failed saves are expected.
-			// Otherwise, whether the copy on this device is working decides what to do.
-			if (untrack(() => online))
+			// Offline, the offline announcement already said it: failed saves are expected. With
+			// the log-in ended, its dialog says it. Otherwise, whether the copy on this device is
+			// working decides what to do.
+			if (untrack(() => online && !signedOut))
 				announcement = backupOk
 					? 'Not saved yet. Retrying. Your answers are kept on this device.'
 					: 'Not saved yet. Retrying. Keep this page open.';
@@ -507,6 +554,9 @@
 		if (result === 'saved') {
 			closed = true;
 			await goto(resolve('app'));
+		} else if (signedOut) {
+			// Not a connection problem: asking to log in again says what to do.
+			logInEnded(true);
 		} else {
 			leaveFailed = true;
 		}
@@ -554,6 +604,22 @@
 				return;
 			}
 			closed = false;
+			if (isSignedOut(error)) {
+				if (reason === 'submit') {
+					// The log-in dialog takes over from this one and says what to do.
+					submitState = 'idle';
+					logInEnded(true);
+					return;
+				}
+				// Time is up: the time-up dialog stays and offers to log in again. The copy on this
+				// device keeps `timeUp`, so the exam submits itself when the student is back.
+				submitState = 'error';
+				submitError = backupOk
+					? "Your log-in ended, so your answers weren't sent yet. They're kept on this device: log in again and they'll be submitted."
+					: "Your log-in ended, so your answers weren't sent yet. Keep this page open, log in again in another tab, then try again.";
+				logInEnded();
+				return;
+			}
 			submitState = 'error';
 			submitError =
 				error instanceof ApiError
@@ -570,7 +636,7 @@
 		if (!timeUp) return;
 		untrack(() => {
 			// The time-up dialog replaces whatever was open.
-			submitOpen = leaveOpen = sheetOpen = false;
+			submitOpen = leaveOpen = sheetOpen = signedOutOpen = false;
 			writeLocal();
 			submit('time-up');
 		});
@@ -756,7 +822,7 @@
 				/>
 			</div>
 		{/if}
-		<ExamStatus kind={statusKind} {backupOk} />
+		<ExamStatus kind={statusKind} {backupOk} onlogin={logIn} />
 	</header>
 
 	<div
@@ -1123,7 +1189,12 @@
 		<p class="text-sm text-destructive" role="alert">{submitError}</p>
 	{/if}
 	{#snippet actions()}
-		{#if submitState === 'error'}
+		{#if submitState === 'error' && signedOut}
+			<Button variant="outline" class="h-11 rounded-full px-5" onclick={() => submit('time-up')}>
+				Try again
+			</Button>
+			<Button class="h-11 rounded-full px-5" onclick={logIn}>Log in again</Button>
+		{:else if submitState === 'error'}
 			<Button class="h-11 rounded-full px-5" onclick={() => submit('time-up')}>Try again</Button>
 		{:else if submitState === 'done'}
 			<Button class="h-11 rounded-full px-5" href={resolve(`app/exams/${examId}/results`)}>
@@ -1132,6 +1203,26 @@
 		{:else}
 			<Button class="h-11 rounded-full px-5" disabled>Submitting…</Button>
 		{/if}
+	{/snippet}
+</Modal>
+
+<!-- D4 The log-in ended (asked once; the strip in the header keeps offering to log in) -->
+<Modal
+	bind:open={signedOutOpen}
+	title="Log in again to keep saving"
+	description={backupOk
+		? "Your answers are kept on this device. After you log in, you'll come back to this exam where you left off."
+		: 'Log in again to save your answers. Keep this page open until you do.'}
+>
+	{#snippet actions()}
+		<Button
+			variant="outline"
+			class="h-11 rounded-full px-5"
+			onclick={() => (signedOutOpen = false)}
+		>
+			Not now
+		</Button>
+		<Button class="h-11 rounded-full px-5" onclick={logIn}>Log in again</Button>
 	{/snippet}
 </Modal>
 
