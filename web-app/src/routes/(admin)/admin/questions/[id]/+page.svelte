@@ -273,7 +273,7 @@
 			{/if}
 
 			<section aria-label="Question">
-				<RichText text={q.stem} {lang} class="max-w-[68ch] text-[15px] leading-relaxed" />
+				<RichText text={q.stem} {lang} class="max-w-[68ch] text-[0.9375rem] leading-relaxed" />
 			</section>
 
 			{#if q.figure}

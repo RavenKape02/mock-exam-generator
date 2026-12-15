@@ -78,7 +78,7 @@
 		{/if}
 		<span class={cn('relative', shaded && 'text-background')}>{letter}</span>
 	</span>
-	<RichText {text} {lang} inline class="min-w-0 flex-1 text-[15px] leading-snug" />
+	<RichText {text} {lang} inline class="min-w-0 flex-1 text-[0.9375rem] leading-snug" />
 	{#if tag}
 		<span
 			class={cn(
