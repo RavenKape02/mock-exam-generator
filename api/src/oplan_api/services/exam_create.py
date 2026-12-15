@@ -76,13 +76,18 @@ def start_exam(
 
     day = local_day(now or utc_now(), settings.tz)
     used = questions_used(session, user_id, day)
-    if used + per_subject * len(scope.subjects) > settings.daily_limit:
-        raise DailyLimitError(used, max(settings.daily_limit - used, 0))
+    # Cheap refusal before building: nothing is left today.
+    if used >= settings.daily_limit:
+        raise DailyLimitError(used, 0)
 
     builds = build_for(session, user_id, scope, per_subject, seed)
     items = lay_out(builds)
     if not items:
         raise NoQuestionsError
+    # Check what was built, not what was asked for: a short subject may fit.
+    # This runs before the insert, so there is nothing to roll back.
+    if used + len(items) > settings.daily_limit:
+        raise DailyLimitError(used, max(settings.daily_limit - used, 0))
 
     exam = Exam(
         user_id=user_id,

@@ -196,6 +196,29 @@ def test_the_daily_limit_is_checked_before_building(
     assert db_session.scalar(select(func.count()).select_from(Exam)) == 0
 
 
+def test_short_subject_fits_when_the_requested_count_would_not(
+    auth_client: TestClient,
+    tokens: TokenFactory,
+    db_session: Session,
+    siteverify: Siteverify,
+    settings: Settings,
+) -> None:
+    science = seeded_subject(db_session, slug="science")
+    topic = make_topic(db_session, science)
+    for i in range(6):
+        make_question(db_session, topic, sort_key=i)
+    make_user(db_session, clerk_id=USER)
+    used = settings.daily_limit - 8  # 10 asked for > 8 left >= 6 built
+    db_session.add(UsageDay(user_id=USER, day=today(), questions=used))
+    db_session.flush()
+
+    response = start(auth_client, tokens, type="subject", subject="science")
+
+    assert response.status_code == 201, response.json()
+    assert response.json()["shortBy"] == {"science": 4}
+    assert used_today(db_session, USER) == used + 6
+
+
 def test_an_exam_with_no_questions_is_refused(
     auth_client: TestClient, tokens: TokenFactory, siteverify: Siteverify
 ) -> None:

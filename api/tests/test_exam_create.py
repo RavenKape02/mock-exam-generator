@@ -52,6 +52,29 @@ def test_an_exam_started_by_a_racing_request_is_reported(
     assert _count(db_session, UsageDay) == 0
 
 
+def test_a_used_up_limit_is_refused_before_building(
+    db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _math_bank(db_session)
+    user = make_user(db_session)
+    settings = make_settings()
+    day = local_day(NOW, settings.tz)
+    db_session.add(UsageDay(user_id=user.clerk_id, day=day, questions=settings.daily_limit))
+    db_session.flush()
+    scope = resolve_scope(db_session, "college", "subject", "math")
+
+    def no_build(*args, **kwargs):
+        raise AssertionError("the exam should not be built")
+
+    monkeypatch.setattr(exam_create, "build_for", no_build)
+
+    with pytest.raises(DailyLimitError) as caught:
+        start_exam(db_session, user.clerk_id, scope, 10, True, 7, settings, now=NOW)
+
+    assert (caught.value.used_today, caught.value.left) == (settings.daily_limit, 0)
+    assert _count(db_session, Exam) == 0
+
+
 def test_a_limit_used_up_while_building_rolls_the_exam_back(
     db_session: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
