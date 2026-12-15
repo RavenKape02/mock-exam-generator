@@ -1,10 +1,13 @@
 <!--
 	Terms of use. Facts about limits and the bank match the API (config.py daily_limit,
-	rate_limit.py, the one-exam-in-progress index) and PRODUCT.md. Keep them in step.
+	rate_limit.py, the one-exam-in-progress index) and PRODUCT.md. Keep them in step. The list of
+	sources is lib/data/sources.ts, shared with Answer review.
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import LegalDocument from '#lib/components/legal/LegalDocument.svelte';
+	import { LEVEL_ORDER, levelName } from '#lib/data/levels.js';
+	import { SOURCES } from '#lib/data/sources.js';
 
 	const SECTIONS = [
 		{ id: 'short-version', title: 'The short version' },
@@ -13,6 +16,7 @@
 		{ id: 'your-account', title: 'Your account' },
 		{ id: 'fair-use', title: 'Fair use' },
 		{ id: 'questions-and-content', title: 'The questions and other content' },
+		{ id: 'sources', title: 'Where the questions come from' },
 		{ id: 'suspending-and-changes', title: 'Suspending accounts and changing the app' },
 		{ id: 'no-warranty', title: 'No warranty' },
 		{ id: 'liability', title: 'Limits on our responsibility' },
@@ -126,7 +130,11 @@
 		<p>
 			The questions, passages, pictures and explanations come from several sources, and some remain
 			the work of their original authors. We do not have the right to let anyone else copy or
-			republish them.
+			republish them. <a
+				href="#sources"
+				onclick={() => document.getElementById('sources')?.focus({ preventScroll: true })}
+				>See where the questions come from</a
+			>.
 		</p>
 		<p>
 			You may use them to study inside Oplan Aral. You may not copy, collect, republish, share, sell
@@ -136,6 +144,29 @@
 		<p>
 			Your answers and results are yours. How we handle them is set out in the
 			<a href={resolve('privacy')}>privacy policy</a>.
+		</p>
+	</section>
+
+	<!-- Some explanations in the bank are the reviewers' own, so this must not say that all of them
+	     were written for Oplan Aral. -->
+	<section id="sources" tabindex="-1" aria-labelledby="sources-h">
+		<h2 id="sources-h">Where the questions come from</h2>
+		<p>
+			The questions, passages and pictures in our question bank come from the reviewers below, and
+			so do some of the explanations. The other explanations were written for Oplan Aral. Your
+			answer review shows the source under each question that came from a reviewer.
+		</p>
+		{#each LEVEL_ORDER as level (level)}
+			<h3>{levelName(level)}</h3>
+			<ul>
+				{#each SOURCES.filter((s) => s.level === level) as source (source.credit)}
+					<li>{source.credit}</li>
+				{/each}
+			</ul>
+		{/each}
+		<p>
+			If you own the rights to any of this content and want it credited differently or taken out,
+			email <a href="mailto:{EMAIL}">{EMAIL}</a> with the book or page it comes from.
 		</p>
 	</section>
 

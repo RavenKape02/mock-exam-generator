@@ -1,6 +1,6 @@
 // A graded exam: its results and, for the review page, its answers.
 
-import type { ExamRecord, Passage, Question, SubjectSlug } from '#lib/types.js';
+import type { ExamRecord, Passage, ReviewQuestion, SubjectSlug } from '#lib/types.js';
 import type { ScorePoint } from './insights.js';
 import type { MyReport } from './reports.js';
 import { api } from './client.js';
@@ -23,7 +23,7 @@ export interface ReviewItem {
 	/** Number in the whole exam, from 1 (index + 1) */
 	n: number;
 	subject: SubjectSlug;
-	question: Question;
+	question: ReviewQuestion;
 	/** The label chosen; null when left blank */
 	chosen: string | null;
 	correct: boolean;

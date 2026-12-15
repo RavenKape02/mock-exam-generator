@@ -43,7 +43,8 @@
 	import { OUTCOME_SENTENCES, studentOutcome } from '#lib/data/reports.js';
 	import type ReportDialogComponent from '#lib/components/exam/ReportDialog.svelte';
 	import { examScore, examTitle, mistakesPracticeHref } from '#lib/data/exams.js';
-	import type { Question, SubjectSlug } from '#lib/types.js';
+	import { creditFor } from '#lib/data/sources.js';
+	import type { ReviewQuestion, SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
 
 	type Filter = 'all' | 'wrong' | 'blank' | 'flagged';
@@ -91,13 +92,13 @@
 	const flaggedIds = new Set(
 		data.sections.flatMap((s) => s.items.filter((i) => i.flagged).map((i) => i.question.id))
 	);
-	const isFlagged = (i: ExamItem<Question>) => flaggedIds.has(i.question.id);
+	const isFlagged = (i: ExamItem<ReviewQuestion>) => flaggedIds.has(i.question.id);
 	/** Questions edited after the exam (key unchanged): they may look different from what was seen. */
 	const editedAfter = new Set(
 		data.sections.flatMap((s) => s.items.filter((i) => i.editedAfter).map((i) => i.question.id))
 	);
 
-	function result(item: ExamItem<Question>): Result {
+	function result(item: ExamItem<ReviewQuestion>): Result {
 		const given = answers[item.question.id];
 		return !given ? 'blank' : correctIds.has(item.question.id) ? 'correct' : 'wrong';
 	}
@@ -107,7 +108,7 @@
 		blank: items.filter((i) => result(i) === 'blank').length,
 		flagged: flaggedIds.size
 	});
-	const keep = (i: ExamItem<Question>) =>
+	const keep = (i: ExamItem<ReviewQuestion>) =>
 		filter === 'all' || (filter === 'flagged' ? isFlagged(i) : result(i) === filter);
 	const shown = $derived(
 		items.filter((i) => (subject === 'all' || i.subject === subject) && keep(i))
@@ -202,10 +203,10 @@
 		return () => row.removeEventListener('click', onclick);
 	}
 
-	const status = (i: ExamItem<Question>): BubbleStatus => result(i);
-	const sectionOf = (i: ExamItem<Question>) => sections.find((s) => s.slug === i.subject)!;
+	const status = (i: ExamItem<ReviewQuestion>): BubbleStatus => result(i);
+	const sectionOf = (i: ExamItem<ReviewQuestion>) => sections.find((s) => s.slug === i.subject)!;
 	/** The passage shows above the first visible question that uses it. */
-	const firstWithPassage = (i: ExamItem<Question>, k: number) =>
+	const firstWithPassage = (i: ExamItem<ReviewQuestion>, k: number) =>
 		!!i.passage && shown[k - 1]?.passage?.id !== i.passage.id;
 
 	async function jump(index: number) {
@@ -295,7 +296,7 @@
 	);
 	/** The dialog's code, fetched the first time a student opens it. */
 	let ReportDialog = $state<typeof ReportDialogComponent | null>(null);
-	let reporting = $state<{ item: ExamItem<Question>; session: number } | null>(null);
+	let reporting = $state<{ item: ExamItem<ReviewQuestion>; session: number } | null>(null);
 	let reportOpen = $state(false);
 	let sessions = 0;
 	let trigger: HTMLButtonElement | null = null;
@@ -306,7 +307,7 @@
 	/** The thanks to read out once the dialog has closed (the page is inert while it is open) */
 	let thanks = '';
 
-	async function openReport(item: ExamItem<Question>, event: MouseEvent) {
+	async function openReport(item: ExamItem<ReviewQuestion>, event: MouseEvent) {
 		trigger = event.currentTarget as HTMLButtonElement;
 		announcement = '';
 		if (!ReportDialog) {
@@ -336,7 +337,7 @@
 		});
 	}
 
-	function reportSaved(item: ExamItem<Question>, report: MyReport) {
+	function reportSaved(item: ExamItem<ReviewQuestion>, report: MyReport) {
 		reports[item.question.id] = report;
 		thanked = item.question.id;
 		thanks = "Thanks. We'll check this question.";
@@ -365,7 +366,7 @@
 	const latestTap: Record<string, number> = {};
 	let taps = 0;
 
-	function toggleSaved(item: ExamItem<Question>) {
+	function toggleSaved(item: ExamItem<ReviewQuestion>) {
 		const id = item.question.id;
 		const want = !savedIds.has(id);
 		if (want) savedIds.add(id);
@@ -492,6 +493,7 @@
 			{@const sec = sectionOf(item)}
 			{@const mine = reports[item.question.id]}
 			{@const outcome = mine ? studentOutcome(mine) : 'open'}
+			{@const credit = creditFor(item.question.source, record.level)}
 			{#if firstWithPassage(item, k) && item.passage}
 				<details class="card-surface group p-4 sm:p-5">
 					<summary
@@ -671,6 +673,14 @@
 							</p>
 						{/if}
 					</div>
+					<!-- Its own line, never beside the buttons: the college credit alone fills a phone's width -->
+					{#if credit}
+						<p
+							class="max-w-[65ch] pb-1 text-xs leading-relaxed text-pretty wrap-break-word text-muted-foreground"
+						>
+							Source: {credit}
+						</p>
+					{/if}
 				</footer>
 			</article>
 		{:else}

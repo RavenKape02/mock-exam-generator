@@ -71,6 +71,15 @@ export interface Question extends PaperQuestion {
 	explanation: string | null;
 }
 
+/** A question in Answer review, with where it came from. */
+export interface ReviewQuestion extends Question {
+	/**
+	 * Slug of the reviewer it came from, or null for a question that is not from one. Never show
+	 * it: some slugs name a real test. `creditFor` (lib/data/sources.ts) gives the words to show.
+	 */
+	source: string | null;
+}
+
 export interface Passage {
 	id: string;
 	title: string | null;
