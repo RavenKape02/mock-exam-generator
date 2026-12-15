@@ -2,7 +2,7 @@
 	// Question text plus its figure, if it has one.
 	import type { Question } from '#lib/types.js';
 	import RichText from './RichText.svelte';
-	import { questionLang } from './exam.js';
+	import { figureAlt, questionLang } from './exam.js';
 
 	interface Props {
 		question: Pick<Question, 'stem' | 'figure' | 'language'>;
@@ -17,9 +17,9 @@
 	let { question, id, priority = false }: Props = $props();
 
 	const figure = $derived(question.figure);
-	// Without stored alt text, the stem's first sentence names what the figure shows
-	// ("The chart below shows …").
-	const alt = $derived(figure?.alt || `Figure: ${question.stem.split(/(?<=[.?])\s/)[0]}`);
+	// Without stored alt text, the stem's first sentence, cleaned of markup, names what the
+	// figure shows ("The chart below shows …").
+	const alt = $derived(figure?.alt || figureAlt(question.stem));
 </script>
 
 <div class="flex flex-col gap-3">
