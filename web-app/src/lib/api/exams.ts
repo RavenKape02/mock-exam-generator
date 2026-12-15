@@ -18,13 +18,22 @@ export interface PlanTopic {
 	count: number;
 	/** Share answered wrong in past exams, 0 to 1; null with no answers yet */
 	missed: number | null;
+	/** Servable questions the student has never seen, not counting their exam in progress */
+	unseen: number;
 }
 
 export interface PlanSubject {
 	slug: SubjectSlug;
 	topics: PlanTopic[];
+	/** Questions this subject gets (fewer than asked when it runs short) */
 	total: number;
 	minutes: number;
+	/** Servable questions the student has never seen, not counting their exam in progress */
+	unseen: number;
+	/** Picked questions the student has seen before */
+	repeats: number;
+	/** How many fewer than asked the subject could get */
+	shortBy: number;
 }
 
 /** The split New exam previews: built the same way `POST /exams` builds the exam. */
@@ -33,6 +42,12 @@ export interface ExamPlan {
 	total: number;
 	minutes: number;
 	usage: Usage;
+	/** Sum of the subjects' repeats */
+	repeats: number;
+	/** Sum of the subjects' shortfalls */
+	shortBy: number;
+	/** Questions starting this exam takes from today's limit */
+	charge: number;
 }
 
 export interface ExamChoice {

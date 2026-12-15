@@ -95,6 +95,43 @@
 	const left = $derived(usage?.left ?? 0);
 	const over = $derived(usage !== null && total > left);
 
+	// The plan behind "New questions left" and the repeats notice: undefined while the first one
+	// loads, null when there is none (a level that is not open) or it failed (the usage line
+	// offers Try again).
+	const shown = $derived(plan.error ? null : plan.current);
+
+	const listNames = (names: string[]) =>
+		names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+
+	// Tell the student before they start when the exam brings back questions they have seen, or
+	// comes out shorter than they asked because a subject has too few questions.
+	const notice = $derived.by(() => {
+		if (!shown || (shown.repeats === 0 && shown.shortBy === 0)) return null;
+		const several = shown.subjects.length > 1;
+		const lines: string[] = [];
+		if (shown.repeats > 0) {
+			const repeating = shown.subjects.filter((s) => s.repeats > 0).map((s) => subjectName(s.slug));
+			lines.push(
+				several
+					? `You've already answered most of our ${listNames(repeating)} questions. This exam repeats ${num(shown.repeats)} of them, starting with the ones you saw longest ago.`
+					: `You've answered most of the ${repeating[0]} questions we have. ${num(shown.repeats)} of these ${num(shown.total)} are repeats, starting with the ones you saw longest ago.`
+			);
+		}
+		for (const s of shown.subjects.filter((s) => s.shortBy > 0)) {
+			const name = subjectName(s.slug);
+			const requested = s.total + s.shortBy;
+			lines.push(
+				several
+					? `${name} only has ${num(s.total)} questions right now, so it gets ${num(s.total)} in this exam, not ${num(requested)}.`
+					: `${name} only has ${num(s.total)} questions right now, so this exam has ${num(s.total)} questions, not ${num(requested)}.`
+			);
+		}
+		return {
+			title: shown.repeats > 0 ? 'Some questions will be repeats' : 'This exam has fewer questions',
+			text: lines.join(' ')
+		};
+	});
+
 	// Topics that get extra questions, from the weak-topic split.
 	const extra = $derived.by(() => {
 		const subjects = plan.current?.subjects ?? [];
@@ -397,7 +434,45 @@
 				</dd>
 				<dt class="text-muted-foreground">Time</dt>
 				<dd class="text-right font-medium tabular">{timed ? `${minutes} minutes` : 'No limit'}</dd>
+				{#if shown !== null}
+					<dt class="text-muted-foreground">New questions left</dt>
+					<dd class="font-medium">
+						{#if shown}
+							<ul class="flex flex-col items-end gap-1">
+								{#each shown.subjects as s (s.slug)}
+									<li class="flex items-center gap-1.5">
+										<span
+											class="size-2 flex-none rounded-full"
+											style:background={SUBJECTS[s.slug].color}
+											aria-hidden="true"
+										></span>
+										<span class="font-normal text-muted-foreground">{SUBJECTS[s.slug].short}</span>
+										<span class="tabular">{num(s.unseen)}</span>
+									</li>
+								{/each}
+							</ul>
+						{:else}
+							<div
+								class="mt-0.5 ml-auto h-4 w-24 rounded bg-muted motion-safe:animate-pulse"
+								aria-hidden="true"
+							></div>
+							<span class="sr-only">Loading</span>
+						{/if}
+					</dd>
+				{/if}
 			</dl>
+
+			<!-- Always present, so a notice that appears after a change of count or type is announced -->
+			<div aria-live="polite" aria-atomic="true">
+				{#if notice}
+					<!-- role={null}: the wrapper announces it politely; the Alert's own role="alert" would interrupt -->
+					<Alert.Root role={null} class="mt-4">
+						<Info />
+						<Alert.Title>{notice.title}</Alert.Title>
+						<Alert.Description>{notice.text}</Alert.Description>
+					</Alert.Root>
+				{/if}
+			</div>
 
 			<div class="mt-5 flex flex-col gap-2.5 border-t pt-4">
 				{#if usage}
