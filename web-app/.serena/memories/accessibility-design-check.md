@@ -30,8 +30,9 @@ Rules that came out of the fixes (keep them):
   Keep `i=` (entrance) on secondary panels only.
 - Sticky/fixed bars never cover focus: AppShell's root has `data-bars="shell"`, TakeExam's root
   `data-bars="exam"|"exam-multi"`; app.css (@layer base) sets html `scroll-padding` from the bars' heights
-  (exam: `--bars-top` + `--bars-status` for ExamStatus's `.exam-status[data-kind]`). Bars are solid (no
-  backdrop-blur). If a bar's height changes, change its numbers in app.css. Short screens
+  (exam: `--bars-top` + `--bars-status` for ExamStatus's `.exam-status[data-kind]`). These bars are
+  solid (no backdrop-blur; only the landing header has one). If a bar's height changes, change its numbers in app.css.
+  The padding adds to an element's own `scroll-mt-*`/`scroll-mb-*`, so keep those small on these pages. Short screens
   (max-height 30rem, below lg): the exam header is static and the phone subject strip hides.
 - Skip links: AppShell (student + admin), the landing page and the legal layout each start with a
   "Skip to content" link to `main#main` (`tabindex="-1"`, `outline-none`); its onclick focuses main by hand
@@ -40,6 +41,11 @@ Rules that came out of the fixes (keep them):
 - Answer review outline (a11y F7): h1 "Answer review", an h2 per question card ("Math · Question 37",
   id `qh-<question id>`, which also names the `<article>` via aria-labelledby) with an h3 Explanation
   (`Explanation level={3}`), then the h2 "Answer sheet" in the aside.
+- Figure viewer (a11y F2): the question's `<img>` stays an image (its click is only a mouse/touch shortcut); the
+  "Enlarge figure" button beside it is the keyboard and screen-reader way in. In "actual size" the scrolling box is a
+  focusable, labelled region so the arrow keys scroll it. The switch changes its label, so it has no aria-pressed.
+  Details: `mem:exam-screens`.
+- While a Modal is open the page behind it is inert, live regions included: pass status text through Modal's `announcement`.
 - Every page needs a meta description; (student) and (admin) layouts and the Take-exam page set one.
 
 See also `mem:project-overview`, `mem:screens/public-landing-and-auth`.

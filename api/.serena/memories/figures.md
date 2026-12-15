@@ -4,7 +4,7 @@
 (bank.figures, FigurePlan) is resized, keyed, HEAD-checked and uploaded, 4 threads.
 
 Modules (all under src/oplan_api/loader/ unless noted):
-- images.py: `resize_image(path)` -> `ResizedImage(data,width,height,sha256,content_type)`; max 1400 px wide,
+- images.py: `resize_image(path, max_width=1400)` -> `ResizedImage(data,width,height,sha256,content_type)`; max 1400 px wide,
   never upscaled, EXIF transpose, RGB/RGBA, WebP q85 method=6, no exif/icc. `FigureError(LoaderError)`
   (CLI maps it to exit 1, unlike plain LoaderError = exit 2). `nbytes` property (not `bytes`).
 - r2.py: `figure_key(level, source, id, image)` -> `{level}/{source}/{id}-{sha8}.webp` (reuses
@@ -32,7 +32,11 @@ Modules (all under src/oplan_api/loader/ unless noted):
   object; a main found in R2 still backfills missing copies. FigureDone.variant_widths/copies_uploaded;
   UploadReport.copies_uploaded -> report line "copies uploaded: N" ("copies to upload" on --dry-run).
   `mark_uploaded` writes variant_widths; upsert_figures DERIVED includes it (inserted as []), so a changed
-  original resets it. Backfill for existing figures: run `--upload-figures` once after deploying.
+  original resets it. Backfill for existing figures: run `--upload-figures` once per database after deploying
+  (the bucket is shared, but each database's rows start at '{}' and then send `variants: []`). After a VARIANT_REV bump
+  the new loader must run BEFORE the new API goes live: the API builds copy links with VARIANT_REV, so it would
+  link copies that are not in R2 yet. The web app's side (srcset, sizes, prefetch) is in the web-app memory
+  `exam-screens`.
 
 Real run: CLOUDFLARE_ACCOUNT_ID=<account id> uv run oplan-load --upload-figures
 (api/.env has local DATABASE_URL + BANK_DIR). Bucket oplan-aral-figures, https://figures.oplanaral.tech.
