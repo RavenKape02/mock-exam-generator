@@ -577,7 +577,10 @@ def test_a_key_fix_regrades_past_answers_everywhere_the_student_looks(
         {"key": "B"},
         {"key": "A", "answers": 1, "exams": 1, "scoreChanges": 1},
     )
+    # The re-grade writes with Core; the shared test session still holds the old exam row.
+    db_session.expire_all()
     record = auth_client.get(f"/api/exams/{built.exam.id}", headers=student).json()
+    assert record["regraded"] is True
     assert [(s["slug"], s["correct"], s["total"]) for s in record["subjects"]] == [
         ("math", 2, 2),
         ("science", 2, 3),
@@ -586,6 +589,10 @@ def test_a_key_fix_regrades_past_answers_everywhere_the_student_looks(
         ("algebra", 2),
         ("biology", 2),
     ]
+    reviewed = auth_client.get(f"/api/exams/{built.exam.id}/review", headers=student).json()
+    item = reviewed["sections"][1]["items"][1]
+    assert (item["question"]["key"], item["originalKey"], item["correct"]) == ("A", "B", True)
+    assert item["editedAfter"] is False
     dashboard = auth_client.get("/api/dashboard?level=college", headers=student).json()
     assert [point["percent"] for point in dashboard["fullTrend"]] == [80]
     progress = auth_client.get("/api/progress?level=college", headers=student).json()

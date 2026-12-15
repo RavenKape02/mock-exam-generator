@@ -156,6 +156,7 @@ def exam_records(session: Session, exams: Sequence[Exam], tz: ZoneInfo) -> list[
                 date=local_day(exam.submitted_at or exam.created_at, tz),
                 subjects=subject_scores.get(exam.id, []),
                 topics=topic_scores.get(exam.id, []),
+                regraded=exam.regraded_at is not None,
                 answered=(
                     answered_count(exam.progress) if in_progress else answered.get(exam.id, 0)
                 ),

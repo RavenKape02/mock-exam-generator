@@ -14,10 +14,12 @@ from oplan_api.schemas.reports import MyReport
 
 
 class ReviewQuestion(PaperQuestion):
-    """A question with its key at grading time and its explanation.
+    """A question with the key its answer is graded against, and its explanation.
 
-    ``explanation`` is null when nobody has written one yet; the web app shows
-    "No explanation yet".
+    ``key`` is the answer's key (``answers.key``): the key at grading time, or
+    the corrected key once a key fix re-graded the answer, so it always agrees
+    with ``correct`` and the score. ``explanation`` is null when nobody has
+    written one yet; the web app shows "No explanation yet".
     """
 
     key: str
@@ -29,6 +31,13 @@ class ReviewItem(ApiModel):
 
     ``report`` is the student's open report on this question (made from this
     exam or another one), or null, so the page can show "Reported".
+
+    ``originalKey`` is the key this answer was first graded with, sent only when
+    the key was corrected after the exam and the answer re-graded (null
+    otherwise); ``question.key`` is then the corrected key. ``editedAfter`` is
+    true when the question was edited after the exam was submitted and its key
+    was not corrected, so it may look different from what the student saw. Both
+    belong to this answer, not to the question, so they live on the item.
     """
 
     index: int
@@ -37,6 +46,8 @@ class ReviewItem(ApiModel):
     question: ReviewQuestion
     chosen: str | None
     correct: bool
+    original_key: str | None
+    edited_after: bool
     report: MyReport | None
 
 

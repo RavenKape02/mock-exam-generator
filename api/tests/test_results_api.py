@@ -7,7 +7,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from oplan_api.models import Topic, User
+from oplan_api.services.admin.question_edit import locked_question
+from oplan_api.services.regrade import regrade_question
 from oplan_api.services.scoring import percent
+from oplan_api.services.timeutil import utc_now
 from tests.factories import make_exam, make_topic, make_user, seeded_subject
 from tests.papers import PaperExam, paper_exam
 from tests.results_factory import done_exam
@@ -213,3 +216,36 @@ def test_an_exam_in_progress_has_used_no_time_yet(
     assert body["status"] == "in-progress"
     assert body["msLeft"] == 200_000
     assert timing(body) == (5, True, True, None)
+
+
+def test_a_record_says_when_a_key_was_corrected_after_the_exam(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    built = paper_exam(db_session, user)
+    first, second, *_ = built.ids
+    submit(
+        auth_client,
+        tokens,
+        built.exam.id,
+        {"answers": {first: "B", second: "A"}, "reason": "submit"},
+    )
+    assert get(auth_client, tokens, built.exam.id).json()["regraded"] is False
+    fixed = built.questions[1]  # answered A, graded wrong against E
+    locked_question(db_session, fixed.id)
+    fixed.key = "A"
+    db_session.flush()
+    regrade_question(db_session.connection(), fixed.id, "A", utc_now())
+    db_session.expire_all()
+
+    body = get(auth_client, tokens, built.exam.id).json()
+
+    assert body["regraded"] is True
+    assert body["subjects"][0] == {"slug": "math", "correct": 2, "total": 2}
+
+
+def test_an_exam_in_progress_is_never_regraded(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    built = paper_exam(db_session, user)
+
+    assert get(auth_client, tokens, built.exam.id).json()["regraded"] is False

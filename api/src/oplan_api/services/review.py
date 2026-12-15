@@ -1,7 +1,9 @@
 """The review of a done exam, built from its items and the answers saved at grading time.
 
-The key shown is ``answers.key``, the key the exam was graded against, so the
-review always agrees with the score even after an admin fixes a key.
+The key shown is ``answers.key``, the key the answer is graded against, so the
+review always agrees with the score. A key fix re-grades the answer
+(``services/regrade.py``), so it then shows the corrected key, and the item's
+``originalKey`` says what the key was at grading time.
 """
 
 from __future__ import annotations
@@ -49,6 +51,19 @@ def _question(
     )
 
 
+def edited_after(question: Question, answer: Answer, exam: Exam) -> bool:
+    """Whether an admin edited ``question`` after ``exam`` was submitted, without a key fix.
+
+    A corrected key has its own note (``originalKey``), so it wins over this one.
+    """
+    return (
+        answer.original_key is None
+        and question.edited_at is not None
+        and exam.submitted_at is not None
+        and question.edited_at > exam.submitted_at
+    )
+
+
 def load_review(session: Session, exam: Exam, settings: Settings) -> Review:
     """Build the review of a done ``exam`` (record, sections, items with answers, passages).
 
@@ -88,6 +103,8 @@ def load_review(session: Session, exam: Exam, settings: Settings) -> Review:
                 question=_question(question, topic, figure, answer.key, settings.figures_base_url),
                 chosen=answer.chosen,
                 correct=answer.is_correct,
+                original_key=answer.original_key,
+                edited_after=edited_after(question, answer, exam),
                 report=reports.get(question.id),
             )
         )

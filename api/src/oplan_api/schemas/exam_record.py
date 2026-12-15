@@ -48,6 +48,11 @@ class ExamRecord(ApiModel):
     left at submit. It is null unless the exam is done, a mock and timed
     throughout, so it never reports a clock the student switched off. A time-up
     submit uses all of ``minutes``.
+
+    ``regraded`` is true when an answer key in this exam was corrected after it
+    was submitted and its answers were re-graded, so the scores already use the
+    corrected key (``exams.regraded_at`` is set). It is always sent, and is
+    false while the exam is in progress.
     """
 
     id: uuid.UUID
@@ -65,6 +70,7 @@ class ExamRecord(ApiModel):
     date: dt.date
     subjects: list[SubjectScore]
     topics: list[TopicScore]
+    regraded: bool
     answered: int | None = None
     ms_left: int | None = None
     ms_used: int | None = None

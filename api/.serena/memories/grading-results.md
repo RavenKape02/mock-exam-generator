@@ -45,3 +45,8 @@ import their modules: routers/taking.py, services/exam_state.py, records.py, sch
   Tests: test_regrade.py, test_admin_questions_api (regrade end to end), test_submit_race
   `test_a_key_fix_during_a_submit_is_never_lost[fix|submit]` (the submit-first case also waits on the FK
   KEY SHARE lock that inserting answers takes on questions).
+- Re-grade notes on the wire (commit 2.17): `ReviewItem.originalKey` (answers.original_key; question.key is then
+  the corrected answers.key) and `ReviewItem.editedAfter` (`services/review.edited_after`: question.edited_at >
+  exam.submitted_at and no original_key), per answer so on the item. `ExamRecord.regraded` = exams.regraded_at is
+  set, always sent. Tests that read after an admin PATCH must `db_session.expire_all()` (shared test session,
+  expire_on_commit=False, re-grade writes with Core).
