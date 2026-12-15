@@ -51,6 +51,15 @@ class Exam(Base):
         CheckConstraint("(status = 'done') = (submitted_at IS NOT NULL)", name="submitted_at"),
         CheckConstraint("(status = 'abandoned') = (abandoned_at IS NOT NULL)", name="abandoned_at"),
         Index("exams_user_idx", "user_id", text("created_at DESC")),
+        # Finished exams at one level, newest first: dashboard, progress, previous score.
+        Index(
+            "exams_done_idx",
+            "user_id",
+            "level_id",
+            text("submitted_at DESC"),
+            text("id DESC"),
+            postgresql_where=text("status = 'done'"),
+        ),
         Index(
             "exams_one_in_progress",
             "user_id",
