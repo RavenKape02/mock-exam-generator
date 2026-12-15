@@ -25,7 +25,7 @@ Modules (all under src/oplan_api/loader/ unless noted):
 - Loader re-runs keep the resized values (upsert_figures keeps derived columns unless source_sha256 changes).
 - Phone copies (migration 0030, 2026-12-15): `figures.variant_widths smallint[]` (default '{}', CHECK <=4 entries,
   all >0) lists copies in R2, smallest first. services/figures.py holds `VARIANT_WIDTHS = (480, 960)`,
-  `VARIANT_REV = 1` (bump when WebP settings or widths change; copy keys hold no hash of their own bytes),
+  `VARIANT_REV = 1` (bump ONLY when the copies' bytes change while the main key stays the same; see below),
   `variant_key(key, w)` -> `...-{sha8}-w480r1.webp`, `variant_widths_for(main_width)` (widths < main width).
   They live in services (not loader/images.py) so the API never imports Pillow. `process_figure` HEAD-checks
   each copy, resizes missing ones from the ORIGINAL (`resize_image(path, w)`) and uploads them BEFORE the main
@@ -33,9 +33,11 @@ Modules (all under src/oplan_api/loader/ unless noted):
   UploadReport.copies_uploaded -> report line "copies uploaded: N" ("copies to upload" on --dry-run).
   `mark_uploaded` writes variant_widths; upsert_figures DERIVED includes it (inserted as []), so a changed
   original resets it. Backfill for existing figures: run `--upload-figures` once per database after deploying
-  (the bucket is shared, but each database's rows start at '{}' and then send `variants: []`). After a VARIANT_REV bump
-  the new loader must run BEFORE the new API goes live: the API builds copy links with VARIANT_REV, so it would
-  link copies that are not in R2 yet. The web app's side (srcset, sizes, prefetch) is in the web-app memory
+  (the bucket is shared, but each database's rows start at '{}' and then send `variants: []`). Do NOT bump
+  VARIANT_REV for new VARIANT_WIDTHS (own key per width) or new WebP settings (new main key, so new copy keys): the rev
+  is not in the row, so the old API would link `-r1` copies of rows the new loader rewrote, which are not in R2. Ship a
+  bump on its own. In all three cases run the new loader BEFORE the new API goes live. `FigureVariant.height` is computed
+  from the main size and can be a pixel off the stored copy. The web app's side (srcset, sizes, prefetch) is in the web-app memory
   `exam-screens`.
 
 Real run: CLOUDFLARE_ACCOUNT_ID=<account id> uv run oplan-load --upload-figures

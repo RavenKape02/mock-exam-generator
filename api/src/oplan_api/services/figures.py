@@ -18,11 +18,18 @@ from oplan_api.schemas.common import FigureRef, FigureVariant
 
 # The smaller copies the loader makes of every figure wider than them, smallest first.
 VARIANT_WIDTHS = (480, 960)
-# Part of every copy's key. Copy keys hold no hash of the copy's own bytes, and R2
-# serves them as immutable, so bump this whenever the copies' bytes would change
-# (VARIANT_WIDTHS, or the WebP settings in loader/images.py). The API builds links with
-# it too, so run the new loader before the new API goes live:
-# ``oplan-load --upload-figures``.
+# Part of every copy's key. Copy keys hold no hash of the copy's own bytes, and R2 serves
+# them as immutable, so bump this only when the copies' bytes change while the main key
+# stays the same (say, a new way of resizing only the copies).
+#
+# Do not bump it for new VARIANT_WIDTHS (a new width has its own key) or for new WebP
+# settings (they change the main object's bytes, so its key and every copy's key change
+# too). The rev is not stored with the row, so until the deploy the old API would link
+# copies of the rewritten rows under the old rev, and those are not in R2. For the same
+# reason, ship a bump on its own, with nothing else that adds or changes figures.
+#
+# For all three, run the new loader (``oplan-load --upload-figures``) before the new API
+# goes live.
 VARIANT_REV = 1
 
 
@@ -48,7 +55,11 @@ def figure_url(base_url: str, r2_key: str) -> str:
 
 
 def _variants(figure: Figure, base_url: str) -> list[FigureVariant]:
-    """The figure's smaller copies, with the heights the loader's resize gave them."""
+    """The figure's smaller copies, smallest first.
+
+    Each height is worked out from the main object's size. The loader resizes a copy from
+    the original file, so the stored copy can be a pixel taller or shorter.
+    """
     return [
         FigureVariant(
             url=figure_url(base_url, variant_key(figure.r2_key, width)),
