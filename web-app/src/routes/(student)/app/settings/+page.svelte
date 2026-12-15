@@ -233,8 +233,12 @@
 		</Field.Set>
 	</Panel>
 
+	<!-- Your reports: the questions this student reported, and what happened to each. Before the
+	     account row, so Delete account stays the last thing on the page. -->
+	<MyReports i={3} class="md:col-span-2 lg:col-span-12" />
+
 	<!-- Account -->
-	<Panel title="Account" i={3} class="lg:col-span-7">
+	<Panel title="Account" i={4} class="lg:col-span-7">
 		<Field.Field>
 			<Field.Label for="email">Email</Field.Label>
 			{#if account.email}
@@ -247,7 +251,7 @@
 	</Panel>
 
 	<!-- Delete account -->
-	<Panel title="Delete account" i={4} class="md:col-span-2 lg:col-span-5">
+	<Panel title="Delete account" i={5} class="md:col-span-2 lg:col-span-5">
 		<p class="text-sm leading-relaxed text-muted-foreground">
 			This removes your account, {examsText} and every score. It can't be undone.
 		</p>
@@ -256,9 +260,6 @@
 			Delete account
 		</Button>
 	</Panel>
-
-	<!-- Your reports: the questions this student reported, and what happened to each -->
-	<MyReports i={5} class="md:col-span-2 lg:col-span-12" />
 </div>
 
 <!-- D4: centred from 640px; on phones it slides up from the bottom. -->
