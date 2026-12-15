@@ -6,7 +6,6 @@ page, made opaque the same way as the question list's.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 
 from sqlalchemy import ColumnElement, Row, Select, func, select
@@ -16,9 +15,9 @@ from oplan_api.models import Level, Question, QuestionReport, Subject, Topic
 from oplan_api.schemas.admin.reports import AdminReport, AdminReportPage
 from oplan_api.services.admin.audit import write_audit
 from oplan_api.services.admin.question_list import CursorError, decode_cursor, encode_cursor
+from oplan_api.services.text import snippet
 
-# How much of the question the queue shows, and how many reports one question lists.
-SNIPPET_CHARS = 160
+# How many reports one question lists.
 QUESTION_REPORTS_LIMIT = 200
 
 
@@ -38,15 +37,6 @@ class ReportFilter:
     status: str = "open"
     level: str | None = None
     reason: str | None = None
-
-
-def snippet(stem: str, limit: int = SNIPPET_CHARS) -> str:
-    """The stem on one line without bold marks, cut at a word near ``limit`` characters."""
-    text = re.sub(r"\s+", " ", stem.replace("**", "")).strip()
-    if len(text) <= limit:
-        return text
-    cut = text[:limit].rsplit(" ", 1)[0] or text[:limit]
-    return cut.rstrip(" ,.;:") + "…"
 
 
 def report_select() -> Select[*ReportColumns]:
