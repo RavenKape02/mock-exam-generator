@@ -13,6 +13,7 @@
 	import Eraser from '@lucide/svelte/icons/eraser';
 	import Flag from '@lucide/svelte/icons/flag';
 	import LogOut from '@lucide/svelte/icons/log-out';
+	import MessageSquareWarning from '@lucide/svelte/icons/message-square-warning';
 	import Logo from '#lib/components/brand/Logo.svelte';
 	import Segmented from '#lib/components/common/Segmented.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -24,6 +25,7 @@
 	import OptionBubble from '#lib/components/exam/OptionBubble.svelte';
 	import PassagePanel from '#lib/components/exam/PassagePanel.svelte';
 	import QuestionStem from '#lib/components/exam/QuestionStem.svelte';
+	import type ReportDialogComponent from '#lib/components/exam/ReportDialog.svelte';
 	import {
 		questionLang,
 		toSections,
@@ -38,8 +40,10 @@
 		submitExam,
 		type CheckResult,
 		type Paper,
+		type PaperReport,
 		type Progress
 	} from '#lib/api/taking.js';
+	import type { MyReport } from '#lib/api/reports.js';
 	import { refreshMe } from '#lib/state/account.svelte.js';
 	import {
 		clearBackup,
@@ -107,6 +111,12 @@
 		...Object.fromEntries([...checks].map(([id, result]) => [id, result.chosen]))
 	});
 	const flags = new SvelteSet<string>(saved.flags);
+	/** Your open report per question id: from the paper, then each one sent from this page. */
+	const reports = new SvelteMap<string, PaperReport>(
+		data.sections.flatMap((s) =>
+			s.items.flatMap((i) => (i.report ? [[i.question.id, i.report] as const] : []))
+		)
+	);
 	const started = new SvelteSet<SubjectSlug>(saved.startedSubjects);
 
 	// ---- Where the student is ------------------------------------------------------------
@@ -127,6 +137,7 @@
 	const answeredCount = $derived(items.filter((i) => answers[i.question.id]).length);
 	const unanswered = $derived(items.length - answeredCount);
 	const flagged = $derived(flags.has(item.question.id));
+	const reported = $derived(reports.has(item.question.id));
 	/** The result of Check on the question on screen, once it is locked (practice only). */
 	const checked = $derived(checks.get(item.question.id));
 	const passageNote = $derived.by(() => {
@@ -245,7 +256,7 @@
 		writeLocal(true);
 		if (!ask || timeUp) return;
 		// This dialog replaces whatever was open.
-		submitOpen = leaveOpen = sheetOpen = false;
+		submitOpen = leaveOpen = sheetOpen = reportOpen = false;
 		signedOutOpen = true;
 	}
 
@@ -495,7 +506,7 @@
 			active instanceof HTMLElement && active !== document.body && !active.closest('dialog')
 				? active
 				: leaveButton;
-		submitOpen = sheetOpen = signedOutOpen = false;
+		submitOpen = sheetOpen = signedOutOpen = reportOpen = false;
 		openLeave(opener);
 	});
 	onDestroy(() => {
@@ -764,7 +775,7 @@
 		if (!timeUp) return;
 		untrack(() => {
 			// The time-up dialog replaces whatever was open.
-			submitOpen = leaveOpen = sheetOpen = signedOutOpen = false;
+			submitOpen = leaveOpen = sheetOpen = signedOutOpen = reportOpen = false;
 			writeLocal();
 			submit('time-up');
 		});
@@ -902,6 +913,74 @@
 		}
 	}
 
+	// ---- Reporting a problem with a question --------------------------------------------------
+	// The report form is fetched the first time it opens, so the exam page ships none of it.
+	let ReportDialog = $state<typeof ReportDialogComponent | null>(null);
+	/** The question being reported. A new session mounts a fresh form, from its current report. */
+	let reporting = $state<{
+		item: ExamItem;
+		keyReason: boolean;
+		note: string | undefined;
+		session: number;
+	} | null>(null);
+	let reportOpen = $state(false);
+	let reportSessions = 0;
+	let reportButton = $state<HTMLButtonElement>();
+	/** The thanks to read out once the form has closed (the page is inert while it is open). */
+	let reportThanks = '';
+
+	/** Read `text` out through the page's announcer, even when it is the same as the last one. */
+	async function say(text: string) {
+		announcement = '';
+		await tick();
+		announcement = text;
+	}
+
+	async function openReport() {
+		const target = item;
+		if (!ReportDialog) {
+			try {
+				ReportDialog = (await import('#lib/components/exam/ReportDialog.svelte')).default;
+			} catch {
+				say('We could not open the report form. Check your connection, then try again.');
+				return;
+			}
+		}
+		// The page may have moved on (or the exam ended) while the form was loading.
+		if (closed || timeUp || item !== target) return;
+		reporting = {
+			item: target,
+			// The key may be called wrong only once it has been shown: a checked practice answer.
+			keyReason: practice && checks.has(target.question.id),
+			note: !practice && timerOn ? 'The clock keeps running while you write.' : undefined,
+			session: ++reportSessions
+		};
+		reportOpen = true;
+	}
+
+	function setReportOpen(value: boolean) {
+		reportOpen = value;
+		if (value) return;
+		requestAnimationFrame(() => {
+			// The browser puts focus back on the button that opened the form, but Safari does not
+			// focus a button on click. Not when another dialog (time up, log in) took over.
+			if (!document.querySelector('dialog[open]')) reportButton?.focus({ preventScroll: true });
+			// Text written while the form is open is never read: the page is inert. Say it now.
+			const message = reportThanks;
+			reportThanks = '';
+			if (message) setTimeout(() => say(message), 150);
+		});
+	}
+
+	function reportSaved(target: ExamItem, report: MyReport) {
+		reports.set(target.question.id, {
+			reason: report.reason,
+			note: report.note,
+			reportedAt: report.reportedAt
+		});
+		reportThanks = "Thanks. We'll check this question.";
+	}
+
 	function toggleFlag() {
 		if (flags.has(item.question.id)) flags.delete(item.question.id);
 		else flags.add(item.question.id);
@@ -949,7 +1028,7 @@
 		// still inside it) never choose, flag or move the question behind it.
 		if (target.closest('dialog')) return;
 		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-		if (submitOpen || leaveOpen || timeUp || sheetOpen || onIntro) return;
+		if (submitOpen || leaveOpen || reportOpen || timeUp || sheetOpen || onIntro) return;
 		if (target.closest('textarea, select, [contenteditable], [role="menu"]')) return;
 		const inCard = !!card?.contains(target);
 		const inRadios =
@@ -1185,20 +1264,46 @@
 								Question <span class="font-semibold text-foreground tabular">{item.n}</span> of
 								{items.length}
 							</p>
-							<button
-								type="button"
-								class={cn(
-									'-mr-2 ml-auto flex h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors duration-150',
-									flagged
-										? 'bg-warning-soft text-warning'
-										: 'text-muted-foreground hover:bg-muted hover:text-foreground'
-								)}
-								aria-pressed={flagged}
-								onclick={toggleFlag}
-							>
-								<Flag class={cn('size-4', flagged && 'fill-current')} aria-hidden="true" />
-								{flagged ? 'Flagged' : 'Flag'}
-							</button>
+							<!-- Text hides on small phones, so the name always holds the visible label -->
+							<div class="-mr-2 ml-auto flex items-center">
+								<button
+									type="button"
+									class={cn(
+										'flex h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors duration-150',
+										flagged
+											? 'bg-warning-soft text-warning'
+											: 'text-muted-foreground hover:bg-muted hover:text-foreground'
+									)}
+									aria-pressed={flagged}
+									onclick={toggleFlag}
+								>
+									<Flag class={cn('size-4', flagged && 'fill-current')} aria-hidden="true" />
+									<span class="max-[380px]:sr-only">{flagged ? 'Flagged' : 'Flag'}</span>
+								</button>
+								<!-- Neutral when reported: green here would read as "correct" during a mock -->
+								<button
+									bind:this={reportButton}
+									type="button"
+									aria-haspopup="dialog"
+									class={cn(
+										'flex h-11 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors duration-150 hover:bg-muted hover:text-foreground',
+										reported ? 'text-foreground' : 'text-muted-foreground'
+									)}
+									onclick={openReport}
+								>
+									{#if reported}
+										<CircleCheck class="size-4 text-muted-foreground" aria-hidden="true" />
+										<span class="max-sm:sr-only">Reported</span><span class="sr-only"
+											>, change your report on question {item.n}</span
+										>
+									{:else}
+										<MessageSquareWarning class="size-4" aria-hidden="true" />
+										<span class="max-sm:sr-only">Report</span><span class="sr-only">
+											a problem with question {item.n}</span
+										>
+									{/if}
+								</button>
+							</div>
 						</div>
 
 						{#key item.index}
@@ -1574,6 +1679,21 @@
 		{/if}
 	{/snippet}
 </Modal>
+
+{#if ReportDialog && reporting}
+	{#key reporting.session}
+		{@const target = reporting.item}
+		<ReportDialog
+			bind:open={() => reportOpen, setReportOpen}
+			{examId}
+			item={{ index: target.index, n: target.n, report: reports.get(target.question.id) ?? null }}
+			keyReason={reporting.keyReason}
+			note={reporting.note}
+			onsignedout={() => logInEnded(false)}
+			onsaved={(report) => reportSaved(target, report)}
+		/>
+	{/key}
+{/if}
 
 <!-- D4 The log-in ended (asked once; the strip in the header keeps offering to log in) -->
 <Modal

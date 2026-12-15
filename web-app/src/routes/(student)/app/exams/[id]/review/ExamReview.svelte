@@ -41,7 +41,7 @@
 	import { saveItem, unsaveItem } from '#lib/api/saved.js';
 	import type { MyReport } from '#lib/api/reports.js';
 	import { OUTCOME_SENTENCES, studentOutcome } from '#lib/data/reports.js';
-	import type ReportDialogComponent from './ReportDialog.svelte';
+	import type ReportDialogComponent from '#lib/components/exam/ReportDialog.svelte';
 	import { examScore, examTitle, mistakesPracticeHref } from '#lib/data/exams.js';
 	import type { Question, SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
@@ -307,7 +307,7 @@
 		announcement = '';
 		if (!ReportDialog) {
 			try {
-				ReportDialog = (await import('./ReportDialog.svelte')).default;
+				ReportDialog = (await import('#lib/components/exam/ReportDialog.svelte')).default;
 			} catch {
 				announcement = 'We could not open the report form. Check your connection, then try again.';
 				return;

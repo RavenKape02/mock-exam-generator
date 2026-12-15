@@ -3,6 +3,7 @@
 
 import type { ExamRecord, Passage, PaperQuestion, SubjectSlug } from '#lib/types.js';
 import { api } from './client.js';
+import type { ReportReason } from './reports.js';
 
 export interface PaperItem {
 	/** Position in the whole exam, from 0 */
@@ -11,6 +12,18 @@ export interface PaperItem {
 	n: number;
 	subject: SubjectSlug;
 	question: PaperQuestion;
+	/** Your open report on this question (from this exam or an earlier one), else null */
+	report: PaperReport | null;
+}
+
+/**
+ * An open report as the exam paper shows it: only what the student wrote and when. It never
+ * says what happened to the report, so an admin's note can't reach a paper still being answered.
+ */
+export interface PaperReport {
+	reason: ReportReason;
+	note: string | null;
+	reportedAt: string;
 }
 
 export interface PaperSection {

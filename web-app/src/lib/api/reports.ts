@@ -45,16 +45,24 @@ export interface ReportInput {
 }
 
 /**
- * Report question `index` (0-based, the review item's `index`) of your own submitted exam.
- * Reporting the same question again changes the open report's reason and note.
- * 404 when the exam is not yours or has no such item, 409 `exam_not_done` / `exam_abandoned`
- * when it was not submitted, 422 for a bad reason or a note over 500 characters, 429 when
- * reports come too fast.
+ * Report question `index` (0-based, the item's `index`) of your own exam, submitted or still in
+ * progress. Reporting the same question again changes the open report's reason and note.
+ * 404 when the exam is not yours or has no such item, 409 `exam_abandoned` for a discarded
+ * exam, 429 when reports come too fast. 422 `validation` for a bad reason or a note over 500
+ * characters (with `details.errors`), or, with no details, for `answer_key_wrong` on an exam in
+ * progress before that question's key was shown (a mock, or a practice answer not checked yet).
+ * `onSignedOut: 'throw'` keeps an exam page from leaving for the log-in page.
  */
-export function reportItem(examId: string, index: number, report: ReportInput): Promise<MyReport> {
+export function reportItem(
+	examId: string,
+	index: number,
+	report: ReportInput,
+	options: { onSignedOut?: 'login' | 'throw' } = {}
+): Promise<MyReport> {
 	return api<MyReport>(`exams/${encodeURIComponent(examId)}/items/${index}/report`, {
 		method: 'POST',
-		body: report
+		body: report,
+		onSignedOut: options.onSignedOut
 	});
 }
 
