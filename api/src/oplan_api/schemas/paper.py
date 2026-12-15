@@ -105,7 +105,9 @@ class Paper(ApiModel):
     """Everything the take-exam page needs. Passages are sent once and referenced by id.
 
     ``progressRev`` counts the progress saves so far; the page sends it back as
-    ``baseRev`` (see ``ProgressSave``).
+    ``baseRev`` (see ``ProgressSave``). ``progressTab`` is the ``tab`` of the page
+    that made the last applied save (null before any save), so a page can tell
+    whether its on-device backup is at least as new as the server copy.
     """
 
     record: ExamRecord
@@ -113,3 +115,4 @@ class Paper(ApiModel):
     passages: dict[str, PassageOut]
     progress: Progress
     progress_rev: int
+    progress_tab: str | None

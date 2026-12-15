@@ -16,6 +16,8 @@ from tests.tokens import TokenFactory
 USER = "user_paper1"
 # Every key a paper question carries, and nothing more.
 QUESTION_KEYS = {"id", "topic", "passageId", "stem", "figure", "options", "dependsOn", "language"}
+# Every top-level key of a paper.
+PAPER_KEYS = {"record", "sections", "passages", "progress", "progressRev", "progressTab"}
 
 
 @pytest.fixture
@@ -122,6 +124,7 @@ def test_the_paper_never_sends_keys_or_explanations(
     response = get_paper(auth_client, tokens, built.exam.id)
 
     assert response.status_code == 200
+    assert set(response.json()) == PAPER_KEYS
     keys = set(walk_keys(response.json()))
     # The grading fields, and the bank's internal notes, stay on the server.
     hidden = {"key", "explanation", "keySource", "topicHint", "stimulusNote", "isRepeat"}
@@ -150,6 +153,33 @@ def test_saved_progress_comes_back(
     assert progress["current"] == 3
     assert progress["startedSubjects"] == ["math"]
     assert progress["msLeft"] == 120_000
+
+
+def test_the_paper_names_the_tab_that_saved_last(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    built = paper_exam(db_session, user)
+    before = get_paper(auth_client, tokens, built.exam.id).json()
+    assert (before["progressRev"], before["progressTab"]) == (0, None)
+
+    save = {
+        "answers": {built.ids[0]: "B"},
+        "flags": [],
+        "current": 0,
+        "startedSubjects": ["math"],
+        "timerOn": True,
+        "msLeft": 250_000,
+        "tab": "tab-a",
+        "seq": 1,
+        "baseRev": 0,
+    }
+    saved = auth_client.put(
+        f"/api/exams/{built.exam.id}/progress", json=save, headers=tokens.headers(USER)
+    )
+    assert saved.status_code == 204, saved.json()
+
+    after = get_paper(auth_client, tokens, built.exam.id).json()
+    assert (after["progressRev"], after["progressTab"]) == (1, "tab-a")
 
 
 def test_a_saved_answer_whose_option_is_gone_is_not_sent_back(
