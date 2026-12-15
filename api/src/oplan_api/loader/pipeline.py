@@ -25,6 +25,7 @@ from oplan_api.loader.upsert_catalog import upsert_catalog
 from oplan_api.loader.upsert_figures import FigurePlan, plan_figures, upsert_figures
 from oplan_api.loader.upsert_questions import upsert_questions
 from oplan_api.loader.validate import check_bank
+from oplan_api.services.regrade import RegradeResult
 
 
 @dataclass(slots=True)
@@ -49,6 +50,7 @@ class LoadResult:
     kept_edited: list[str] = field(default_factory=list)
     explanation_filled: list[str] = field(default_factory=list)
     overwritten_edited: list[str] = field(default_factory=list)
+    regraded: dict[str, RegradeResult] = field(default_factory=dict)  # question id -> re-grade
     retired: list[str] = field(default_factory=list)
     totals: list[CountRow] = field(default_factory=list)
 
@@ -63,7 +65,11 @@ def prepare_bank(bank_dir: Path, manifest: Manifest) -> PreparedBank:
 
 
 def write_bank(conn: Connection, bank: PreparedBank, *, force_edited: bool = False) -> LoadResult:
-    """Upsert in foreign-key order, retire what is gone, and count what is there."""
+    """Upsert in foreign-key order, retire what is gone, and count what is there.
+
+    A question whose key changes has its past answers re-graded in the same
+    transaction (``services.regrade``), so scores never lag the bank.
+    """
     catalog = upsert_catalog(conn, bank.manifest, bank.files)
     counts = dict(catalog.counts)
     counts["figures"] = upsert_figures(conn, bank.figures, bank.bank_dir, catalog.ids.sources)
@@ -80,6 +86,7 @@ def write_bank(conn: Connection, bank: PreparedBank, *, force_edited: bool = Fal
         kept_edited=questions.kept_edited,
         explanation_filled=questions.explanation_filled,
         overwritten_edited=questions.overwritten_edited,
+        regraded=questions.regraded,
         retired=retired,
         totals=bank_counts(conn, levels),
     )

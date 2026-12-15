@@ -44,6 +44,13 @@ Gotchas:
   question again, delete the flag in the bank. Report prints one "Inactive (<reason>)" block per reason,
   plus "Figures without alt text: N" and "Alt text with markup ($, \, **, <u>): N" (lines, not failures).
 - Statuses removed/flagged are never overridden by the loader.
+- Re-grade on a key change (2026-12-15): upsert_questions reads {id: key, edited, explanation empty}
+  for stored rows before the upsert (_stored, batches of 1000), then for every row whose bank key
+  differs from the stored one (edited rows only with --force-edited) calls
+  services.regrade.regrade_question(conn, id, new_key, utc_now()) in the same transaction (the upsert
+  has already locked the row). QuestionResult/LoadResult.regraded = {question id: RegradeResult}, only
+  questions with answers > 0. Report: "Keys changed, past answers re-graded: N" + ids + answer totals.
+  A --dry-run re-grades then rolls back, so it previews the change. Tests: tests/test_loader_regrade.py.
 Tests: tests/bank_factory.py (made-up bank on disk + bank.toml), tests/test_loader_*.py.
 Real load into local dev DB (oplan on 127.0.0.1:5434), 2026-12-05, before the judged-unusable flags: 2,498 questions (575 college, 1,923 HS),
 1 inactive (mbb-ar-post-030), 41 topics, 6 sources, 46 sections, 61 passages, 521 figures.

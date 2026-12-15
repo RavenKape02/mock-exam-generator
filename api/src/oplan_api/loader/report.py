@@ -105,6 +105,21 @@ def _tree(rows: Sequence[CountRow]) -> list[str]:
     return lines
 
 
+def _regraded_lines(result: LoadResult) -> list[str]:
+    """Questions whose changed key re-graded past answers, with the totals."""
+    if not result.regraded:
+        return []
+    ids = sorted(result.regraded)
+    answers = sum(r.answers for r in result.regraded.values())
+    flipped = sum(r.score_changes for r in result.regraded.values())
+    return [
+        "",
+        f"Keys changed, past answers re-graded: {len(ids)}",
+        f"  {_ids(ids)}",
+        f"  {answers} answers re-graded, {flipped} changed between right and wrong",
+    ]
+
+
 def format_report(bank: PreparedBank, result: LoadResult, *, dry_run: bool) -> str:
     lines = [
         f"Read {len(bank.files)} files, {bank.question_count} questions "
@@ -125,6 +140,7 @@ def format_report(bank: PreparedBank, result: LoadResult, *, dry_run: bool) -> s
     for title, ids in sections:
         if ids:
             lines += ["", f"{title}: {len(ids)}", f"  {_ids(ids)}"]
+    lines += _regraded_lines(result)
     markup = alt_with_markup(bank)
     lines += [
         "",
