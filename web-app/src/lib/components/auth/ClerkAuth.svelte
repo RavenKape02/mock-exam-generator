@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Attachment } from 'svelte/attachments';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import { ApiError } from '#lib/api/client.js';
 	import { getClerkUI } from '#lib/auth/clerk.js';
 	import { preloadAllPages } from '#lib/navigation/preload.js';
@@ -25,6 +26,18 @@
 		}
 	}
 	let message = $state('');
+
+	/** Each try mounts Clerk's screen into a fresh element. */
+	let attempt = $state(0);
+
+	/**
+	 * Load the form again. After a timeout this waits on the same scripts and the same Clerk load
+	 * (see clerk.ts), so a slow download that has arrived, or is about to, shows the form at once.
+	 */
+	function retry() {
+		status = 'loading';
+		attempt += 1;
+	}
 
 	// Mounts Clerk's prebuilt screen into this element and removes it again when the page leaves.
 	// Clerk fetches the screen's code only once mounted, so the skeleton stays until its card is
@@ -78,7 +91,7 @@
 				message =
 					error instanceof ApiError
 						? error.message
-						: `${error instanceof Error ? error.message : 'Something went wrong.'} Check your connection, then refresh the page.`;
+						: `${error instanceof Error ? error.message : 'Something went wrong.'} Check your connection, then try again.`;
 			});
 
 		return () => {
@@ -117,9 +130,14 @@
 			>Loading the {mode === 'sign-in' ? 'log-in' : 'sign-up'} form</span
 		>
 	{:else if status === 'error'}
-		<p class="text-base text-danger" role="alert">
-			{message}
-		</p>
+		<div class="flex flex-col items-start gap-4">
+			<p class="text-base text-danger" role="alert">
+				{message}
+			</p>
+			<Button onclick={retry} class="h-11 rounded-full px-5 text-base">Try again</Button>
+		</div>
 	{/if}
-	<div {@attach clerkScreen}></div>
+	{#key attempt}
+		<div {@attach clerkScreen}></div>
+	{/key}
 </div>
