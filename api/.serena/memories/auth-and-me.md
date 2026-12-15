@@ -20,7 +20,7 @@
   `usage_for` -> schemas/usage.py `Usage`). The atomic charge is Slice 7.
 - routers/me.py: GET /api/me (examCount = done exams only), PATCH /api/me/settings (SettingsPatch:
   explicit null refused, StrictBool), GET /api/me/export (below), DELETE /api/me (body {confirm:"DELETE"};
-  403 `study_account` before any write when `is_test_account`; delete rows + tombstone + flush, call Clerk via
+  403 `study_account` before any write when `is_test_account`, re-read `FOR UPDATE` so a mark set at the same moment counts; delete rows + tombstone + flush, call Clerk via
   services/clerk_admin.py `delete_clerk_user`, rollback + 502 clerk_failed on failure; Clerk 404 counts as
   deleted). `STUDY_ACCOUNT_MESSAGE` repeats the address in web-app `lib/data/contact.ts`: change both together.
   A participant who asks by email: an admin unmarks the account on the Students page, then the student

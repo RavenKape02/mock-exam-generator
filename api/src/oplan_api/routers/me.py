@@ -109,7 +109,8 @@ def delete_me(
 
     A study account is refused (403 ``study_account``) before anything is written, so a
     participant cannot wipe their study data by mistake. They ask by email instead; an admin
-    unmarks the account and the student then deletes it here.
+    unmarks the account and the student then deletes it here. The mark is read again with the
+    row locked, as the admin route does, so one set at the same moment still counts.
 
     The rows go first (cascading to exams, answers, results, seen questions,
     usage and question reports) but are only committed once Clerk confirms. If Clerk fails,
@@ -117,9 +118,11 @@ def delete_me(
     written in the same transaction stops the account's still-valid session
     tokens from re-creating the user (``current_user``).
     """
-    if user.is_test_account:
-        raise AppError(403, "study_account", STUDY_ACCOUNT_MESSAGE)
     user_id = user.clerk_id
+    locked = db.get(User, user_id, with_for_update=True, populate_existing=True)
+    # No row: another request just deleted it, and deleting again does no harm.
+    if locked is not None and locked.is_test_account:
+        raise AppError(403, "study_account", STUDY_ACCOUNT_MESSAGE)
     db.execute(delete(User).where(User.clerk_id == user_id))
     db.execute(delete(DeletedUser).where(DeletedUser.deleted_at < func.now() - TOMBSTONE_TTL))
     db.execute(insert(DeletedUser).values(clerk_id=user_id).on_conflict_do_nothing())

@@ -6,7 +6,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from oplan_api.config import Settings
@@ -360,6 +360,29 @@ def test_delete_me_refuses_a_study_account_and_deletes_nothing(
     # No tombstone either: the account still works.
     assert db_session.get(DeletedUser, doomed.clerk_id) is None
     assert auth_client.get("/api/me", headers=tokens.headers(doomed.clerk_id)).status_code == 200
+
+
+def test_delete_me_refuses_an_account_marked_after_the_request_began(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, doomed: User, clerk_calls
+) -> None:
+    """An admin's mark can land between reading the user and deleting: the row itself decides."""
+    seen = clerk_calls(lambda _request: httpx.Response(200))
+    # Another request's write: the row changes, the object the request already holds does not.
+    db_session.execute(
+        update(User)
+        .where(User.clerk_id == doomed.clerk_id)
+        .values(is_test_account=True)
+        .execution_options(synchronize_session=False)
+    )
+    assert doomed.is_test_account is False
+
+    response = delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"})
+
+    assert response.status_code == 403
+    assert response.json()["code"] == "study_account"
+    assert seen == []
+    assert rows_for(db_session, doomed.clerk_id) == (1, 1, 1)
+    assert db_session.get(DeletedUser, doomed.clerk_id) is None
 
 
 def test_unmarked_study_account_can_delete(
