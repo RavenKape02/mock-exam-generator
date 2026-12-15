@@ -122,6 +122,11 @@ export function checkAnswer(id: string, index: number, chosen: string): Promise<
 export interface Submission {
 	/** Option label by question id; a blank is left out */
 	answers: Record<string, string>;
+	/**
+	 * The ids of the questions flagged at the finish; an empty list means none. Left out, the
+	 * server keeps the flags of the last progress save.
+	 */
+	flags?: string[];
 	/** Time left on the clock; null while the timer is off */
 	msLeft: number | null;
 	/** `time-up` when the page submits by itself because the clock ran out */

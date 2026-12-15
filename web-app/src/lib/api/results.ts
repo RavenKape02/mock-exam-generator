@@ -27,6 +27,8 @@ export interface ReviewItem {
 	/** The label chosen; null when left blank */
 	chosen: string | null;
 	correct: boolean;
+	/** The student had flagged this question when the exam was submitted */
+	flagged: boolean;
 	/**
 	 * The key this answer was first graded with, set when the key was corrected after the exam.
 	 * `question.key` and `correct` then use the corrected key.

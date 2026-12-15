@@ -7,6 +7,7 @@
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Check from '@lucide/svelte/icons/check';
 	import X from '@lucide/svelte/icons/x';
+	import Flag from '@lucide/svelte/icons/flag';
 	import Minus from '@lucide/svelte/icons/minus';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import MessageSquareWarning from '@lucide/svelte/icons/message-square-warning';
@@ -41,7 +42,7 @@
 	import type { Question, SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
 
-	type Filter = 'all' | 'wrong' | 'blank';
+	type Filter = 'all' | 'wrong' | 'blank' | 'flagged';
 	type Result = 'correct' | 'wrong' | 'blank';
 
 	interface Props {
@@ -82,6 +83,11 @@
 			s.items.flatMap((i) => (i.originalKey ? [[i.question.id, i.originalKey] as const] : []))
 		)
 	);
+	/** The questions the student had flagged when they submitted the exam. */
+	const flaggedIds = new Set(
+		data.sections.flatMap((s) => s.items.filter((i) => i.flagged).map((i) => i.question.id))
+	);
+	const isFlagged = (i: ExamItem<Question>) => flaggedIds.has(i.question.id);
 	/** Questions edited after the exam (key unchanged): they may look different from what was seen. */
 	const editedAfter = new Set(
 		data.sections.flatMap((s) => s.items.filter((i) => i.editedAfter).map((i) => i.question.id))
@@ -94,14 +100,22 @@
 
 	const count = $derived({
 		wrong: items.filter((i) => result(i) === 'wrong').length,
-		blank: items.filter((i) => result(i) === 'blank').length
+		blank: items.filter((i) => result(i) === 'blank').length,
+		flagged: flaggedIds.size
 	});
+	const keep = (i: ExamItem<Question>) =>
+		filter === 'all' || (filter === 'flagged' ? isFlagged(i) : result(i) === filter);
 	const shown = $derived(
-		items.filter(
-			(i) =>
-				(subject === 'all' || i.subject === subject) && (filter === 'all' || result(i) === filter)
-		)
+		items.filter((i) => (subject === 'all' || i.subject === subject) && keep(i))
 	);
+	/** How the flagged questions in view went, for the line above the list. */
+	const flaggedSummary = $derived.by(() => {
+		if (filter !== 'flagged' || !shown.length) return null;
+		const tally = { correct: 0, wrong: 0, blank: 0 };
+		for (const i of shown) tally[result(i)]++;
+		const where = subject === 'all' ? '' : ` in ${sections.find((s) => s.slug === subject)?.name}`;
+		return `You flagged ${shown.length}${where}: ${tally.correct} right, ${tally.wrong} wrong, ${tally.blank} not answered.`;
+	});
 
 	// A full exam is up to 240 question cards. The first two render with the page (they fill the
 	// first screen of a phone or a laptop) and the rest follow two at a time, one short task each,
@@ -150,12 +164,39 @@
 	const filterOptions = $derived([
 		{ value: 'all' as Filter, label: 'All' },
 		{ value: 'wrong' as Filter, label: `Wrong (${count.wrong})` },
-		{ value: 'blank' as Filter, label: `Unanswered (${count.blank})` }
+		{ value: 'blank' as Filter, label: `Unanswered (${count.blank})` },
+		// Only exams with flags offer the filter (older exams never kept them)
+		...(count.flagged ? [{ value: 'flagged' as Filter, label: `Flagged (${count.flagged})` }] : [])
 	]);
 	const subjectOptions = [
 		{ value: 'all' as const, label: 'All subjects' },
 		...sections.map((s) => ({ value: s.slug, label: s.short }))
 	];
+
+	/**
+	 * On a phone the filter rows scroll sideways. A tap on an option cut off at the row's edge
+	 * brings it fully into view, scrolling the row only, never the page. (Arrow keys move focus,
+	 * and the browser already scrolls a focused option into view.)
+	 */
+	function revealTapped(row: HTMLElement) {
+		const onclick = (event: MouseEvent) => {
+			const option = (event.target as Element).closest<HTMLElement>('[data-value]');
+			if (!option) return;
+			const box = row.getBoundingClientRect();
+			const own = option.getBoundingClientRect();
+			const by =
+				own.left < box.left
+					? own.left - box.left - 8
+					: own.right > box.right
+						? own.right - box.right + 8
+						: 0;
+			if (!by) return;
+			const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+			row.scrollBy({ left: by, behavior: smooth ? 'smooth' : 'instant' });
+		};
+		row.addEventListener('click', onclick);
+		return () => row.removeEventListener('click', onclick);
+	}
 
 	const status = (i: ExamItem<Question>): BubbleStatus => result(i);
 	const sectionOf = (i: ExamItem<Question>) => sections.find((s) => s.slug === i.subject)!;
@@ -357,14 +398,24 @@
 				</Button>
 			</div>
 			<div class="flex flex-col gap-2.5 xl:flex-row xl:items-center xl:justify-between">
-				<Segmented label="Show" options={filterOptions} bind:value={filter} />
+				<!-- Four options are wider than a small phone: the row scrolls, never the page -->
+				<div {@attach revealTapped} class="-mx-1 min-w-0 overflow-x-auto px-1 pb-0.5">
+					<Segmented label="Show" options={filterOptions} bind:value={filter} />
+				</div>
 				{#if sections.length > 1}
-					<div class="-mx-1 overflow-x-auto px-1 pb-0.5">
+					<div {@attach revealTapped} class="-mx-1 min-w-0 overflow-x-auto px-1 pb-0.5">
 						<Segmented label="Subject" options={subjectOptions} bind:value={subject} />
 					</div>
 				{/if}
 			</div>
 		</section>
+
+		{#if flaggedSummary}
+			<p class="flex items-start gap-2 px-1 text-sm text-muted-foreground tabular">
+				<Flag class="mt-0.5 size-3.5 flex-none fill-warning text-warning" aria-hidden="true" />
+				{flaggedSummary}
+			</p>
+		{/if}
 
 		<!-- Questions -->
 		{#each cards as item, k (item.question.id)}
@@ -399,9 +450,15 @@
 				)}
 				aria-labelledby="stem-{item.question.id}"
 			>
-				<p class="flex items-center gap-2 text-sm text-muted-foreground">
+				<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
 					<span class="size-2 rounded-full" style:background={sec.color}></span>
 					{sec.name} · Question {item.n}
+					{#if isFlagged(item)}
+						<span class="flex items-center gap-1 text-foreground">
+							<Flag class="size-3.5 fill-warning text-warning" aria-hidden="true" />
+							<span><span class="sr-only">, </span>Flagged</span>
+						</span>
+					{/if}
 				</p>
 				<QuestionStem question={item.question} id="stem-{item.question.id}" />
 
@@ -526,7 +583,8 @@
 				<Empty.Header>
 					<Empty.Title>Nothing to review here</Empty.Title>
 					<Empty.Description>
-						No {filter === 'wrong' ? 'wrong' : 'unanswered'} questions in this subject.
+						No {filter === 'wrong' ? 'wrong' : filter === 'flagged' ? 'flagged' : 'unanswered'} questions
+						in this subject.
 					</Empty.Description>
 				</Empty.Header>
 				<Empty.Content>
@@ -557,7 +615,14 @@
 		</div>
 		<div class="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pt-1">
 			{#if wide.current}
-				<AnswerSheet {sections} {current} {status} onjump={jump} mode="review" />
+				<AnswerSheet
+					{sections}
+					{current}
+					{status}
+					flagged={isFlagged}
+					onjump={jump}
+					mode="review"
+				/>
 			{/if}
 		</div>
 	</aside>
@@ -594,7 +659,7 @@
 >
 	<div class="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pt-1">
 		{#if allBuilt || sheetUsed}
-			<AnswerSheet {sections} {current} {status} onjump={jump} mode="review" />
+			<AnswerSheet {sections} {current} {status} flagged={isFlagged} onjump={jump} mode="review" />
 		{/if}
 	</div>
 </Modal>

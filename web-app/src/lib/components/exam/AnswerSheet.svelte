@@ -135,6 +135,12 @@
 				<span class="h-2.5 w-3.5 rounded-[50%] border border-dashed border-foreground/40"></span>Not
 				answered
 			</li>
+			<!-- Only exams with flags show the marker (older exams never kept them) -->
+			{#if sections.some((s) => s.items.some(flagged))}
+				<li class="flex items-center gap-1.5">
+					<Flag class="size-3 fill-warning text-warning" aria-hidden="true" />Flagged
+				</li>
+			{/if}
 		{/if}
 	</ul>
 </nav>

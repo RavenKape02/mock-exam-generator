@@ -685,10 +685,11 @@
 		closed = true;
 		clearTimeout(saveTimer);
 		while (saving) await saving;
-		const { answers: final } = progressNow();
+		const { answers: final, flags: finalFlags } = progressNow();
 		try {
 			await submitExam(examId, {
 				answers: final,
+				flags: finalFlags,
 				msLeft: timerOn ? Math.min(liveMs(), examSeconds * 1000) : null,
 				reason,
 				tab,
