@@ -14,11 +14,23 @@ export const NOTE_MAX = 500;
 /** At most this many characters in an admin's resolution note. */
 export const RESOLUTION_NOTE_MAX = 1000;
 
-/** A student's open report on a question: what they said and when they first said it. */
+/**
+ * A student's latest report on a question (an open one first): what they said, when they first
+ * said it, and what happened to it.
+ */
 export interface MyReport {
 	reason: ReportReason;
 	note: string | null;
 	reportedAt: string;
+	/** `open` until an admin resolves (fixed) or dismisses (kept as it is) the report */
+	status: ReportStatus;
+	/** When it was resolved or dismissed; null while open */
+	closedAt: string | null;
+	/**
+	 * The admin's note to the student. Null unless it was written for them and the report's own
+	 * exam is submitted.
+	 */
+	resolutionNote: string | null;
 }
 
 export interface ReportInput {

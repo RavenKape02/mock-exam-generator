@@ -221,11 +221,11 @@
 	dismissable={!busy}
 	title="{verb} this report?"
 	description={closing?.action === 'dismiss'
-		? 'Dismiss it when nothing is wrong with the question. The student is not told.'
-		: 'Resolve it once the question is fixed, or when it is right as it is. Resolving does not change the question.'}
+		? "Dismiss it when nothing is wrong with the question. The student's review says it was checked and kept as it is."
+		: "Resolve it once the question is fixed. Resolving does not change the question, so edit it first. The student's review says it was fixed."}
 >
 	<Field.Field>
-		<Field.Label for="close-note">Note (optional)</Field.Label>
+		<Field.Label for="close-note">Note to the student (optional)</Field.Label>
 		<Textarea
 			id="close-note"
 			bind:value={note}
@@ -236,7 +236,8 @@
 			class="min-h-20 rounded-xl px-3.5 py-2.5 md:text-base"
 			disabled={busy}
 		/>
-		<Field.Description>Kept with the report, next to the student's note.</Field.Description>
+		<Field.Description>The student sees this on their review, under the question.</Field.Description
+		>
 	</Field.Field>
 	{#if error}
 		<p class="text-sm text-destructive" role="alert">{error}</p>

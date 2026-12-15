@@ -11,6 +11,7 @@
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import MessageSquareWarning from '@lucide/svelte/icons/message-square-warning';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import SearchCheck from '@lucide/svelte/icons/search-check';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import Segmented from '#lib/components/common/Segmented.svelte';
@@ -222,7 +223,11 @@
 	}
 
 	// ---- Reporting a question ----------------------------------------------------------------
-	/** Your open report per question id (a question shows "Reported" while one is open). */
+	/**
+	 * Your latest report per question id, an open one first. A question shows "Reported" while
+	 * one is open; once it is closed the card says what happened and offers "Report a problem"
+	 * again (a new report starts from scratch).
+	 */
 	let reports = $state<Record<string, MyReport>>(
 		Object.fromEntries(
 			data.sections.flatMap((s) =>
@@ -351,6 +356,7 @@
 			{@const r = result(item)}
 			{@const given = answers[item.question.id]}
 			{@const sec = sectionOf(item)}
+			{@const mine = reports[item.question.id]}
 			{#if firstWithPassage(item, k) && item.passage}
 				<details class="card-surface group p-4 sm:p-5">
 					<summary
@@ -449,31 +455,54 @@
 
 				<Explanation text={item.question.explanation} />
 
-				<footer class="-my-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-					<Button
-						variant="ghost"
-						aria-haspopup="dialog"
-						class={cn(
-							'-ml-3 h-11 rounded-full px-3 text-[13px] font-medium',
-							reports[item.question.id]
-								? 'text-foreground'
-								: 'text-muted-foreground hover:text-foreground'
-						)}
-						onclick={(event) => openReport(item, event)}
-					>
-						{#if reports[item.question.id]}
-							<CircleCheck data-icon="inline-start" class="text-success" />
-							Reported<span class="sr-only">: change your report on question {item.n}</span>
-						{:else}
-							<MessageSquareWarning data-icon="inline-start" />
-							Report a problem<span class="sr-only"> with question {item.n}</span>
-						{/if}
-					</Button>
-					{#if thanked === item.question.id && reports[item.question.id]}
-						<p class="text-[13px] text-muted-foreground" aria-hidden="true">
-							Thanks. We'll check this question.
-						</p>
+				<footer class="-my-1 flex flex-col gap-1">
+					<!-- What happened to a closed report: plain text with an icon, never colour alone -->
+					{#if mine && mine.status !== 'open'}
+						<div class="flex flex-col gap-1 pt-1">
+							<p class="flex items-start gap-2 text-xs text-muted-foreground">
+								{#if mine.status === 'resolved'}
+									<CircleCheck class="mt-px size-3.5 flex-none text-success" aria-hidden="true" />
+									We fixed this question after your report.
+								{:else}
+									<SearchCheck class="mt-px size-3.5 flex-none" aria-hidden="true" />
+									We checked this question and kept it as it is.
+								{/if}
+							</p>
+							{#if mine.resolutionNote}
+								<p
+									class="max-w-[65ch] pl-5.5 text-xs leading-relaxed wrap-break-word text-muted-foreground"
+								>
+									<span class="sr-only">Our note: </span>“{mine.resolutionNote}”
+								</p>
+							{/if}
+						</div>
 					{/if}
+					<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+						<Button
+							variant="ghost"
+							aria-haspopup="dialog"
+							class={cn(
+								'-ml-3 h-11 rounded-full px-3 text-[13px] font-medium',
+								mine?.status === 'open'
+									? 'text-foreground'
+									: 'text-muted-foreground hover:text-foreground'
+							)}
+							onclick={(event) => openReport(item, event)}
+						>
+							{#if mine?.status === 'open'}
+								<CircleCheck data-icon="inline-start" class="text-success" />
+								Reported<span class="sr-only">: change your report on question {item.n}</span>
+							{:else}
+								<MessageSquareWarning data-icon="inline-start" />
+								Report a problem<span class="sr-only"> with question {item.n}</span>
+							{/if}
+						</Button>
+						{#if thanked === item.question.id && mine?.status === 'open'}
+							<p class="text-[13px] text-muted-foreground" aria-hidden="true">
+								Thanks. We'll check this question.
+							</p>
+						{/if}
+					</div>
 				</footer>
 			</article>
 		{:else}
@@ -526,7 +555,12 @@
 		<ReportDialog
 			bind:open={() => reportOpen, setReportOpen}
 			{examId}
-			item={{ index: item.index, n: item.n, report: reports[item.question.id] ?? null }}
+			item={{
+				index: item.index,
+				n: item.n,
+				// Only an open report is changed; after a closed one the student starts a new report
+				report: reports[item.question.id]?.status === 'open' ? reports[item.question.id] : null
+			}}
 			onsaved={(report) => saved(item, report)}
 		/>
 	{/key}

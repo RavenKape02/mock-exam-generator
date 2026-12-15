@@ -34,7 +34,10 @@ export interface ReviewItem {
 	originalKey: string | null;
 	/** The question was edited after the exam (and its key not corrected): it may look different */
 	editedAfter: boolean;
-	/** Your open report on this question (from this exam or another), or null */
+	/**
+	 * Your latest report on this question (from this exam or another; an open one first), with
+	 * what happened to it, or null
+	 */
 	report: MyReport | null;
 }
 
