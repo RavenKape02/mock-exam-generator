@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from oplan_api.config import Settings
+from oplan_api.http_client import TIMEOUT_SECONDS
 from oplan_api.models import (
     Answer,
     Exam,
@@ -188,7 +189,8 @@ def clerk_calls(auth_app: FastAPI) -> Iterator[Callable[[Handler], list[httpx.Re
             seen.append(request)
             return handler(request)
 
-        client = httpx.Client(transport=httpx.MockTransport(record))
+        # The same default timeout as the app's shared client.
+        client = httpx.Client(transport=httpx.MockTransport(record), timeout=TIMEOUT_SECONDS)
         clients.append(client)
         auth_app.state.http_client = client
         return seen
@@ -235,6 +237,17 @@ def test_delete_me_removes_every_row_and_the_clerk_user(
     assert request.method == "DELETE"
     assert str(request.url) == "https://api.clerk.com/v1/users/user_doomed1"
     assert request.headers["authorization"] == f"Bearer {FAKE_SECRET}"
+
+
+def test_clerk_call_uses_a_short_timeout(
+    auth_client: TestClient, tokens: TokenFactory, doomed: User, clerk_calls
+) -> None:
+    seen = clerk_calls(lambda _request: httpx.Response(200, json={"deleted": True}))
+
+    assert delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"}).status_code == 204
+
+    [request] = seen
+    assert request.extensions["timeout"] == {"connect": 5.0, "read": 5.0, "write": 5.0, "pool": 5.0}
 
 
 def test_a_deleted_accounts_unexpired_token_cannot_recreate_it(
