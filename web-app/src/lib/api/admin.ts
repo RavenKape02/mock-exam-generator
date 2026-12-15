@@ -120,6 +120,12 @@ export function getStudy(accounts: StudyAccounts, signal?: AbortSignal): Promise
 }
 
 export type QuestionStatus = 'active' | 'inactive' | 'flagged' | 'removed';
+export const QUESTION_STATUSES: readonly QuestionStatus[] = [
+	'active',
+	'inactive',
+	'flagged',
+	'removed'
+];
 export type Outcome = 'agreed' | 'replaced';
 export type HumanLabel =
 	'key_wrong_llm2_right' | 'key_wrong_llm2_wrong' | 'question_faulty' | 'false_alarm';

@@ -3,7 +3,7 @@
 	// and the explanation show a live preview in the students' typography. With ?queue=missing
 	// (from the bank's "Write explanations") it walks the bank questions that still lack an
 	// explanation: "Save and next" and "Skip" open the next one in id order, within the same
-	// level and, when given, subject and topic.
+	// level and, when given, subject, topic, status and search (the bank list's filters).
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -20,6 +20,7 @@
 	import {
 		getQuestion,
 		listQuestions,
+		QUESTION_STATUSES,
 		updateQuestion,
 		type AdminQuestionDetail
 	} from '#lib/api/admin.js';
@@ -64,7 +65,7 @@
 		q ? `${resolve(`admin/questions/${q.id}`)}${back}` : resolve('admin/bank')
 	);
 
-	// ---- Queue mode (?queue=missing&level=…[&subject=…[&topic=…]]) ----
+	// ---- Queue mode (?queue=missing&level=…[&subject=…[&topic=…]][&status=…][&q=…]) ----
 	// Values that do not fit are dropped; a missing level falls back to the question's own.
 	const queue = $derived.by(() => {
 		const params = page.url.searchParams;
@@ -76,7 +77,10 @@
 		const subject = LEVEL_SUBJECTS[level].find((s) => s === rawSubject);
 		const rawTopic = params.get('topic');
 		const topic = subject && rawTopic && rawTopic.length <= 100 ? rawTopic : undefined;
-		return { level, subject, topic };
+		const rawStatus = params.get('status');
+		const status = QUESTION_STATUSES.find((s) => s === rawStatus);
+		const search = (params.get('q') ?? '').trim().slice(0, 200) || undefined;
+		return { level, subject, topic, status, search };
 	});
 	/** "k=v&k=v", built by hand: the reactivity lint rule refuses `new URLSearchParams` here. */
 	const queryOf = (pairs: [string, string | undefined][]) =>
@@ -87,7 +91,9 @@
 					['queue', 'missing'],
 					['level', queue.level],
 					['subject', queue.subject],
-					['topic', queue.topic]
+					['topic', queue.topic],
+					['status', queue.status],
+					['q', queue.search]
 				])
 			: ''
 	);
@@ -96,7 +102,9 @@
 		`${resolve('admin/bank')}?${queryOf([
 			['explanation', 'missing'],
 			['level', queue?.level],
-			['subject', queue?.subject]
+			['subject', queue?.subject],
+			['status', queue?.status],
+			['q', queue?.search]
 		])}`
 	);
 
@@ -175,7 +183,10 @@
 		void save(queue ? 'next' : 'detail');
 	}
 
-	/** The next bank question still missing an explanation after `current`, wrapping once to the start. */
+	/**
+	 * The next bank question in the queue's set still missing an explanation after `current`,
+	 * wrapping once to the start.
+	 */
 	async function findNext(current: string): Promise<string | null> {
 		if (!queue) return null;
 		const base = {
@@ -183,6 +194,8 @@
 			level: queue.level,
 			subject: queue.subject,
 			topic: queue.topic,
+			status: queue.status,
+			q: queue.search,
 			explanation: false
 		} as const;
 		const after = await listQuestions({ ...base, after: current, limit: 1 });

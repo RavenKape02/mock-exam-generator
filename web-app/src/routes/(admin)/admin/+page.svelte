@@ -144,6 +144,9 @@
 		'card-surface relative flex flex-col p-[18px] transition-[transform,box-shadow] duration-300 ease-standard hover:-translate-y-0.5 hover:shadow-lift has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring';
 	const stretchedLink =
 		'after:absolute after:inset-0 after:rounded-[var(--radius-card)] after:content-[""] focus-visible:outline-none';
+
+	// The Explanations card counts active bank questions, so its link opens the list on that set.
+	const missingExplanationsHref = `${resolve('admin/bank')}?status=active&explanation=missing`;
 </script>
 
 <svelte:head><title>Overview · Oplan Aral admin</title></svelte:head>
@@ -320,9 +323,7 @@
 			<div class="mb-4 flex items-center justify-between gap-3">
 				<h2 id="explanations-title" class="text-sm font-semibold tracking-[-0.01em]">
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() plus a query -->
-					<a href={`${resolve('admin/bank')}?explanation=missing`} class={stretchedLink}
-						>Explanations</a
-					>
+					<a href={missingExplanationsHref} class={stretchedLink}>Explanations</a>
 				</h2>
 				<span class="flex items-center gap-1 text-xs text-muted-foreground" aria-hidden="true">
 					Find missing <ArrowUpRight class="size-3.5" />

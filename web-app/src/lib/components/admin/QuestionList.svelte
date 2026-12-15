@@ -1,8 +1,9 @@
 <script lang="ts">
 	// Filterable question list for A2 (bank) and A3 (ready pool). The server filters and pages
 	// it (50 at a time, "Show more" for the next). A table from 768px; stacked rows on phones.
-	// The level, subject and explanation filters start from the URL (?level=…&subject=…
-	// &explanation=missing|present), so a link can open the list pre-filtered.
+	// The level, subject, status, explanation and search filters start from the URL (?level=…
+	// &subject=…&status=…&explanation=missing|present&q=…), so a link can open the list
+	// pre-filtered.
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { onDestroy } from 'svelte';
@@ -24,6 +25,7 @@
 	import { ApiError } from '#lib/api/client.js';
 	import {
 		listQuestions,
+		QUESTION_STATUSES,
 		type AdminQuestion,
 		type AdminQuestionQuery,
 		type QuestionStatus
@@ -52,7 +54,9 @@
 	function fromUrl(params: Pick<URLSearchParams, 'get'>): {
 		level: ExamLevel;
 		subject: SubjectSlug | typeof ALL;
+		status: QuestionStatus | typeof ALL;
 		explanation: ExplanationFilter;
+		q: string;
 	} {
 		const rawLevel = params.get('level');
 		const urlLevel = LEVEL_ORDER.find((l) => l === rawLevel) ?? 'college';
@@ -61,7 +65,17 @@
 		const rawExplanation = params.get('explanation');
 		const urlExplanation: ExplanationFilter =
 			rawExplanation === 'missing' || rawExplanation === 'present' ? rawExplanation : ALL;
-		return { level: urlLevel, subject: urlSubject, explanation: urlExplanation };
+		const rawStatus = params.get('status');
+		const urlStatus = QUESTION_STATUSES.find((s) => s === rawStatus) ?? ALL;
+		// The API takes up to 200 characters of search.
+		const urlQ = (params.get('q') ?? '').trim().slice(0, 200);
+		return {
+			level: urlLevel,
+			subject: urlSubject,
+			status: urlStatus,
+			explanation: urlExplanation,
+			q: urlQ
+		};
 	}
 	const initial = fromUrl(page.url.searchParams);
 
@@ -69,11 +83,11 @@
 	let subject = $state<SubjectSlug | typeof ALL>(initial.subject);
 	let topic = $state<string>(ALL);
 	let kind = $state<QuestionKind | typeof ALL>(ALL);
-	let status = $state<QuestionStatus | typeof ALL>(ALL);
+	let status = $state<QuestionStatus | typeof ALL>(initial.status);
 	let explanation = $state<ExplanationFilter>(initial.explanation);
-	let query = $state('');
+	let query = $state(initial.q);
 	/** The search sent to the server: the box's text once typing pauses */
-	let search = $state('');
+	let search = $state(initial.q);
 
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 	function oninput() {
@@ -113,7 +127,7 @@
 	);
 
 	// "Write explanations" opens the first missing one in the edit page's queue, which walks the
-	// rest of the same level, subject and topic in id order.
+	// rest of this list in id order: the same level, subject, topic, status and search.
 	const queueHref = $derived.by(() => {
 		const first = shown[0];
 		if (!first) return null;
@@ -123,8 +137,10 @@
 		];
 		if (subject !== ALL) params.push(['subject', subject]);
 		if (topic !== ALL) params.push(['topic', topic]);
-		const search = params.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
-		return `${resolve(`admin/questions/${first.id}/edit`)}?${search}`;
+		if (status !== ALL) params.push(['status', status]);
+		if (search) params.push(['q', search]);
+		const qs = params.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+		return `${resolve(`admin/questions/${first.id}/edit`)}?${qs}`;
 	});
 	const showQueue = $derived(!isPool && explanation === 'missing' && total > 0);
 
