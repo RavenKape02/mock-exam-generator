@@ -11,8 +11,10 @@ from dataclasses import dataclass
 
 import pytest
 from sqlalchemy import Engine, delete, func, select, text
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
+from oplan_api.loader.upsert_questions import _stored
 from oplan_api.models import (
     Answer,
     AuditLog,
@@ -217,3 +219,22 @@ def test_a_key_fix_during_a_submit_is_never_lost(
         # Graded with B and then fixed, or graded with A from the start.
         assert (regraded is not None) == (first == "submit")
         assert (answers[0].original_key is not None) == (first == "submit")
+
+
+def test_a_bank_reload_holds_the_questions_it_read_until_it_commits(
+    db_engine: Engine, key_race: KeyRace
+) -> None:
+    """An admin key fix cannot land between the loader's read and its upsert.
+
+    Otherwise the upsert would keep the admin's key while the loader re-graded
+    past answers to the bank's key, read before the edit.
+    """
+    with db_engine.connect() as loader:  # one transaction, rolled back on close
+        stored = _stored(loader, list(reversed(key_race.question_ids)))
+        assert set(stored) == set(key_race.question_ids)
+        with Session(db_engine) as admin:
+            admin.execute(text("SET LOCAL lock_timeout = '200ms'"))
+            with pytest.raises(OperationalError, match="lock timeout"):
+                locked_question(admin, key_race.question_ids[0])
+            admin.rollback()
+        loader.rollback()

@@ -130,17 +130,27 @@ def _update_values(columns: Sequence[str], *, force_edited: bool) -> dict[str, C
 
 def _stored(conn: Connection, ids: list[str]) -> dict[str, _Stored]:
     """The stored key of every question already in the database, and whether an admin
-    edited it (and left it without an explanation). Read in batches of 1000 ids."""
+    edited it (and left it without an explanation). Read in batches of 1000 ids.
+
+    The rows are locked FOR UPDATE, in id order, until the load commits. An
+    admin edit (``locked_question``) that lands after this read waits, so the
+    key and ``edited_at`` read here are the ones the upsert's CASE sees, and
+    ``_regrade_changed_keys`` re-grades to the key the upsert really stored.
+    """
     questions = table("questions")
+    ordered = sorted(ids)
     found: dict[str, _Stored] = {}
-    for start in range(0, len(ids), 1000):
+    for start in range(0, len(ordered), 1000):
         rows = conn.execute(
             select(
                 questions.c.id,
                 questions.c.key,
                 questions.c.edited_at.is_not(None),
                 questions.c.explanation.is_(None),
-            ).where(questions.c.id.in_(ids[start : start + 1000]))
+            )
+            .where(questions.c.id.in_(ordered[start : start + 1000]))
+            .order_by(questions.c.id)
+            .with_for_update()
         ).all()
         found.update(
             (qid, _Stored(key, bool(edited), bool(empty))) for qid, key, edited, empty in rows
@@ -153,9 +163,10 @@ def _regrade_changed_keys(
 ) -> dict[str, RegradeResult]:
     """Re-grade past answers to every question whose key this load changed.
 
-    An edited question keeps its key (EDITABLE) unless ``force``. The upsert has
-    just locked every stored question row, so a submit grading one of them waits
-    for this transaction (``grading.load_item_keys`` reads keys FOR SHARE).
+    An edited question keeps its key (EDITABLE) unless ``force``. ``_stored``
+    locked every stored question row before the upsert, so ``stored`` is still
+    what the upsert's CASE saw, and a submit grading one of them waits for this
+    transaction (``grading.load_item_keys`` reads keys FOR SHARE).
     """
     now = utc_now()
     regraded: dict[str, RegradeResult] = {}
