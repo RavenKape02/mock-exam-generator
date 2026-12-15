@@ -27,7 +27,7 @@
 	import LoadError from '#lib/components/common/LoadError.svelte';
 	import { getDashboard } from '#lib/api/insights.js';
 	import { resource } from '#lib/api/resource.svelte.js';
-	import { examScore, examTitle } from '#lib/data/exams.js';
+	import { examScore, examTitle, topicPracticeHref } from '#lib/data/exams.js';
 	import { SUBJECTS } from '#lib/data/subjects.js';
 	import { LEVELS } from '#lib/data/levels.js';
 	import { studyLevel } from '#lib/state/level.svelte.js';
@@ -65,13 +65,17 @@
 			}))
 		}
 	]);
+	// The weak topics come from `last`, so its level is theirs; each row starts a topic practice.
 	const weak = $derived(
-		(data?.weakTopics ?? []).map((t) => ({
-			label: t.name,
-			percent: t.percent,
-			detail: `${t.correct}/${t.total}`,
-			color: SUBJECTS[t.subject].color
-		}))
+		last
+			? (data?.weakTopics ?? []).map((t) => ({
+					label: t.name,
+					percent: t.percent,
+					detail: `${t.correct}/${t.total}`,
+					color: SUBJECTS[t.subject].color,
+					href: topicPracticeHref(last.level, t.subject, t.topic)
+				}))
+			: []
 	);
 
 	const heading =
@@ -292,7 +296,7 @@
 				{#if weak.length}
 					<BarList rows={weak} />
 					<p class="mt-4 text-xs leading-relaxed text-muted-foreground">
-						Your next exam gives these topics more questions.
+						Tap a topic to practice it now. Your next exam also gives these topics more questions.
 					</p>
 				{:else}
 					<p class="text-sm text-muted-foreground">No weak topics in your last exam.</p>

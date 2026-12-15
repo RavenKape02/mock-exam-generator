@@ -1,9 +1,10 @@
 // Small helpers on an exam record from the API: its score, its title and its weakest topics.
 
+import { resolve } from '$app/paths';
 import { levelName } from './levels.js';
 import { SUBJECTS } from './subjects.js';
 import { topicName } from './topics.js';
-import type { ExamRecord } from '#lib/types.js';
+import type { ExamLevel, ExamRecord, SubjectSlug } from '#lib/types.js';
 
 export function examScore(e: ExamRecord) {
 	const correct = e.subjects.reduce((n, s) => n + s.correct, 0);
@@ -39,4 +40,13 @@ export function weakTopics(e: ExamRecord, limit = 4) {
 			name: topicName(e.level, t.subject, t.topic),
 			percent: Math.round((t.correct / t.total) * 100)
 		}));
+}
+
+/**
+ * New exam, filled in as a practice of new questions on one topic. The page drops a level,
+ * subject or topic it does not know, so an old link still opens a working form.
+ */
+export function topicPracticeHref(level: ExamLevel, subject: SubjectSlug, topic: string): string {
+	const query = new URLSearchParams({ mode: 'practice', level, subject, topic });
+	return `${resolve('app/exams/new')}?${query}`;
 }

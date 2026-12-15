@@ -12,6 +12,7 @@
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import LevelSwitch from '#lib/components/student/LevelSwitch.svelte';
 	import Panel from '#lib/components/student/Panel.svelte';
+	import WeakTopicList from '#lib/components/student/WeakTopicList.svelte';
 	import { SHORT_SUBJECT, percent, shortDate } from '#lib/components/student/format.js';
 	import { pill } from '#lib/components/student/styles.js';
 	import { getProgress, type TrendPoint } from '#lib/api/insights.js';
@@ -194,25 +195,13 @@
 		<!-- Weakest topics -->
 		<Panel title="Weakest topics" i={2} class="md:col-span-2 lg:col-span-4 lg:self-start">
 			{#if weakest.length}
-				<ol class="flex flex-col gap-2">
-					{#each weakest as t (t.subject + t.topic)}
-						<li class="flex items-center gap-3 rounded-[14px] bg-muted px-3 py-2.5">
-							<span
-								class="size-2 flex-none rounded-full"
-								style:background={SUBJECTS[t.subject].color}
-							></span>
-							<span class="flex min-w-0 flex-1 flex-col">
-								<span class="truncate text-sm font-medium">{t.name}</span>
-								<span class="text-xs text-muted-foreground tabular">
-									{t.correct} of {t.total} right, {SHORT_SUBJECT[t.subject]}
-								</span>
-							</span>
-							<span class="text-sm font-semibold tabular">{t.percent}%</span>
-						</li>
-					{/each}
-				</ol>
+				<WeakTopicList
+					topics={weakest}
+					{level}
+					detail={(t) => `${t.correct} of ${t.total} right, ${SHORT_SUBJECT[t.subject]}`}
+				/>
 				<p class="mt-3 text-xs leading-relaxed text-muted-foreground">
-					Your next exam gives these topics more questions.
+					Tap a topic to practice it now. Your next exam also gives these topics more questions.
 				</p>
 				<Button href={resolve('app/exams/new')} variant="secondary" class="{pill} mt-4 w-full">
 					Practice them in a new exam
