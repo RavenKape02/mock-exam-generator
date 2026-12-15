@@ -35,6 +35,7 @@ EXPECTED = {
     ("GET", "/api/admin/questions/{question_id}/reports"),
     ("POST", "/api/admin/reports/{report_id}/resolve"),
     ("POST", "/api/admin/reports/{report_id}/dismiss"),
+    ("GET", "/api/admin/study"),
 }
 
 
