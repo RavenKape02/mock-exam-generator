@@ -81,8 +81,21 @@ def test_a_report_is_saved_against_the_items_question(
     body = response.json()
     assert body["reason"] == "answer_key_wrong"
     assert body["note"] == "The answer should be C."
-    assert set(body) == {"reason", "note", "reportedAt", "status", "closedAt", "resolutionNote"}
-    assert (body["status"], body["closedAt"], body["resolutionNote"]) == ("open", None, None)
+    assert set(body) == {
+        "reason",
+        "note",
+        "reportedAt",
+        "status",
+        "fixed",
+        "closedAt",
+        "resolutionNote",
+    }
+    assert (body["status"], body["fixed"], body["closedAt"], body["resolutionNote"]) == (
+        "open",
+        False,
+        None,
+        None,
+    )
     [saved] = open_reports(db_session)
     assert saved.question_id == paper.ids[1]
     assert (saved.exam_id, saved.position) == (paper.exam.id, 1)

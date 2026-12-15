@@ -154,8 +154,9 @@ def close_report(
     The question itself is left alone: an admin fixes it on the edit page. The
     report keeps the student's note, reason and dates as the queue's history,
     until the account is deleted. A note is shown to the student
-    (``note_shown``) once the report's exam is done. The log names the report
-    but not the student or what they wrote.
+    (``note_shown``) once the report's exam is done. Resolving means the
+    question was fixed (``fixed``); the student is told so. The log names the
+    report but not the student or what they wrote.
     """
     if report.status != "open":
         raise ReportClosedError(report.id)
@@ -165,6 +166,7 @@ def close_report(
     report.resolution_note = note
     # Notes written from now on are for the student too (they see it on their review).
     report.note_shown = note is not None
+    report.fixed = outcome == "resolved"
     session.flush()
     write_audit(
         session,

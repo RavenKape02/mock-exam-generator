@@ -272,6 +272,7 @@ def test_the_review_says_which_questions_the_student_has_reported(
         "note": "Which table?",
         "reportedAt": sent.json()["reportedAt"],
         "status": "open",
+        "fixed": False,
         "closedAt": None,
         "resolutionNote": None,
     }
@@ -294,7 +295,7 @@ def test_the_review_shows_the_students_latest_report_and_its_outcome(
         user,
         built,
         1,
-        **closed(resolution_note="We changed the key to E.", note_shown=True),
+        **closed(resolution_note="We changed the key to E.", note_shown=True, fixed=True),
     )
     # An open report wins over a closed one, even a newer one.
     make_report(db_session, user, built, 2, note="Still open")
@@ -308,7 +309,7 @@ def test_the_review_shows_the_students_latest_report_and_its_outcome(
     reports = [item["report"] for item in items]
     assert reports[0] is None
     assert reports[4] is None
-    assert reports[1]["status"] == "resolved"
+    assert (reports[1]["status"], reports[1]["fixed"]) == ("resolved", True)
     assert reports[1]["closedAt"] is not None
     assert reports[1]["resolutionNote"] == "We changed the key to E."
     assert (reports[2]["status"], reports[2]["note"], reports[2]["closedAt"]) == (
@@ -316,7 +317,12 @@ def test_the_review_shows_the_students_latest_report_and_its_outcome(
         "Still open",
         None,
     )
-    assert (reports[3]["status"], reports[3]["note"]) == ("resolved", "Second try")
+    # Resolved without ``fixed`` (closed before resolving meant "fixed"): it reads "checked".
+    assert (reports[3]["status"], reports[3]["fixed"], reports[3]["note"]) == (
+        "resolved",
+        False,
+        "Second try",
+    )
 
 
 def test_a_note_not_written_for_the_student_stays_hidden(

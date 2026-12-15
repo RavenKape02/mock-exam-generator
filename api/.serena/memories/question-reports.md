@@ -13,9 +13,11 @@ Students report a question of their own SUBMITTED exam; admins resolve/dismiss.
   statement) updating reason+note only; keeps first exam item and created_at. `my_reports_for(session,
   user_id, ids, *, open_only=False)` (DISTINCT ON question_id, open first, then newest id) feeds
   ReviewItem.report (MyReport | null) in services/review.py (uses exam.user_id).
-- Outcomes (2.19, migration 0026): MyReport = reason, note, reportedAt, status, closedAt, resolutionNote.
-  `question_reports.note_shown` (default false; close_report sets it = note is not None; older notes stay
-  hidden). `shown_note()` = resolution_note only WHEN note_shown AND the report's OWN exam (joined on
+- Outcomes (2.19, migration 0026): MyReport = reason, note, reportedAt, status, fixed, closedAt,
+  resolutionNote. `question_reports.note_shown` (default false; close_report sets it = note is not None;
+  older notes stay hidden). `question_reports.fixed` (default false, CHECK "fixed": only on resolved;
+  close_report sets it = outcome == 'resolved'): before 0026 admins also resolved reports on questions
+  that were right, so old resolved rows say fixed=false and the web words them "checked", not "fixed". `shown_note()` = resolution_note only WHEN note_shown AND the report's OWN exam (joined on
   question_reports.exam_id) is done, so a note never reaches an exam being taken. GET /api/me/reports
   (routers/reports.py, `my_report_list`, newest 50 by id): MyReportList{items: MyReportRow} with id, examId,
   index, n, subject, stem (services/text.snippet) + the MyReport fields. Tests: test_my_reports_api.

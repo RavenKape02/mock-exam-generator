@@ -48,7 +48,10 @@ class QuestionReport(Base):
     on the review and in "Your reports". ``resolution_note`` is shown to them
     only when ``note_shown`` is true (set when an admin closes the report with
     a note; older notes were written for admins only) and the report's own exam
-    is done, so a note never reaches an exam still being taken.
+    is done, so a note never reaches an exam still being taken. ``fixed`` says
+    the report was resolved because the question was fixed; reports resolved
+    before it existed may have been resolved with nothing wrong, so they stay
+    false and the student reads "checked" rather than "fixed".
     """
 
     __tablename__ = "question_reports"
@@ -67,6 +70,7 @@ class QuestionReport(Base):
         CheckConstraint(
             "(status = 'open') = (resolved_at IS NULL AND resolved_by IS NULL)", name="resolved"
         ),
+        CheckConstraint("NOT fixed OR status = 'resolved'", name="fixed"),
         # The admin queue: one status, newest first, paged by id (ids rise with created_at).
         Index("question_reports_queue_idx", "status", text("id DESC")),
         Index("question_reports_question_idx", "question_id", "status"),
@@ -97,3 +101,5 @@ class QuestionReport(Base):
     resolution_note: Mapped[str | None] = mapped_column(Text)
     # Whether the reporter may read resolution_note (see the class docstring).
     note_shown: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    # Resolved because the question was fixed (see the class docstring).
+    fixed: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))

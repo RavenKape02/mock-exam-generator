@@ -243,6 +243,7 @@ def test_closing_a_report_records_who_when_and_why_and_logs_it(
     assert report.status == status
     assert (report.reason, report.note) == ("unclear", "Typo in the stem")
     assert report.note_shown  # a note written from now on is for the student too
+    assert report.fixed is (status == "resolved")  # resolving now means the question was fixed
     [entry] = audit_rows(db_session, paper.ids[0])
     assert entry.actor_id == ADMIN_ID
     assert entry.action == f"report.{verb}"
@@ -323,7 +324,19 @@ def test_the_overview_counts_open_reports(
 
 
 def test_the_reports_table_refuses_bad_rows(db_session: Session, student, paper) -> None:
-    for fields in ({"reason": "spam"}, {"note": "x" * 501}, {"status": "closed"}):
+    dismissed_as_fixed = {
+        "status": "dismissed",
+        "resolved_at": utc_now(),
+        "resolved_by": ADMIN_ID,
+        "fixed": True,
+    }
+    for fields in (
+        {"reason": "spam"},
+        {"note": "x" * 501},
+        {"status": "closed"},
+        {"fixed": True},  # an open report cannot be fixed yet
+        dismissed_as_fixed,
+    ):
         with pytest.raises(IntegrityError), db_session.begin_nested():
             make_report(db_session, student, paper, 0, **fields)
     with pytest.raises(IntegrityError), db_session.begin_nested():

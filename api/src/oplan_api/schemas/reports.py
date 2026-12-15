@@ -36,15 +36,19 @@ class MyReport(ApiModel):
     """The caller's latest report on a question: what they said, and what happened to it.
 
     ``status`` is ``open`` until an admin resolves (fixed) or dismisses (kept
-    as it is) the report; ``closedAt`` is then when. ``resolutionNote`` is the
-    admin's note to the student: null unless it was written for them
-    (``note_shown``) and the report's own exam is done.
+    as it is) the report; ``closedAt`` is then when. ``fixed`` is true only
+    for a report resolved because the question was fixed: one resolved before
+    that meaning (it may have been right as it was) is ``resolved`` with
+    ``fixed`` false, and the student reads that it was checked.
+    ``resolutionNote`` is the admin's note to the student: null unless it was
+    written for them (``note_shown``) and the report's own exam is done.
     """
 
     reason: ReportReason
     note: str | None
     reported_at: dt.datetime
     status: ReportStatus
+    fixed: bool
     closed_at: dt.datetime | None
     resolution_note: str | None
 

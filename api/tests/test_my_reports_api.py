@@ -29,6 +29,7 @@ ROW_KEYS = {
     "note",
     "reportedAt",
     "status",
+    "fixed",
     "closedAt",
     "resolutionNote",
 }
@@ -59,7 +60,11 @@ def test_your_reports_are_listed_newest_first_with_their_question(
 ) -> None:
     older = make_report(db_session, user, paper, 1, reason="answer_key_wrong", note="Is it C?")
     newer = make_report(
-        db_session, user, paper, 3, **closed(resolution_note="Fixed the stem.", note_shown=True)
+        db_session,
+        user,
+        paper,
+        3,
+        **closed(resolution_note="Fixed the stem.", note_shown=True, fixed=True),
     )
 
     rows = my_reports(auth_client, tokens)
@@ -74,7 +79,11 @@ def test_your_reports_are_listed_newest_first_with_their_question(
         "science",
     )
     assert first["stem"] == snippet(paper.questions[3].stem)
-    assert (first["status"], first["resolutionNote"]) == ("resolved", "Fixed the stem.")
+    assert (first["status"], first["fixed"], first["resolutionNote"]) == (
+        "resolved",
+        True,
+        "Fixed the stem.",
+    )
     assert first["closedAt"] is not None
     assert (second["index"], second["n"], second["subject"]) == (1, 2, "math")
     assert (second["reason"], second["note"], second["status"]) == (
@@ -118,6 +127,17 @@ def test_a_note_not_written_for_the_student_is_hidden(
     [row] = my_reports(auth_client, tokens)
 
     assert (row["status"], row["resolutionNote"]) == ("dismissed", None)
+
+
+def test_a_report_resolved_before_resolving_meant_fixed_is_not_called_fixed(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user, paper: PaperExam
+) -> None:
+    """Admins once resolved reports on questions that were right as they were."""
+    make_report(db_session, user, paper, 0, **closed())
+
+    [row] = my_reports(auth_client, tokens)
+
+    assert (row["status"], row["fixed"]) == ("resolved", False)
 
 
 def test_a_note_on_a_report_from_an_unfinished_exam_is_hidden(

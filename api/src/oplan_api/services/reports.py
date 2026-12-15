@@ -52,6 +52,7 @@ def save_report(session: Session, user_id: str, item: ExamItem, report: ReportIn
         note=note,
         reported_at=created_at,
         status="open",
+        fixed=False,
         closed_at=None,
         resolution_note=None,
     )
@@ -83,6 +84,7 @@ def my_reports_for(
             QuestionReport.note,
             QuestionReport.created_at,
             QuestionReport.status,
+            QuestionReport.fixed,
             QuestionReport.resolved_at,
             shown_note(),
         )
@@ -106,10 +108,11 @@ def my_reports_for(
             note=note,
             reported_at=created_at,
             status=status,
+            fixed=fixed,
             closed_at=resolved_at,
             resolution_note=resolution_note,
         )
-        for question_id, reason, note, created_at, status, resolved_at, resolution_note in (
+        for question_id, reason, note, created_at, status, fixed, resolved_at, resolution_note in (
             session.execute(query)
         )
     }
@@ -129,6 +132,7 @@ def my_report_list(session: Session, user_id: str, limit: int = MY_REPORTS_LIMIT
             QuestionReport.note,
             QuestionReport.created_at,
             QuestionReport.status,
+            QuestionReport.fixed,
             QuestionReport.resolved_at,
             shown_note(),
         )
@@ -160,6 +164,7 @@ def my_report_list(session: Session, user_id: str, limit: int = MY_REPORTS_LIMIT
                 note=note,
                 reported_at=created_at,
                 status=status,
+                fixed=fixed,
                 closed_at=resolved_at,
                 resolution_note=resolution_note,
             )
@@ -174,6 +179,7 @@ def my_report_list(session: Session, user_id: str, limit: int = MY_REPORTS_LIMIT
                 note,
                 created_at,
                 status,
+                fixed,
                 resolved_at,
                 resolution_note,
             ) in rows

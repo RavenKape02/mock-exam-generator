@@ -280,7 +280,7 @@ def test_0025_adds_the_regrade_columns_empty(db_connection: Connection) -> None:
     command.upgrade(config, "head")
 
 
-def test_0026_keeps_notes_written_before_it_hidden(
+def test_0026_keeps_notes_and_outcomes_from_before_it_hidden(
     db_connection: Connection, tmp_path: Path
 ) -> None:
     bank = bank_factory.write_bank(tmp_path)
@@ -325,15 +325,21 @@ def test_0026_keeps_notes_written_before_it_hidden(
 
     command.upgrade(config, "0026")
 
-    shown = db_connection.execute(
-        text("SELECT note_shown FROM question_reports WHERE reporter_id = 'user_beforeNoteShown'")
-    ).scalar_one()
-    assert shown is False
-    column = db_connection.execute(
+    # Resolved before resolving meant "fixed": the student reads "checked", and no note.
+    shown, fixed = db_connection.execute(
         text(
-            "SELECT is_nullable, column_default FROM information_schema.columns"
-            " WHERE table_name = 'question_reports' AND column_name = 'note_shown'"
+            "SELECT note_shown, fixed FROM question_reports"
+            " WHERE reporter_id = 'user_beforeNoteShown'"
         )
     ).one()
-    assert tuple(column) == ("NO", "false")
+    assert (shown, fixed) == (False, False)
+    for name in ("note_shown", "fixed"):
+        column = db_connection.execute(
+            text(
+                "SELECT is_nullable, column_default FROM information_schema.columns"
+                " WHERE table_name = 'question_reports' AND column_name = :name"
+            ),
+            {"name": name},
+        ).one()
+        assert tuple(column) == ("NO", "false")
     command.upgrade(config, "head")
