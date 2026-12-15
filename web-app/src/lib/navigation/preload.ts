@@ -27,7 +27,8 @@ const STUDENT_PAGES: RouteId[] = [
 	'/(student)/app/exams/[id]/review',
 	'/(student)/app/progress',
 	'/(student)/app/saved',
-	'/(student)/app/settings'
+	'/(student)/app/settings',
+	'/(student)/app/settings/account'
 ];
 
 /** The admin pages. Only an admin's browser fetches their code. */

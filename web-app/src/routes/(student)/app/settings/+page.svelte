@@ -1,9 +1,12 @@
 <script lang="ts">
 	// S8 Settings and D4 Delete account. Settings save to the API as soon as they change, so New
 	// exam (S2) picks up the default count and timer. "Your reports" lists the questions the
-	// student reported. Delete removes the account, logs out and goes to the landing page; a study
+	// student reported. Account links to Email and password (Clerk's own screen) and downloads the
+	// student's data as a file. Delete removes the account, logs out and goes to the landing page; a study
 	// account can't be deleted here, so it gets an email address to write to instead.
 	import { resolve } from '$app/paths';
+	import Download from '@lucide/svelte/icons/download';
+	import KeyRound from '@lucide/svelte/icons/key-round';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import LoadError from '#lib/components/common/LoadError.svelte';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
@@ -14,10 +17,11 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import Panel from '#lib/components/student/Panel.svelte';
+	import { isoDay } from '#lib/components/student/format.js';
 	import { pill } from '#lib/components/student/styles.js';
 	import { getClerk } from '#lib/auth/clerk.js';
 	import { ApiError } from '#lib/api/client.js';
-	import { deleteAccount, updateSettings, type UserSettings } from '#lib/api/me.js';
+	import { deleteAccount, exportMyData, updateSettings, type UserSettings } from '#lib/api/me.js';
 	import { resource } from '#lib/api/resource.svelte.js';
 	import { QUESTION_COUNTS } from '#lib/data/subjects.js';
 	import { account, forgetAdmin, loadMe, setMe } from '#lib/state/account.svelte.js';
@@ -77,6 +81,38 @@
 				saveState = 'error';
 				saveError = failure(error);
 			}
+		}
+	}
+
+	// ---- Download my data: the API's answer, saved as a file from the browser ----
+	let download = $state<'idle' | 'preparing' | 'done' | 'error'>('idle');
+	let downloadedFile = $state('');
+	let downloadError = $state('');
+
+	async function downloadMyData() {
+		if (download === 'preparing') return;
+		download = 'preparing';
+		try {
+			const mine = await exportMyData();
+			const name = `oplan-aral-my-data-${isoDay(mine.exportedAt)}.json`;
+			const file = new Blob([JSON.stringify(mine, null, 2)], { type: 'application/json' });
+			const url = URL.createObjectURL(file);
+			const link = document.createElement('a');
+			link.href = url;
+			link.download = name;
+			document.body.append(link);
+			link.click();
+			link.remove();
+			// Some phone browsers read the file only after the click, so it is kept a little longer.
+			setTimeout(() => URL.revokeObjectURL(url), 60_000);
+			downloadedFile = name;
+			download = 'done';
+		} catch (error) {
+			downloadError =
+				error instanceof ApiError
+					? error.message
+					: 'We could not prepare your file. Check your connection, then try again.';
+			download = 'error';
 		}
 	}
 
@@ -256,8 +292,47 @@
 			{:else}
 				<div class="h-11 rounded-lg bg-muted motion-safe:animate-pulse" aria-busy="true"></div>
 			{/if}
-			<Field.Description>You log in with this email.</Field.Description>
+			<Field.Description>
+				You log in with this email. Change it or your password under Email and password.
+			</Field.Description>
 		</Field.Field>
+		<div class="mt-4 flex flex-wrap gap-2">
+			<!-- A full page load: Clerk takes its screens only as it starts, so an in-app visit would
+			     open the page and then reload it (getClerkUI). -->
+			<Button
+				variant="secondary"
+				class={pill}
+				href={resolve('app/settings/account')}
+				data-sveltekit-reload
+			>
+				<KeyRound data-icon="inline-start" />
+				Email and password
+			</Button>
+			<!-- aria-disabled, not disabled, while preparing: a disabled button drops keyboard focus -->
+			<Button
+				variant="secondary"
+				class={cn(pill, 'aria-disabled:opacity-50')}
+				aria-disabled={download === 'preparing' || undefined}
+				aria-describedby="download-help"
+				onclick={downloadMyData}
+			>
+				<Download data-icon="inline-start" />
+				{download === 'preparing'
+					? 'Preparing…'
+					: download === 'error'
+						? 'Try again'
+						: 'Download my data'}
+			</Button>
+		</div>
+		<p id="download-help" class="mt-3 text-sm text-muted-foreground">
+			Download a file with your exams, answers, scores and daily use.
+		</p>
+		<p class="text-sm wrap-anywhere text-foreground not-empty:mt-2" role="status">
+			{#if download === 'done'}Downloaded {downloadedFile}.{/if}
+		</p>
+		{#if download === 'error'}
+			<p class="mt-2 text-sm text-destructive" role="alert">{downloadError}</p>
+		{/if}
 	</Panel>
 
 	<!-- Delete account -->

@@ -21,6 +21,9 @@ const numberFmt = new Intl.NumberFormat('en-US');
 export const shortDate = (iso: string) => shortFmt.format(new Date(iso));
 /** "October 29, 2026" */
 export const longDate = (iso: string) => longFmt.format(new Date(iso));
+/** "2026-12-15": the day in Manila (UTC+8 all year) of an ISO timestamp, for file names */
+export const isoDay = (iso: string) =>
+	new Date(Date.parse(iso) + 8 * 3_600_000).toISOString().slice(0, 10);
 /** "1,200" */
 export const num = (n: number) => numberFmt.format(n);
 

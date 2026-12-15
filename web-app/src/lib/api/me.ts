@@ -1,7 +1,16 @@
 // The signed-in user as GET /api/me describes them. No name or email: Clerk keeps those.
 
-import type { QuestionCount, Usage } from '#lib/types.js';
+import type {
+	ExamLevel,
+	ExamMode,
+	ExamRecord,
+	ExamType,
+	QuestionCount,
+	SubjectSlug,
+	Usage
+} from '#lib/types.js';
 import { api } from './client.js';
+import type { MyReport } from './reports.js';
 
 export type Role = 'student' | 'admin';
 
@@ -21,6 +30,60 @@ export interface Me {
 	examCount: number;
 }
 
+// ---- Download my data. Wire format: api/src/oplan_api/schemas/my_data.py ----
+
+/** One answer of a submitted exam. The right answer and the question text are left out. */
+export interface ExportAnswer {
+	/** The number the student saw in the exam, from 1 */
+	n: number;
+	subject: SubjectSlug;
+	/** The topic's slug */
+	topic: string;
+	questionId: string;
+	/** null when it was left blank */
+	chosen: string | null;
+	correct: boolean;
+	flagged: boolean;
+}
+
+/** An exam the student discarded: never graded, so it has no record or answers. */
+export interface ExportDiscardedExam {
+	id: string;
+	level: ExamLevel;
+	type: ExamType;
+	subject: SubjectSlug | null;
+	mode: ExamMode;
+	questionCount: number;
+	createdAt: string;
+	discardedAt: string;
+}
+
+/** What the server stores about the signed-in user, for them to keep. Lists are newest first. */
+export interface MyData {
+	exportedAt: string;
+	/** A sentence or two on what the file holds and what it leaves out */
+	about: string;
+	account: {
+		createdAt: string;
+		lastActiveAt: string;
+		isTestAccount: boolean;
+		settings: UserSettings;
+	};
+	/** `answers` is empty until the exam is submitted */
+	exams: { record: ExamRecord; answers: ExportAnswer[] }[];
+	discardedExams: ExportDiscardedExam[];
+	/** Questions started per day (Philippine time) */
+	usage: { day: string; questions: number }[];
+	seenQuestions: {
+		questionId: string;
+		firstSeenAt: string;
+		lastSeenAt: string;
+		timesSeen: number;
+	}[];
+	savedQuestions: { questionId: string; examId: string; savedAt: string }[];
+	reports: (MyReport & { questionId: string; examId: string })[];
+}
+
 export function getMe(signal?: AbortSignal): Promise<Me> {
 	return api<Me>('me', { signal });
 }
@@ -28,6 +91,14 @@ export function getMe(signal?: AbortSignal): Promise<Me> {
 /** Change one or both settings; the answer is the settings as saved. */
 export function updateSettings(changes: Partial<UserSettings>): Promise<UserSettings> {
 	return api<UserSettings>('me/settings', { method: 'PATCH', body: changes });
+}
+
+/** A long history on a slow phone takes longer than the usual time limit allows. */
+const EXPORT_TIMEOUT_MS = 60_000;
+
+/** Everything in "Download my data". The page turns it into a file. */
+export function exportMyData(): Promise<MyData> {
+	return api<MyData>('me/export', { timeout: EXPORT_TIMEOUT_MS });
 }
 
 /**

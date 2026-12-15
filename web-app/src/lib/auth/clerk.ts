@@ -262,20 +262,28 @@ function load(withUi: boolean): Promise<Clerk> {
 	return loading;
 }
 
+/** The one page behind log-in that shows a Clerk screen: Email and password (Settings). */
+const onAccountPage = () => location.pathname === resolve('app/settings/account');
+
 /**
- * Clerk without its prebuilt screens: the session and its tokens only. For app and admin
- * pages, which never show a sign-in form. Later callers share the same instance.
+ * Clerk for app and admin pages: the session and its tokens, without Clerk's prebuilt screens.
+ * Later callers share the same instance.
+ *
+ * Opened on Email and password, it loads with the screens. AuthGate and the API calls start
+ * Clerk before the page does, and without this the page's getClerkUI would find Clerk loaded
+ * without screens on every visit and reload without end. A load already under way keeps what it
+ * started with.
  */
 export function getClerk(): Promise<Clerk> {
-	return instance?.loading ?? load(false);
+	return instance?.loading ?? load(clerkLoad?.withUi ?? onAccountPage());
 }
 
 /**
- * Clerk with its prebuilt sign-in and sign-up screens, for the log-in and sign-up pages.
+ * Clerk with its prebuilt screens: the log-in and sign-up pages, and Email and password.
  *
  * Clerk takes its screens only when it first loads. If this page visit already loaded it
- * without them (an in-app link to log in), a full reload starts again with them. That includes a
- * load without them that timed out but may still finish.
+ * without them (an in-app link to one of these pages), a full reload starts again with them. That
+ * includes a load without them that timed out but may still finish.
  */
 export function getClerkUI(): Promise<Clerk> {
 	if ((instance && !instance.withUi) || (clerkLoad && !clerkLoad.withUi)) {

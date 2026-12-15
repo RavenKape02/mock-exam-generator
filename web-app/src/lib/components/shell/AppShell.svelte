@@ -25,6 +25,8 @@
 	const items = $derived(NAV[variant]);
 	const active = $derived(activeIndex(items, page.url.pathname));
 	const home = $derived(variant === 'admin' ? 'admin' : 'app');
+	// Settings has its own button below the nav; it stays lit on its sub-pages too.
+	const onSettings = $derived(page.url.pathname.includes('/app/settings'));
 
 	onMount(() => theme.sync());
 
@@ -53,11 +55,15 @@
 		else if (mainEl) mainEl.scrollTop = 0;
 	});
 
-	// The skip link: smooth scrolling handles in-page links itself, so focus moves by hand, as on
-	// the legal pages. The next Tab then lands on the page's first control, past the rail or top bar.
+	// The skip link: focus and scroll move by hand, and the address keeps its hash, which Clerk's
+	// screen on Email and password uses to say which of its pages is open. The next Tab then lands
+	// on the page's first control, past the rail or top bar.
 	// Its padding is a focus: class because Tailwind's not-sr-only sets padding back to 0.
-	function skipToMain() {
-		mainEl?.focus({ preventScroll: true });
+	function skipToMain(event: MouseEvent) {
+		if (!mainEl) return;
+		event.preventDefault();
+		mainEl.focus({ preventScroll: true });
+		mainEl.scrollIntoView({ block: 'start' });
 	}
 </script>
 
@@ -132,12 +138,12 @@
 					href={resolve('app/settings')}
 					class={cn(
 						'group relative grid size-11 place-items-center rounded-full transition-colors duration-150',
-						page.url.pathname.endsWith('/app/settings')
+						onSettings
 							? 'bg-sidebar-accent text-sidebar-accent-foreground'
 							: 'text-sidebar-foreground hover:text-sidebar-accent-foreground'
 					)}
 					aria-label="Settings"
-					aria-current={page.url.pathname.endsWith('/app/settings') ? 'page' : undefined}
+					aria-current={onSettings ? 'page' : undefined}
 				>
 					<Settings class="size-[18px]" strokeWidth={1.8} />
 					<span
