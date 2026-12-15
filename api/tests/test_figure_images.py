@@ -77,3 +77,15 @@ def test_unreadable_file_is_a_figure_error(tmp_path: Path) -> None:
     path.write_bytes(b"not an image")
     with pytest.raises(FigureError, match=r"broken\.webp"):
         resize_image(path)
+
+
+def test_a_phone_copy_is_resized_from_the_original(tmp_path: Path) -> None:
+    resized = resize_image(_save(tmp_path / "wide.png", (2000, 1000)), 480)
+    assert (resized.width, resized.height) == (480, 240)
+    with _open(resized.data) as image:
+        assert image.size == (480, 240)
+
+
+def test_a_phone_copy_is_never_upscaled(tmp_path: Path) -> None:
+    resized = resize_image(_save(tmp_path / "narrow.png", (300, 100)), 480)
+    assert (resized.width, resized.height) == (300, 100)

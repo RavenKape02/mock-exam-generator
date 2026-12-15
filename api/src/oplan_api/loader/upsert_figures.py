@@ -4,6 +4,7 @@ Until ``--upload-figures`` has run, a row describes the original file: its
 size, sha256 and a content-hashed R2 key, with ``uploaded_at`` NULL. When an
 upload later stores resized bytes, the loader keeps that row's derived columns
 as long as the original file is unchanged; a changed original resets them.
+That includes ``variant_widths``: a new original has no copies in R2 yet.
 """
 
 from __future__ import annotations
@@ -22,8 +23,8 @@ from oplan_api.loader.errors import BankValidationError
 from oplan_api.loader.shapes import BankFile, BankQuestion
 from oplan_api.loader.sqlupsert import WriteCounts, table, upsert
 
-# Columns that describe the stored object. They follow source_sha256.
-DERIVED = ("r2_key", "sha256", "content_type", "width", "height", "bytes")
+# Columns that describe the stored object and its copies. They follow source_sha256.
+DERIVED = ("r2_key", "sha256", "content_type", "width", "height", "bytes", "variant_widths")
 
 
 @dataclass(slots=True)
@@ -126,6 +127,7 @@ def upsert_figures(
                 "width": facts.width,
                 "height": facts.height,
                 "bytes": facts.bytes,
+                "variant_widths": [],
                 "alt": plan.alt,
             }
         )

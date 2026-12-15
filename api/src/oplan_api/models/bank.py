@@ -31,6 +31,9 @@ class Figure(Base):
         CheckConstraint("width > 0", name="width"),
         CheckConstraint("height > 0", name="height"),
         CheckConstraint("bytes > 0", name="bytes"),
+        CheckConstraint(
+            "cardinality(variant_widths) <= 4 AND 0 < ALL(variant_widths)", name="variant_widths"
+        ),
     )
 
     # The file's basename without its extension, e.g. 'pisay1-ar-001'.
@@ -47,6 +50,11 @@ class Figure(Base):
     # The longest alt text among the questions that use the figure.
     alt: Mapped[str | None] = mapped_column(Text)
     uploaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Widths of the smaller copies in R2, smallest first; empty until uploaded or
+    # when the figure is already narrow. Keys come from services.figures.variant_key.
+    variant_widths: Mapped[list[int]] = mapped_column(
+        ARRAY(SmallInteger), server_default=sql_text("'{}'")
+    )
 
 
 class Passage(Base):

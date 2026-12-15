@@ -22,6 +22,16 @@ Modules (all under src/oplan_api/loader/ unless noted):
 - services/figures.py: `figure_url(base, r2_key)`, `figure_ref(figure, base_url, alt)` -> schemas.common.FigureRef
   (question figure_alt overrides figure.alt).
 - Loader re-runs keep the resized values (upsert_figures keeps derived columns unless source_sha256 changes).
+- Phone copies (migration 0030, 2026-12-15): `figures.variant_widths smallint[]` (default '{}', CHECK <=4 entries,
+  all >0) lists copies in R2, smallest first. services/figures.py holds `VARIANT_WIDTHS = (480, 960)`,
+  `VARIANT_REV = 1` (bump when WebP settings or widths change; copy keys hold no hash of their own bytes),
+  `variant_key(key, w)` -> `...-{sha8}-w480r1.webp`, `variant_widths_for(main_width)` (widths < main width).
+  They live in services (not loader/images.py) so the API never imports Pillow. `process_figure` HEAD-checks
+  each copy, resizes missing ones from the ORIGINAL (`resize_image(path, w)`) and uploads them BEFORE the main
+  object; a main found in R2 still backfills missing copies. FigureDone.variant_widths/copies_uploaded;
+  UploadReport.copies_uploaded -> report line "copies uploaded: N" ("copies to upload" on --dry-run).
+  `mark_uploaded` writes variant_widths; upsert_figures DERIVED includes it (inserted as []), so a changed
+  original resets it. Backfill for existing figures: run `--upload-figures` once after deploying.
 
 Real run: CLOUDFLARE_ACCOUNT_ID=<account id> uv run oplan-load --upload-figures
 (api/.env has local DATABASE_URL + BANK_DIR). Bucket oplan-aral-figures, https://figures.oplanaral.tech.

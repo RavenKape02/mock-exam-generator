@@ -442,3 +442,34 @@ def test_0029_adds_saved_questions_with_its_cascades(db_connection: Connection) 
         "saved_questions_item_idx",
     }
     command.upgrade(config, "head")
+
+
+def test_0030_adds_figure_copies_empty(db_connection: Connection) -> None:
+    def variant_widths() -> tuple[str, str | None] | None:
+        row = db_connection.execute(
+            text(
+                "SELECT is_nullable, column_default FROM information_schema.columns"
+                " WHERE table_name = 'figures' AND column_name = 'variant_widths'"
+            )
+        ).one_or_none()
+        return None if row is None else tuple(row)
+
+    def checks() -> set[str]:
+        rows = db_connection.execute(
+            text(
+                "SELECT conname FROM pg_constraint"
+                " WHERE conrelid = 'figures'::regclass AND contype = 'c'"
+            )
+        )
+        return set(rows.scalars())
+
+    config = alembic_config(db_connection)
+    command.downgrade(config, "0029")
+    assert variant_widths() is None
+    assert "figures_variant_widths_check" not in checks()
+
+    command.upgrade(config, "0030")
+
+    assert variant_widths() == ("NO", "'{}'::smallint[]")
+    assert "figures_variant_widths_check" in checks()
+    command.upgrade(config, "head")

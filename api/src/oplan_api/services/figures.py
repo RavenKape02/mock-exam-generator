@@ -3,12 +3,42 @@
 The database stores only each figure's R2 key. The public URL is built from
 ``FIGURES_BASE_URL`` at read time, so the figures domain can change without
 a migration. Figures go straight from R2 to the browser, never through the API.
+
+Wide figures also have smaller copies in R2 for phones (``figures.variant_widths``).
+A copy's key is derived from the main key (:func:`variant_key`), so the loader
+that uploads them and the API that links them agree without storing more keys.
 """
 
 from __future__ import annotations
 
+import posixpath
+
 from oplan_api.models.bank import Figure
 from oplan_api.schemas.common import FigureRef
+
+# The smaller copies the loader makes of every figure wider than them, smallest first.
+VARIANT_WIDTHS = (480, 960)
+# Part of every copy's key. Copy keys hold no hash of the copy's own bytes, and R2
+# serves them as immutable, so bump this whenever the copies' bytes would change
+# (VARIANT_WIDTHS, or the WebP settings in loader/images.py) and re-run
+# ``oplan-load --upload-figures``.
+VARIANT_REV = 1
+
+
+def variant_key(r2_key: str, width: int) -> str:
+    """The R2 key of the ``width``-pixel copy: ``-w{width}r{rev}`` before the extension.
+
+    ``college/upcat/c-math-1-1a2b3c4d.webp`` -> ``college/upcat/c-math-1-1a2b3c4d-w480r1.webp``.
+    """
+    if width <= 0:
+        raise ValueError(f"a copy's width must be positive, not {width}")
+    stem, extension = posixpath.splitext(r2_key)
+    return f"{stem}-w{width}r{VARIANT_REV}{extension}"
+
+
+def variant_widths_for(main_width: int) -> tuple[int, ...]:
+    """The copy widths a figure gets: each of :data:`VARIANT_WIDTHS` narrower than it."""
+    return tuple(width for width in VARIANT_WIDTHS if width < main_width)
 
 
 def figure_url(base_url: str, r2_key: str) -> str:

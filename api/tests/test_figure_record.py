@@ -113,3 +113,39 @@ def test_record_each_reports_a_database_error_as_a_figure_error() -> None:
     item = FigureDone("made-up-figure", "college/upcat/made-up-figure-0123abcd.webp", IMAGE, True)
     with pytest.raises(FigureError, match="bank load was kept"):
         record_each(BrokenEngine())(item)  # type: ignore[arg-type]
+
+
+def widen(bank: Path) -> None:
+    """Make the shared figure wide enough for both phone copies."""
+    write_image(bank / SHARED_FIGURE, (2000, 1000))
+
+
+def test_the_row_lists_the_copies_in_r2(db_connection: Connection, bank: Path) -> None:
+    widen(bank)
+    prepared_bank = prepared(bank)
+    write_bank(db_connection, prepared_bank)
+    assert figure(db_connection, "h-ar-shared").variant_widths == []
+    upload_all(db_connection, prepared_bank)
+    assert figure(db_connection, "h-ar-shared").variant_widths == [480, 960]
+    assert figure(db_connection, "c-math-2").variant_widths == []  # narrow: no copies
+
+
+def test_reloading_the_bank_keeps_the_copies(db_connection: Connection, bank: Path) -> None:
+    widen(bank)
+    prepared_bank = prepared(bank)
+    write_bank(db_connection, prepared_bank)
+    upload_all(db_connection, prepared_bank)
+    write_bank(db_connection, prepared(bank))
+    assert figure(db_connection, "h-ar-shared").variant_widths == [480, 960]
+
+
+def test_a_changed_original_drops_the_copies(db_connection: Connection, bank: Path) -> None:
+    widen(bank)
+    prepared_bank = prepared(bank)
+    write_bank(db_connection, prepared_bank)
+    upload_all(db_connection, prepared_bank)
+    write_image(bank / SHARED_FIGURE, (2000, 1000), color="black")
+    write_bank(db_connection, prepared(bank))
+    row = figure(db_connection, "h-ar-shared")
+    assert row.variant_widths == []
+    assert row.uploaded_at is None

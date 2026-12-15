@@ -2,7 +2,9 @@
 
 The bank's figures are page-resolution crops. Each one is scaled down to at
 most :data:`MAX_WIDTH` pixels wide (never up) and saved as WebP, which cuts
-most of the bytes while staying sharp on a phone or a laptop screen.
+most of the bytes while staying sharp on a phone or a laptop screen. The
+smaller copies for phones (``services.figures.VARIANT_WIDTHS``) are made the
+same way, from the original file, with a smaller ``max_width``.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from oplan_api.loader.errors import LoaderError
 
 MAX_WIDTH = 1400
+# Changing these changes the bytes of every copy too: bump services.figures.VARIANT_REV.
 WEBP_QUALITY = 85
 WEBP_METHOD = 6  # slowest, smallest output; the loader runs offline
 WEBP_CONTENT_TYPE = "image/webp"
