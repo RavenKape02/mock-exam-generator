@@ -172,10 +172,12 @@ export function startingPoint(paper: Paper, backup: ExamBackup | null): Starting
 		clearBackup(paper.record.id);
 		return server;
 	}
-	// The clock never gains time from a merge.
+	// The clock never gains time from a merge, and a copy kept at time up has none left: the page
+	// opens locked and submits it again (a time-up submit that never got through, say offline).
+	const timeUp = backup.timeUp && backup.progress.timerOn;
 	const progress: Progress = {
 		...backup.progress,
-		msLeft: minNullable(backup.progress.msLeft, paper.progress.msLeft)
+		msLeft: timeUp ? 0 : minNullable(backup.progress.msLeft, paper.progress.msLeft)
 	};
-	return { progress, timeUp: backup.timeUp && progress.timerOn, restored: backup.dirty };
+	return { progress, timeUp, restored: backup.dirty };
 }

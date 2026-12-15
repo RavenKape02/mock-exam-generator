@@ -7,6 +7,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import CloudOff from '@lucide/svelte/icons/cloud-off';
 	import Eraser from '@lucide/svelte/icons/eraser';
 	import Flag from '@lucide/svelte/icons/flag';
 	import LogOut from '@lucide/svelte/icons/log-out';
@@ -252,7 +253,8 @@
 			current,
 			startedSubjects: [...started],
 			timerOn,
-			msLeft: Math.min(liveMs(), examSeconds * 1000)
+			// Time up keeps exactly none, so the copy on this device reopens locked.
+			msLeft: timeUp ? 0 : Math.min(liveMs(), examSeconds * 1000)
 		};
 	}
 
@@ -371,6 +373,9 @@
 			writeLocal();
 			saveNow({ keepalive: true });
 		}
+		// Back in front with a time-up submit still to send (no connection, or no log-in, which may
+		// have come back in another tab): try it now.
+		else if (waiting || (timeUp && signedOut && submitState === 'error')) retryTimeUp();
 		// Back in front: send the latest again, in case the save on the way out was lost.
 		else if (!closed) scheduleSave(0);
 	}
@@ -398,6 +403,13 @@
 	// The connection is back: send what was kept while offline at once, not at the next retry.
 	function ononline() {
 		online = true;
+		// Time is up and the submit was waiting for this: send it now, with short retries again in
+		// case the connection needs a moment. Its dialog says how it went (no saves run meanwhile).
+		if (waiting) {
+			retries = 0;
+			retryTimeUp();
+			return;
+		}
 		if (closed) return;
 		announcement = "You're back online. Saving your answers.";
 		// Whichever way that save ends is announced next, even if saves were already failing.
@@ -461,9 +473,10 @@
 		openLeave(opener);
 	});
 	onDestroy(() => {
-		// A save still in flight must not retry, navigate or reload once this page is gone.
-		closed = true;
+		// A save or submit still in flight must not retry, navigate or reload once this page is gone.
+		closed = destroyed = true;
 		clearTimeout(saveTimer);
+		clearTimeout(retryTimer);
 	});
 	// A page opening an exam that was saved before claims it at once, so a tab or device left
 	// open elsewhere stops at its next save instead of overwriting what is done here.
@@ -588,12 +601,45 @@
 	}
 
 	// ---- Submitting ------------------------------------------------------------------------
-	// The page submits by itself when the clock runs out; the server does not enforce time.
+	// The page submits by itself when the clock runs out (and keeps trying while there is no
+	// connection, see below); the server does not enforce time.
 	let submitState = $state<'idle' | 'submitting' | 'done' | 'error'>('idle');
 	let submitError = $state('');
 
+	// ---- Time up with no connection ----------------------------------------------------------
+	// The answers are locked and kept on this device, and the submit keeps trying by itself: after
+	// a short wait that grows, at once when the connection comes back or the tab comes to the
+	// front, and on "Try now". `closed` stays set meanwhile, so no progress saves run. A reload
+	// restores `timeUp` from the device copy, and the page submits again on opening.
+	/** The last time-up submit failed for want of a connection (or a busy server). */
+	let networkFailure = $state(false);
+	/** Set once a time-up submit has waited, so its dialog says when it finally went through. */
+	let waited = $state(false);
+	/** The time-up submit is waiting for a connection, including while a retry is on its way. */
+	const waiting = $derived(networkFailure && submitState !== 'done');
+	const RETRY_STEPS_S = [2, 5, 10, 20, 30]; // then every 60 s
+	let retries = 0;
+	let retryTimer: ReturnType<typeof setTimeout> | undefined;
+	/** The page is gone: nothing may schedule another try. */
+	let destroyed = false;
+
+	/** A failure that a later try can fix: no connection, a timeout, a busy or failing server. */
+	const isTransient = (error: unknown) =>
+		error instanceof ApiError &&
+		(error.status === 0 ||
+			error.status === 429 ||
+			error.status >= 500 ||
+			error.code === 'http_error');
+
+	/** Try the waiting time-up submit now, instead of at the next scheduled try. */
+	function retryTimeUp() {
+		clearTimeout(retryTimer);
+		submit('time-up');
+	}
+
 	async function submit(reason: 'submit' | 'time-up') {
 		if (submitState === 'submitting' || submitState === 'done') return;
+		clearTimeout(retryTimer);
 		submitState = 'submitting';
 		submitError = '';
 		// No more saves: a save landing after the submit would only be refused.
@@ -610,6 +656,7 @@
 				baseRev: progressRev
 			});
 			submitState = 'done';
+			networkFailure = false;
 			// Graded: nothing is left to keep on this device (`closed` stops any further writes).
 			clearBackup(examId);
 			// The dashboard and new exam page read the usage and latest result from here.
@@ -625,9 +672,24 @@
 			if (error instanceof ApiError && error.code === 'progress_stale') {
 				// Another tab or device has newer answers: never grade this page's older ones.
 				submitState = 'idle';
+				networkFailure = false;
 				goStale();
 				return;
 			}
+			// (A Submit pressed just before the clock ran out counts too: the time-up dialog is open.)
+			if ((reason === 'time-up' || timeUp) && isTransient(error)) {
+				// Wait and try again by itself. `closed` stays set: the answers are final, and the
+				// copy on this device (written at time up) already holds them.
+				submitState = 'error';
+				networkFailure = waited = true;
+				if (!destroyed) {
+					const seconds = RETRY_STEPS_S[retries] ?? 60;
+					retries++;
+					retryTimer = setTimeout(() => submit('time-up'), seconds * 1000);
+				}
+				return;
+			}
+			networkFailure = false;
 			closed = false;
 			if (isSignedOut(error)) {
 				if (reason === 'submit') {
@@ -1208,13 +1270,36 @@
 	title="Time's up"
 	description={submitState === 'done'
 		? `Your answers were submitted. You answered ${answeredCount} of ${items.length} questions.`
-		: `Submitting your answers. You answered ${answeredCount} of ${items.length} questions.`}
+		: waiting
+			? backupOk
+				? `You answered ${answeredCount} of ${items.length} questions. Your answers are locked and kept on this device. We'll submit them as soon as you're back online.`
+				: `You answered ${answeredCount} of ${items.length} questions. Your answers are locked. Keep this page open: we'll submit them as soon as you're back online.`
+			: `Submitting your answers. You answered ${answeredCount} of ${items.length} questions.`}
 >
-	{#if submitState === 'error'}
+	<!-- Always in the dialog, so a screen reader reads its line once when the submit starts to
+	     wait, and once when it finally goes through. The description changes silently. -->
+	<p
+		role="status"
+		class={cn(
+			'flex items-center gap-2 rounded-2xl bg-warning-soft px-3 py-2 text-sm text-warning',
+			!waiting && 'sr-only'
+		)}
+	>
+		{#if waiting}
+			<CloudOff class="size-4 flex-none" aria-hidden="true" />
+			Waiting for a connection.
+		{:else if waited && submitState === 'done'}
+			Your answers were submitted.
+		{/if}
+	</p>
+	{#if submitState === 'error' && !waiting}
 		<p class="text-sm text-destructive" role="alert">{submitError}</p>
 	{/if}
 	{#snippet actions()}
-		{#if submitState === 'error' && signedOut}
+		{#if waiting}
+			<!-- Stays the same button while a try is on its way, so focus never drops -->
+			<Button class="h-11 rounded-full px-5" onclick={retryTimeUp}>Try now</Button>
+		{:else if submitState === 'error' && signedOut}
 			<Button variant="outline" class="h-11 rounded-full px-5" onclick={() => submit('time-up')}>
 				Try again
 			</Button>
