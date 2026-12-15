@@ -78,13 +78,18 @@ def make_passage(session: Session, subject: Subject, **fields: Any) -> Passage:
     return passage
 
 
+def make_source(session: Session, subject: Subject, **fields: Any) -> Source:
+    source = Source(level_id=subject.level_id, **{"slug": next_id("test-source"), **fields})
+    session.add(source)
+    session.flush()
+    return source
+
+
 def make_figure(
     session: Session, subject: Subject, *, uploaded: bool = True, **fields: Any
 ) -> Figure:
     """A made-up figure row (no file anywhere), uploaded unless told otherwise."""
-    source = Source(slug=next_id("test-source"), level_id=subject.level_id)
-    session.add(source)
-    session.flush()
+    source = make_source(session, subject)
     figure_id = next_id("test-fig")
     values: dict[str, Any] = {
         "r2_key": f"test/{figure_id}.webp",

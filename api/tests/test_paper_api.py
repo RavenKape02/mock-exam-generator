@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from oplan_api.models import Answer, User
 from oplan_api.services.timeutil import utc_now
-from tests.factories import make_user, seeded_subject
+from tests.factories import make_source, make_user, seeded_subject
 from tests.papers import EXPLANATION, paper_exam
 from tests.reports_factory import done_exam_of, done_paper, exam_of, make_report
 from tests.tokens import TokenFactory
@@ -147,6 +147,33 @@ def test_the_paper_never_sends_keys_or_explanations(
     hidden = {"key", "explanation", "keySource", "topicHint", "stimulusNote", "isRepeat"}
     assert not keys & hidden
     assert EXPLANATION not in response.text
+
+
+@pytest.mark.parametrize(
+    "mode", [{}, {"mode": "practice", "source": "fresh", "timed": False}], ids=["mock", "practice"]
+)
+def test_the_paper_never_names_a_question_source(
+    auth_client: TestClient,
+    tokens: TokenFactory,
+    db_session: Session,
+    user: User,
+    mode: dict[str, object],
+) -> None:
+    built = paper_exam(db_session, user, **mode)
+    book = make_source(db_session, seeded_subject(db_session), slug="made-up-book")
+    for question in built.questions:
+        question.source_id = book.id
+    db_session.flush()
+
+    response = get_paper(auth_client, tokens, built.exam.id)
+
+    assert response.status_code == 200, response.json()
+    sections = response.json()["sections"]
+    questions = [item["question"] for section in sections for item in section["items"]]
+    assert [set(question) for question in questions] == [QUESTION_KEYS] * 5
+    # ``record.source`` is how a practice exam was made, not where a question comes from.
+    assert "source" not in set(walk_keys(sections))
+    assert book.slug not in response.text
 
 
 def test_a_mock_paper_has_no_checks_even_with_answer_rows(

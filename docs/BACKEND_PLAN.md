@@ -615,7 +615,8 @@ interface Option { label: string; text: string }                    // 2 to 5 op
 interface Passage { id: string; title: string | null; text: string }
 interface PaperQuestion { id: string; topic: string; passageId: string | null; stem: string;
   figure: FigureRef | null; options: Option[]; dependsOn: string | null }
-interface Question extends PaperQuestion { key: string; explanation: string | null }
+interface Question extends PaperQuestion { key: string; explanation: string | null;
+  source: string | null }                                           // sources.slug; null when it has none
 interface SubjectScore { slug: SubjectSlug; correct: number; total: number }
 interface TopicScore { subject: SubjectSlug; topic: string; correct: number; total: number }
 interface WeakTopic extends TopicScore { name: string; percent: number }   // weakest first
@@ -650,7 +651,7 @@ interface Usage { usedToday: number; dailyLimit: number; left: number; resetsAt:
 | `PUT /api/exams/{id}/progress` | user (owner) | the `progress` object `{answers, flags, current, startedSubjects, timerOn, msLeft}`: answers and flags only for this exam's question ids, each answer one of that question's labels (null = blank, dropped), `current` inside the exam, started subjects among its sections, `msLeft` at most the exam's minutes | 204. Locks the exam row; `msLeft` goes to `exams.ms_left` | 401, 404, 409 `exam_done` or `exam_abandoned`, 422 |
 | `POST /api/exams/{id}/submit` | user (owner) | `{answers: Record<qid,label>, msLeft: number\|null, reason:'submit'\|'time-up'}` | graded `ExamRecord` (idempotent: a repeat returns the same record and changes nothing). Answers for questions outside the exam are ignored; a label that is not one of the question's options is graded as a blank | 401, 404, 409 `exam_abandoned`, 422 |
 | `DELETE /api/exams/{id}` | user (owner) | none | 204. Marks an in-progress exam `abandoned`; repeating it on an abandoned exam is also 204. The quota is not refunded (Ch 3: every exam uses up its count) and no question is marked seen | 401, 404, 409 `exam_done` |
-| `GET /api/exams/{id}/review` | user (owner) | none | `{record, sections:[{slug, items:[{index, n, subject, question: Question, chosen: string\|null, correct: boolean}]}], passages}`. `key` is the key the exam was graded with (`answers.key`); `explanation` is null when none is written ("No explanation yet") | 401, 404, 409 `exam_not_done` or `exam_abandoned` |
+| `GET /api/exams/{id}/review` | user (owner) | none | `{record, sections:[{slug, items:[{index, n, subject, question: Question, chosen: string\|null, correct: boolean}]}], passages}`. `key` is the key the exam was graded with (`answers.key`); `explanation` is null when none is written ("No explanation yet"); `question.source` is the slug of the reviewer it comes from, or null | 401, 404, 409 `exam_not_done` or `exam_abandoned` |
 | `GET /api/progress?level=` | user | query | `{subjects:[{slug, trend:[{examId,date,percent}]}], topics:[{subject,topic,correct,total}], weakest: WeakTopic[4]}`, over every done exam of the level. Percents are whole numbers, halves rounded up (as `Math.round`); weakest ties go to the topic with more answers | 401, 422 |
 
 Every `/api/exams/{id}` route answers 404 for an exam that is missing, belongs to someone else, or has an id that is not a UUID, so ids cannot be probed. `ExamRecord.date` is the Manila day of `submittedAt` once done, else of `createdAt`; `subject` is left out for full exams, and `msLeft` for done ones (`msLeft` is null while the timer is off). `answered` counts the saved answers while in progress and the graded ones (blanks left out) once done.

@@ -20,7 +20,9 @@ import their modules: routers/taking.py, services/exam_state.py, records.py, sch
   throughout and ms_left recorded; practice is untimed so null too). msUsed is sent on every status.
 - services/scoring.py `percent` (half up, like Math.round), `previous_score` (same level/type/subject,
   (submitted_at, id) before; in-progress -> latest done).
-- services/review.py `load_review`; schemas/review.py ReviewQuestion(PaperQuestion) + key/explanation.
+- services/review.py `load_review`; schemas/review.py ReviewQuestion(PaperQuestion) + key/explanation/source
+  (sources.slug by outer join, null when questions.source_id is NULL; never on the paper; title/publisher never
+  sent, they can name a real test). Tests: factories.make_source.
 - routers/insights.py: GET /progress?level= (services/progress_report.py), GET /dashboard?level=
   (services/dashboard.py; inProgress whatever its level, recent 4, fullTrend latest 20 oldest first,
   weakTopics from latestDone). services/topic_totals.py `topic_totals`, `weakest` (share right asc, more

@@ -20,10 +20,15 @@ class ReviewQuestion(PaperQuestion):
     the corrected key once a key fix re-graded the answer, so it always agrees
     with ``correct`` and the score. ``explanation`` is null when nobody has
     written one yet; the web app shows "No explanation yet".
+
+    ``source`` is the slug of the reviewer the question comes from
+    (``sources.slug``, e.g. ``pisay1``), or null for a question that is not from
+    one. The web app turns it into a credit line. The paper never carries it.
     """
 
     key: str
     explanation: str | None
+    source: str | None
 
 
 class ReviewItem(ApiModel):

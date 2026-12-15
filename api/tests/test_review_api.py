@@ -10,13 +10,13 @@ from oplan_api.models import Question, Subject, User
 from oplan_api.schemas.admin.questions import QuestionEdit
 from oplan_api.services.admin.question_edit import edit_question, locked_question
 from oplan_api.services.timeutil import utc_now
-from tests.factories import make_user
+from tests.factories import make_source, make_user
 from tests.papers import EXPLANATION, PaperExam, paper_exam
 from tests.reports_factory import done_exam_of, exam_of, make_report
 from tests.tokens import TokenFactory
 
 USER = "user_review1"
-# Every key a review question carries: the paper's, plus the key and explanation.
+# Every key a review question carries: the paper's, plus the key, explanation and source.
 QUESTION_KEYS = {
     "id",
     "topic",
@@ -28,6 +28,7 @@ QUESTION_KEYS = {
     "language",
     "key",
     "explanation",
+    "source",
 }
 # Every key a review item carries.
 ITEM_KEYS = {
@@ -378,6 +379,38 @@ def test_the_review_shows_the_students_latest_report_and_its_outcome(
         False,
         "Second try",
     )
+
+
+def test_each_question_names_its_source_or_null(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    subject = db_session.get(Subject, built.questions[0].subject_id)
+    # The publisher and title stay on the server: they can name a real test.
+    first_book = make_source(
+        db_session, subject, slug="made-up-book-1", title="Secret title", publisher="Secret press"
+    )
+    second_book = make_source(db_session, subject, slug="made-up-book-2")
+    built.questions[0].source_id = first_book.id
+    built.questions[1].source_id = second_book.id
+    built.questions[2].source_id = first_book.id
+    # The last two have no source, like a generated question; one has a figure with its own.
+    built.questions[3].origin = "generated"
+    db_session.flush()
+    submit(auth_client, tokens, built)
+
+    response = review(auth_client, tokens, built.exam.id)
+
+    items = items_of(response.json())
+    assert [item["question"]["id"] for item in items] == built.ids  # none dropped or doubled
+    assert [set(item["question"]) for item in items] == [QUESTION_KEYS] * 5
+    assert [item["question"]["source"] for item in items] == [
+        "made-up-book-1",
+        "made-up-book-2",
+        "made-up-book-1",
+        None,
+        None,
+    ]
+    assert "Secret" not in response.text
 
 
 def test_a_note_not_written_for_the_student_stays_hidden(

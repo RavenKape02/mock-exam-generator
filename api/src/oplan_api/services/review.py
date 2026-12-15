@@ -22,6 +22,7 @@ from oplan_api.models import (
     Figure,
     Passage,
     Question,
+    Source,
     Subject,
     Topic,
 )
@@ -34,7 +35,12 @@ from oplan_api.services.saved import saved_ids
 
 
 def _question(
-    question: Question, topic: str, figure: Figure | None, key: str, base_url: str
+    question: Question,
+    topic: str,
+    figure: Figure | None,
+    source: str | None,
+    key: str,
+    base_url: str,
 ) -> ReviewQuestion:
     # Only an uploaded figure has a working URL.
     shown = figure if figure is not None and figure.uploaded_at is not None else None
@@ -49,6 +55,7 @@ def _question(
         language=question.language,
         key=key,
         explanation=question.explanation,
+        source=source,
     )
 
 
@@ -69,7 +76,8 @@ def load_review(session: Session, exam: Exam, settings: Settings) -> Review:
     """Build the review of a done ``exam`` (record, sections, items with answers, passages).
 
     Each item also carries the exam owner's latest report on its question, if any,
-    with what happened to it, and whether the owner has saved the question.
+    with what happened to it, and whether the owner has saved the question. Each
+    question names the source it comes from, or null when it has none.
     """
     sections = session.execute(
         select(ExamSection.position, Subject.slug)
@@ -78,7 +86,7 @@ def load_review(session: Session, exam: Exam, settings: Settings) -> Review:
         .order_by(ExamSection.position)
     ).all()
     rows = session.execute(
-        select(ExamItem, Question, Topic.slug, Subject.slug, Figure, Answer)
+        select(ExamItem, Question, Topic.slug, Subject.slug, Figure, Source.slug, Answer)
         .join(Question, Question.id == ExamItem.question_id)
         .join(Topic, Topic.id == ExamItem.topic_id)
         .join(Subject, Subject.id == ExamItem.subject_id)
@@ -87,6 +95,7 @@ def load_review(session: Session, exam: Exam, settings: Settings) -> Review:
             and_(Answer.exam_id == ExamItem.exam_id, Answer.position == ExamItem.position),
         )
         .outerjoin(Figure, Figure.id == Question.figure_id)
+        .outerjoin(Source, Source.id == Question.source_id)
         .where(ExamItem.exam_id == exam.id)
         .order_by(ExamItem.position)
     ).all()
@@ -96,7 +105,7 @@ def load_review(session: Session, exam: Exam, settings: Settings) -> Review:
     saved = saved_ids(session, exam.user_id, question_ids)
     items: dict[int, list[ReviewItem]] = defaultdict(list)
     passage_ids: set[str] = set()
-    for item, question, topic, subject, figure, answer in rows:
+    for item, question, topic, subject, figure, source, answer in rows:
         if question.passage_id:
             passage_ids.add(question.passage_id)
         items[item.section_position].append(
@@ -104,7 +113,9 @@ def load_review(session: Session, exam: Exam, settings: Settings) -> Review:
                 index=item.position,
                 n=item.number,
                 subject=subject,
-                question=_question(question, topic, figure, answer.key, settings.figures_base_url),
+                question=_question(
+                    question, topic, figure, source, answer.key, settings.figures_base_url
+                ),
                 chosen=answer.chosen,
                 correct=answer.is_correct,
                 flagged=answer.flagged,
