@@ -1117,11 +1117,18 @@
 	</Button>
 {/snippet}
 
-<div class="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
+<!-- `data-bars` tells app.css how much room the sticky header and the fixed footer take, so a
+     focused item is never scrolled under them (scroll-padding) -->
+<div
+	class="flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden"
+	data-bars={sections.length > 1 ? 'exam-multi' : 'exam'}
+>
 	<p class="sr-only" aria-live="polite">{announcement}</p>
-	<!-- Top bar: exam name, subjects, clock -->
+	<!-- Top bar: exam name, subjects, clock. Solid ground, no blur. Its height (safe area + h-16,
+	     plus the phone subject strip and the status strip) is mirrored in app.css's scroll-padding
+	     rules: change both together. On short screens it scrolls away (see <style>). -->
 	<header
-		class="sticky top-0 z-30 flex-none bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur-md"
+		class="exam-header sticky top-0 z-30 flex-none bg-background pt-[env(safe-area-inset-top)]"
 	>
 		<div class="mx-auto flex h-16 max-w-[1440px] items-center gap-2.5 px-4 lg:px-6">
 			<Logo size={34} />
@@ -1156,7 +1163,8 @@
 			</Button>
 		</div>
 		{#if sections.length > 1}
-			<div class="overflow-x-auto px-4 pb-2.5 md:hidden">
+			<!-- Phone subject strip: p-[3px] + min-h-11 + pb-2.5 (in app.css as 3.75rem) -->
+			<div class="exam-subjects overflow-x-auto px-4 pb-2.5 md:hidden">
 				<Segmented
 					stretch
 					label="Subjects"
@@ -1370,13 +1378,13 @@
 										{/each}
 									</ul>
 									<div class="flex animate-reveal flex-col items-start gap-4" style="--i: 0">
-										<!-- The icon and the words carry the result, not colour alone. Its scroll
-										     margins keep it clear of the sticky header and, on phones, of the fixed
-										     bottom bar when Check scrolls it into view. -->
+										<!-- The icon and the words carry the result, not colour alone. When Check
+										     scrolls it into view, the page's scroll-padding (app.css) keeps it clear
+										     of the sticky header and the fixed bottom bar; its own margin adds a gap. -->
 										<h2
 											bind:this={resultLine}
 											tabindex="-1"
-											class="flex scroll-mt-24 scroll-mb-[calc(6.5rem+env(safe-area-inset-bottom))] items-center gap-2 rounded-md text-base font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring lg:scroll-mb-4"
+											class="flex scroll-my-4 items-center gap-2 rounded-md text-base font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
 										>
 											{#if checked.correct}
 												<CircleCheck class="size-5 flex-none text-success" aria-hidden="true" />
@@ -1537,7 +1545,8 @@
 	<!-- Phones and tablets: Back, answer sheet, Next fixed within thumb reach. Back becomes
 	     disabled on the first question, so focus moves to the card instead of the page. The
 	     right-hand button is one element that only changes its label (Start, Next, then Submit
-	     or Finish on the last question), so focus never drops while using it. -->
+	     or Finish on the last question), so focus never drops while using it. Its height (py-2.5 +
+	     h-12 + hairline + safe area) is mirrored in app.css's scroll-padding rules. -->
 	<nav
 		bind:this={phoneBar}
 		class="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:hidden"
@@ -1764,10 +1773,19 @@
 </Modal>
 
 <style>
-	/* A phone held sideways (short, below laptop width): the intro goes two columns and hides
-	   its own Start button (the footer has one), so all of it fits above the fixed footer.
-	   Scoped selectors outrank the Tailwind utilities they override. */
+	/* A short screen below laptop width (a phone held sideways, a laptop at 200% zoom): the top
+	   bar scrolls away with the page and the phone subject strip goes (the answer sheet groups
+	   questions by subject), so the question gets the height; the bottom bar stays. The intro goes
+	   two columns and hides its own Start button (the footer has one), so all of it fits above the
+	   fixed footer. Scoped selectors outrank the Tailwind utilities they override. app.css drops
+	   the top scroll-padding for this same media query. */
 	@media (max-height: 30rem) and (max-width: 63.999rem) {
+		.exam-header {
+			position: static;
+		}
+		.exam-subjects {
+			display: none;
+		}
 		.intro {
 			display: grid;
 			grid-template-columns: minmax(0, 19rem) minmax(0, 1fr);

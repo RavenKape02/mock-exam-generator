@@ -22,6 +22,11 @@ Rules that came out of the fixes (keep them):
 - A page's main content must not start invisible: an opacity-0 `reveal` on the panel holding the largest text
   makes Lighthouse count all JS before LCP (New exam was 85; without an entrance on its form Panel it scores 96).
   Keep `i=` (entrance) on secondary panels only.
+- Sticky/fixed bars never cover focus: AppShell's root has `data-bars="shell"`, TakeExam's root
+  `data-bars="exam"|"exam-multi"`; app.css (@layer base) sets html `scroll-padding` from the bars' heights
+  (exam: `--bars-top` + `--bars-status` for ExamStatus's `.exam-status[data-kind]`). Bars are solid (no
+  backdrop-blur). If a bar's height changes, change its numbers in app.css. Short screens
+  (max-height 30rem, below lg): the exam header is static and the phone subject strip hides.
 - Every page needs a meta description; (student) and (admin) layouts and the Take-exam page set one.
 
 See also `mem:project-overview`, `mem:screens/public-landing-and-auth`.

@@ -252,9 +252,11 @@ A cool green-grey classroom with one chalkboard green, one chalk yellow, ink for
 
 **Desktop and tablet (768px and up):** a fixed-height shell. A 64px icon rail sits on the left inside a 14px outer gutter, with a 16px gap to the main area. The main area scrolls on its own (with Lenis smooth scrolling) and is capped at 1440px. App screens are a card grid with 16px gaps. The dashboard is a 3-column grid: the hero card spans two columns, the daily meter sits beside it, three cards fill the next row, and recent exams spans the full width.
 
-**Phone (under 768px):** the rail is replaced by a sticky top bar (logo and avatar, blurred translucent ground) and a fixed bottom tab bar with four tabs, each at least 56px tall. Cards stack in one column with a 16px side gutter, and the page leaves room at the bottom for the tab bar and the safe area.
+**Phone (under 768px):** the rail is replaced by a sticky top bar (logo and avatar, solid ground) and a fixed bottom tab bar with four tabs, each at least 56px tall. Cards stack in one column with a 16px side gutter, and the page leaves room at the bottom for the tab bar and the safe area.
 
-**Focus screens (Take exam):** no rail. A top bar holds the exam name, subject tabs (a segmented control), the timer and "Save and leave". The question card takes most of the width; the answer sheet card sits on the right on desktop and becomes a "0 / 28" pill in the bottom bar on phones.
+**Focus screens (Take exam):** no rail. A top bar holds the exam name, subject tabs (a segmented control), the timer and "Save and leave". The question card takes most of the width; the answer sheet card sits on the right on desktop and becomes a "0 / 28" pill in the bottom bar on phones. On a short screen below laptop width (a phone held sideways, a laptop at 200% zoom) the top bar scrolls away with the page and the phone subject strip hides, while the bottom bar stays.
+
+**Bars never hide focus:** sticky and fixed bars have solid grounds (no blur), and `app.css` sets `scroll-padding` from their heights so a focused item always lands clear of them (WCAG 2.4.11). A bar marks its page with `data-bars`; if a bar changes height, change its numbers in `app.css` too.
 
 **Landing page:** a 1440px column. The hero is a large rounded gradient field split into promise (left) and a live question card (right), which stack on phones. Sections below are spaced about 96px apart and capped at 1200px.
 
@@ -312,7 +314,7 @@ Tactile ink pills.
 
 ### Navigation
 - **Desktop rail:** 64px wide Rail Green column with 26px radius, logo tile at the top, four 44px round icon links, Settings and avatar at the bottom. The current page sits on a chalk-yellow circle that slides between items (380ms, spring). Idle icons are Rail Chalk Text and turn white on hover. Labels appear as tooltips to the right on hover or focus.
-- **Phone tab bar:** fixed white bar at 95% with blur and a top hairline. Each tab is an icon over a 12px label; the active tab turns brand green and its icon sits on a Chalkboard Wash pill.
+- **Phone tab bar:** fixed solid white bar with a top hairline. Each tab is an icon over a 12px label; the active tab turns brand green and its icon sits on a Chalkboard Wash pill.
 - **Segmented control:** Soft Slate pill track with a white thumb that slides under the chosen option (380ms, spring). Used for subject tabs on the exam, question counts and theme in Settings.
 
 ### Answer Option (signature)

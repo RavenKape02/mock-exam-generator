@@ -47,8 +47,9 @@
 </script>
 
 {#if kind}
-	<!-- `exam-status` lets page CSS make room for the strip when scrolling to a question -->
-	<div class="exam-status mx-auto max-w-[1440px] px-4 pb-2 lg:px-6">
+	<!-- `exam-status` and `data-kind` let app.css make room for the strip when scrolling to a
+	     question (min-h-9 + pb-2 for one line; the log-in notice wraps under its button on phones) -->
+	<div class="exam-status mx-auto max-w-[1440px] px-4 pb-2 lg:px-6" data-kind={kind}>
 		<div
 			class={cn(
 				'flex min-h-9 translate-y-0 items-center gap-2 rounded-2xl bg-warning-soft px-3 text-xs text-warning transition-[opacity,translate] duration-150 ease-enter starting:opacity-0 motion-safe:starting:translate-y-1',

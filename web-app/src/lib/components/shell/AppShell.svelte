@@ -59,8 +59,11 @@
 <!--
 	Phone (< 768px): top bar + page scrolls + bottom tab bar.
 	Tablet and up: the reference's dark icon rail, and the main area scrolls on its own.
+	`data-bars` tells app.css how much room the phone bars take, so a focused item is never
+	scrolled under them (scroll-padding).
 -->
 <div
+	data-bars="shell"
 	class="min-h-dvh md:flex md:h-dvh md:gap-4 md:overflow-hidden md:p-3.5 print:block print:h-auto print:overflow-visible print:p-0"
 >
 	<!-- Icon rail -->
@@ -133,9 +136,10 @@
 		</div>
 	</aside>
 
-	<!-- Phone top bar -->
+	<!-- Phone top bar: solid ground, no blur. Its height (max(0.75rem, safe area) + the 2rem logo +
+	     pb-3) is mirrored in app.css's scroll-padding rules: change both together. -->
 	<header
-		class="sticky top-0 z-30 flex items-center justify-between bg-background/85 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-md md:hidden print:hidden"
+		class="sticky top-0 z-30 flex items-center justify-between bg-background px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 md:hidden print:hidden"
 	>
 		<a href={resolve(home)} aria-label="Oplan Aral home">
 			<Logo size={32} wordmark />
@@ -154,9 +158,10 @@
 		<div class="flow-root">{@render children()}</div>
 	</main>
 
-	<!-- Phone tab bar -->
+	<!-- Phone tab bar: solid ground, no blur. Its height (min-h-14 tabs + hairline + safe area) is
+	     mirrored in app.css's scroll-padding rules: change both together. -->
 	<nav
-		class="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden print:hidden"
+		class="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
 		aria-label="Main"
 	>
 		<ul
