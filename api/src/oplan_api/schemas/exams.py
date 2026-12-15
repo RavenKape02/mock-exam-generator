@@ -91,8 +91,12 @@ class ExamPlan(ApiModel):
 
     ``repeats`` and ``short_by`` are the sums over the subjects. ``charge`` is how many
     questions starting this exam takes from today's limit (0 for an exam that is not
-    charged). For a topic practice only its topic gets a count; the subject's other
-    topics are listed with count 0.
+    charged, such as a mistakes practice). For a topic practice only its topic gets a
+    count; the subject's other topics are listed with count 0.
+
+    ``mistakes`` is null except for a mistakes practice, where it is how many of the
+    user's mistakes in this scope can be retried, before the count cap. Such a plan
+    reports ``repeats`` as 0, since every question in it is a retry by design.
     """
 
     subjects: list[PlanSubject]
@@ -102,6 +106,7 @@ class ExamPlan(ApiModel):
     repeats: int
     short_by: int
     charge: int
+    mistakes: int | None = None
 
 
 class CreateExam(ApiModel):

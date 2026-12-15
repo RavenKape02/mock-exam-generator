@@ -117,7 +117,7 @@ def test_an_exam_that_does_not_charge_skips_the_limit(
     scope = resolve_scope(db_session, "college", "subject", "math")
     fresh = ExamSpec(scope, 10, False, mode="practice", source="fresh")
     mistakes = ExamSpec(scope, 10, False, mode="practice", source="mistakes")
-    # Retrying mistakes has its own builder later; build fresh questions in its place.
+    # Build fresh questions in place of the mistakes, so no past answers are needed.
     real_build = exam_create.build_for
     monkeypatch.setattr(
         exam_create,

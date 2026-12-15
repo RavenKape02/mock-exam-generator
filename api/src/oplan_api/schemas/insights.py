@@ -37,11 +37,16 @@ class SubjectTrend(ApiModel):
 
 
 class ProgressReport(ApiModel):
-    """Every done exam of one level: a trend per subject, totals per topic, the weakest four."""
+    """Every done exam of one level: a trend per subject, totals per topic, the weakest four.
+
+    ``mistakes`` counts the questions whose latest answer in a done exam of the level
+    was wrong or blank and that can be retried now (servable, in no in-progress exam).
+    """
 
     subjects: list[SubjectTrend]
     topics: list[TopicScore]
     weakest: list[WeakTopic]
+    mistakes: int
 
 
 class Dashboard(ApiModel):

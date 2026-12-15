@@ -31,6 +31,9 @@ class SubjectBuild:
     history: Mapping[int, TopicHistory] = field(default_factory=dict)
     # Questions charged to each home topic (a depends_on chain counts for its root's topic).
     charged: dict[int, int] = field(default_factory=dict)
+    # A mistakes practice only: how many of the user's mistakes in this subject could be
+    # retried, before the count cap. None for every other build.
+    mistakes: int | None = None
 
     @property
     def questions(self) -> list[PoolQuestion]:
@@ -42,7 +45,12 @@ class SubjectBuild:
 
     @property
     def repeats(self) -> set[str]:
-        """Ids of picked questions the user has already seen (the repeat fallback's picks)."""
+        """Ids of picked questions the user has already seen (the repeat fallback's picks).
+
+        A mistakes practice has none: every question in it is a retry by design.
+        """
+        if self.mistakes is not None:
+            return set()
         return {q.id for q in self.questions if q.last_seen_at is not None}
 
     @property

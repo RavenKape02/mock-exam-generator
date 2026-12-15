@@ -23,7 +23,8 @@ from tests.factories import (
     make_user,
     seeded_subject,
 )
-from tests.test_exam_plan_api import add_bank, get_plan
+from tests.results_factory import answered_exam
+from tests.test_exam_plan_api import add_bank, get_plan, questions_of
 from tests.tokens import TokenFactory
 
 USER = "user_starter1"
@@ -551,9 +552,15 @@ def test_the_plan_caps_a_practice_at_30_by_default(
         {"mode": "practice", "type": "subject", "subject": "math", "perSubject": 40},
         {"type": "subject", "subject": "math", "topic": "anything"},
         {"mode": "practice", "type": "subject", "subject": "math", "topic": "no-such-topic"},
-        {"mode": "practice", "type": "subject", "subject": "math", "source": "mistakes"},
+        {
+            "mode": "practice",
+            "source": "mistakes",
+            "type": "subject",
+            "subject": "math",
+            "topic": "x",
+        },
     ],
-    ids=["full", "count-40", "topic-on-a-mock", "unknown-topic", "mistakes-not-yet"],
+    ids=["full", "count-40", "topic-on-a-mock", "unknown-topic", "mistakes-of-one-topic"],
 )
 def test_the_plan_refuses_bad_practice_requests(
     auth_client: TestClient, tokens: TokenFactory, db_session: Session, params: dict
@@ -566,3 +573,171 @@ def test_the_plan_refuses_bad_practice_requests(
 
     assert response.status_code == 422
     assert response.json()["code"] == "validation"
+
+
+# --- Retry my mistakes --------------------------------------------------------------
+
+MISTAKES = {"mode": "practice", "source": "mistakes", "type": "full", "timed": False}
+
+
+def _graded(session: Session, topics: dict[str, list[Topic]], user: User, **fields) -> Exam:
+    """A done exam with 3 wrong and 1 blank math answer, 2 wrong science, 2 right science."""
+    math, science = (
+        questions_of(session, topics["math"][0]),
+        questions_of(session, topics["science"][0]),
+    )
+    answers = [(q, "A") for q in math[:3]] + [(math[3], None)]
+    answers += [(q, "C") for q in science[:2]] + [(q, "B") for q in science[2:4]]
+    return answered_exam(session, user, utc_now(), answers, **fields)
+
+
+def _item_ids(session: Session, exam_id: object) -> set[str]:
+    return set(session.scalars(select(ExamItem.question_id).where(ExamItem.exam_id == exam_id)))
+
+
+def test_retrying_mistakes_builds_them_and_is_not_charged(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, siteverify: Siteverify
+) -> None:
+    topics = add_bank(db_session, per_topic=5)
+    user = make_user(db_session, clerk_id=USER)
+    graded = _graded(db_session, topics, user)
+    mistakes = {q.id for q in questions_of(db_session, topics["math"][0])[:4]}
+    mistakes |= {q.id for q in questions_of(db_session, topics["science"][0])[:2]}
+    # Today's limit is used up: retrying mistakes neither checks nor charges it.
+    db_session.add(UsageDay(user_id=USER, day=today(), questions=make_settings().daily_limit))
+    db_session.flush()
+
+    response = start(auth_client, tokens, **MISTAKES, perSubject=10)
+
+    assert response.status_code == 201, response.json()
+    assert response.json()["shortBy"] == {"math": 0, "science": 0, "reading": 0, "language": 0}
+    exam = db_session.get(Exam, response.json()["id"])
+    assert exam is not None
+    assert (exam.mode, exam.source, exam.type, exam.subject_id, exam.from_exam_id) == (
+        "practice",
+        "mistakes",
+        "full",
+        None,
+        None,
+    )
+    assert (exam.per_subject, exam.question_count, exam.timed) == (10, 6, False)
+    assert _item_ids(db_session, exam.id) == mistakes
+    sections = db_session.scalars(select(ExamSection).where(ExamSection.exam_id == exam.id)).all()
+    assert len(sections) == 2
+    assert used_today(db_session, USER) == make_settings().daily_limit
+    assert graded.id != exam.id
+
+
+def test_retrying_one_exams_mistakes_names_it(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, siteverify: Siteverify
+) -> None:
+    topics = add_bank(db_session, per_topic=5)
+    user = make_user(db_session, clerk_id=USER)
+    graded = _graded(db_session, topics, user)
+    later = questions_of(db_session, topics["math"][1])[0]
+    answered_exam(db_session, user, utc_now(), [(later, "A")])
+
+    response = start(
+        auth_client,
+        tokens,
+        **{**MISTAKES, "type": "subject", "subject": "math"},
+        perSubject=10,
+        fromExam=str(graded.id),
+    )
+
+    assert response.status_code == 201, response.json()
+    exam = db_session.get(Exam, response.json()["id"])
+    assert exam is not None and exam.from_exam_id == graded.id
+    assert _item_ids(db_session, exam.id) == {
+        q.id for q in questions_of(db_session, topics["math"][0])[:4]
+    }
+    assert used_today(db_session, USER) == 0
+    listed = auth_client.get("/api/exams?mode=practice", headers=tokens.headers(USER)).json()
+    assert (listed["items"][0]["source"], listed["items"][0]["fromExam"]) == (
+        "mistakes",
+        str(graded.id),
+    )
+
+
+def _someone_elses(session: Session, topics: dict[str, list[Topic]], user: User) -> Exam:
+    return _graded(session, topics, make_user(session, clerk_id="user_starter2"))
+
+
+def _in_progress(session: Session, topics: dict[str, list[Topic]], user: User) -> Exam:
+    return make_exam(session, user, type="subject", subject_id=seeded_subject(session).id)
+
+
+def _abandoned(session: Session, topics: dict[str, list[Topic]], user: User) -> Exam:
+    return make_exam(session, user, status="abandoned", abandoned_at=utc_now())
+
+
+def _other_level(session: Session, topics: dict[str, list[Topic]], user: User) -> Exam:
+    hs = seeded_subject(session, "high_school", "math")
+    return _graded(session, topics, user, level_id=hs.level_id)
+
+
+@pytest.mark.parametrize(
+    ("source", "status", "code"),
+    [
+        (_someone_elses, 404, "not_found"),
+        (_in_progress, 404, "not_found"),
+        (_abandoned, 404, "not_found"),
+        (_other_level, 422, "validation"),
+    ],
+    ids=["another-users", "in-progress", "abandoned", "other-level"],
+)
+def test_the_exam_to_retry_must_be_the_users_own_done_exam_of_the_level(
+    auth_client: TestClient,
+    tokens: TokenFactory,
+    db_session: Session,
+    siteverify: Siteverify,
+    source,
+    status: int,
+    code: str,
+) -> None:
+    topics = add_bank(db_session, per_topic=5)
+    user = make_user(db_session, clerk_id=USER)
+    _graded(db_session, topics, user)
+    exam = source(db_session, topics, user)
+    before = db_session.scalar(select(func.count()).select_from(Exam))
+
+    response = start(auth_client, tokens, **MISTAKES, perSubject=10, fromExam=str(exam.id))
+
+    assert response.status_code == status, response.json()
+    assert response.json()["code"] == code
+    assert db_session.scalar(select(func.count()).select_from(Exam)) == before
+
+
+def test_a_subject_the_exam_to_retry_lacks_is_422(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, siteverify: Siteverify
+) -> None:
+    topics = add_bank(db_session, per_topic=5)
+    user = make_user(db_session, clerk_id=USER)
+    graded = _graded(db_session, topics, user)
+
+    response = start(
+        auth_client,
+        tokens,
+        **{**MISTAKES, "type": "subject", "subject": "reading"},
+        perSubject=10,
+        fromExam=str(graded.id),
+    )
+
+    assert response.status_code == 422
+    assert response.json()["message"] == "That subject is not part of that exam."
+
+
+def test_no_mistakes_to_retry_is_409(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, siteverify: Siteverify
+) -> None:
+    topics = add_bank(db_session, per_topic=5)
+    user = make_user(db_session, clerk_id=USER)
+    right = questions_of(db_session, topics["math"][0])[0]
+    answered_exam(db_session, user, utc_now(), [(right, "B")])
+
+    response = start(auth_client, tokens, **MISTAKES, perSubject=10)
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "no_questions"
+    assert response.json()["message"] == "There are no mistakes to retry here."
+    assert db_session.scalar(select(func.count()).select_from(Exam)) == 1

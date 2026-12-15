@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from oplan_api.schemas.exams import ExamPlan, PlanSubject, PlanTopic
 from oplan_api.schemas.usage import Usage
 from oplan_api.services.builder import SubjectBuild, build_exam, section_minutes
+from oplan_api.services.mistakes import build_mistakes, mistake_ids
 from oplan_api.services.planner import topic_history
 from oplan_api.services.pool import load_pools
 from oplan_api.services.scope import ExamSpec
@@ -18,13 +19,22 @@ def build_for(session: Session, user_id: str, spec: ExamSpec, seed: int) -> list
     """Load the pools and past results for ``spec``'s subjects and build every subject.
 
     A mock and a fresh practice run the same builder; a fresh practice has one
-    subject, ``per_subject`` questions in all, and may keep to one topic.
+    subject, ``per_subject`` questions in all, and may keep to one topic. A
+    mistakes practice takes up to ``per_subject`` questions in all from the
+    user's mistakes: of ``spec.from_exam``, or of every done exam of the level.
     """
-    if spec.source == "mistakes":
-        raise NotImplementedError("retrying mistakes is not built yet")
     subjects = spec.scope.subjects
     pools = load_pools(session, user_id, subjects)
     history = topic_history(session, user_id, [s.id for s in subjects])
+    if spec.source == "mistakes":
+        mistakes = mistake_ids(
+            session,
+            user_id,
+            spec.scope.level.id,
+            [s.id for s in subjects],
+            spec.from_exam.id if spec.from_exam is not None else None,
+        )
+        return build_mistakes(pools, mistakes, spec.per_subject, history, seed)
     topic_id = spec.topic.id if spec.topic is not None else None
     return build_exam(pools, spec.per_subject, history, seed, topic_id)
 
@@ -82,9 +92,12 @@ def exam_plan(
 
     ``charge`` is what ``start_exam`` takes from today's limit: every question
     built, or nothing when the exam does not charge the limit (``ExamSpec.charges_limit``).
+    ``mistakes`` is set for a mistakes practice only: the retryable mistakes in its
+    scope before the count cap (its ``repeats`` are 0, see ``SubjectBuild.repeats``).
     """
     subjects = [plan_subject(build, minutes_per_question) for build in builds]
     total = sum(s.total for s in subjects)
+    mistakes = [b.mistakes for b in builds if b.mistakes is not None]
     return ExamPlan(
         subjects=subjects,
         total=total,
@@ -93,4 +106,5 @@ def exam_plan(
         repeats=sum(s.repeats for s in subjects),
         short_by=sum(s.short_by for s in subjects),
         charge=total if charges_limit else 0,
+        mistakes=sum(mistakes) if mistakes else None,
     )

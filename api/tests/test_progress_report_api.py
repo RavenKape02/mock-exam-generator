@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 
 from oplan_api.models import Topic, User
 from oplan_api.services.topic_totals import TopicTotal, weakest
-from tests.factories import make_exam, make_topic, make_user, seeded_subject
-from tests.results_factory import done_exam, practice_exam
+from tests.factories import make_exam, make_question, make_topic, make_user, seeded_subject
+from tests.results_factory import answered_exam, done_exam, practice_exam
 from tests.tokens import TokenFactory
 
 USER = "user_progressreport1"
@@ -167,6 +167,33 @@ def test_progress_before_any_exam_is_empty(
     assert [s["trend"] for s in body["subjects"]] == [[], [], [], []]
     assert body["topics"] == []
     assert body["weakest"] == []
+    assert body["mistakes"] == 0
+
+
+def test_progress_counts_the_mistakes_left_to_retry(
+    auth_client: TestClient,
+    tokens: TokenFactory,
+    db_session: Session,
+    user: User,
+    topics: dict[str, Topic],
+) -> None:
+    algebra, biology = topics["algebra"], topics["biology"]
+    fixed, missed, blank = (make_question(db_session, algebra) for _ in range(3))
+    retired, right = make_question(db_session, biology), make_question(db_session, biology)
+    answered_exam(
+        db_session,
+        user,
+        DAY,
+        [(fixed, "A"), (missed, "A"), (blank, None), (retired, "C"), (right, "B")],
+    )
+    answered_exam(db_session, user, DAY + timedelta(days=1), [(fixed, "B")])
+    retired.status = "inactive"
+    db_session.flush()
+
+    body = get(auth_client, tokens).json()
+
+    assert body["mistakes"] == 2
+    assert get(auth_client, tokens, "high_school").json()["mistakes"] == 0
 
 
 def test_progress_needs_a_known_level(

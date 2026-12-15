@@ -47,7 +47,13 @@ from oplan_api.services.exam_create import (
 from oplan_api.services.exam_list import CursorError, ExamFilter, decode_cursor, list_exams
 from oplan_api.services.exam_plan import build_for, exam_plan
 from oplan_api.services.records import exam_records
-from oplan_api.services.scope import ExamSpec, ScopeError, resolve_scope, resolve_topic
+from oplan_api.services.scope import (
+    ExamSpec,
+    ScopeError,
+    resolve_from_exam,
+    resolve_scope,
+    resolve_topic,
+)
 from oplan_api.services.turnstile import TurnstileError, client_ip, verify_turnstile
 from oplan_api.services.usage import usage_for
 
@@ -62,6 +68,7 @@ def new_seed() -> int:
 
 def spec_or_error(
     db: Session,
+    user_id: str,
     *,
     level: str,
     exam_type: ExamType,
@@ -73,10 +80,13 @@ def spec_or_error(
     topic: str | None = None,
     from_exam: uuid.UUID | None = None,
 ) -> ExamSpec:
-    """Check the request's shape, then resolve the level, subjects and topic (422 when wrong).
+    """Check the request's shape, then resolve the level, subjects, topic and source exam.
 
-    A practice ``source`` defaults to ``'fresh'``. Both ``GET /exams/plan`` and
-    ``POST /exams`` come through here, so the preview refuses what a start would.
+    Wrong input is 422. ``fromExam`` must be the user's own done exam, else 404
+    (an in-progress, abandoned or someone else's exam reads as missing); its
+    sections become the subjects. A practice ``source`` defaults to ``'fresh'``.
+    Both ``GET /exams/plan`` and ``POST /exams`` come through here, so the
+    preview refuses what a start would.
     """
     if mode == "practice" and source is None:
         source = "fresh"
@@ -97,9 +107,7 @@ def spec_or_error(
     )
     if shape is not None:
         raise AppError(422, "validation", shape)
-    if source == "mistakes":
-        # Retrying mistakes has its own builder, which is not here yet.
-        raise AppError(422, "validation", "Retrying mistakes is not available yet.")
+    source_exam = None
     try:
         scope = resolve_scope(db, level, exam_type, subject)
         resolved = (
@@ -107,8 +115,11 @@ def spec_or_error(
             if topic is not None and scope.subject is not None
             else None
         )
+        if from_exam is not None:
+            scope, source_exam = resolve_from_exam(db, user_id, from_exam, scope)
     except ScopeError as exc:
-        raise AppError(422, exc.code, exc.message) from None
+        status = 404 if exc.code == "not_found" else 422
+        raise AppError(status, exc.code, exc.message) from None
     return ExamSpec(
         scope=scope,
         per_subject=per_subject,
@@ -116,6 +127,7 @@ def spec_or_error(
         mode=mode,
         source=source,
         topic=resolved,
+        from_exam=source_exam,
     )
 
 
@@ -167,7 +179,8 @@ def plan(
     built unless the pool changes in between. ``perSubject`` defaults to the
     user's default count; for practice it is the total and defaults to that
     count capped at 30. ``mode``, ``source``, ``topic`` and ``fromExam`` are
-    checked as ``POST /exams`` checks them.
+    checked as ``POST /exams`` checks them. A mistakes practice also reports
+    ``mistakes``, the retryable mistakes before the count cap.
     """
     if per_subject is not None:
         count = per_subject
@@ -177,6 +190,7 @@ def plan(
         count = user.default_count
     spec = spec_or_error(
         db,
+        user.clerk_id,
         level=level,
         exam_type=exam_type,
         subject=subject,
@@ -233,10 +247,12 @@ def create_exam(
 ) -> CreatedExam:
     """Build and save a new mock or practice exam and charge today's limit, in one transaction.
 
-    A mistakes practice is not charged (``ExamSpec.charges_limit``).
+    A mistakes practice is not charged (``ExamSpec.charges_limit``). With no
+    mistakes left to retry it is a 409 ``no_questions``.
     """
     spec = spec_or_error(
         db,
+        user.clerk_id,
         level=start.level,
         exam_type=start.type,
         subject=start.subject,
@@ -264,6 +280,11 @@ def create_exam(
             details={"usedToday": exc.used_today, "left": exc.left},
         ) from None
     except NoQuestionsError:
-        raise AppError(409, "no_questions", "There are no questions for this exam yet.") from None
+        message = (
+            "There are no mistakes to retry here."
+            if spec.source == "mistakes"
+            else "There are no questions for this exam yet."
+        )
+        raise AppError(409, "no_questions", message) from None
     db.commit()
     return CreatedExam(id=started.exam.id, short_by=started.short_by)

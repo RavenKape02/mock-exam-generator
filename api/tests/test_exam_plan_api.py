@@ -14,6 +14,7 @@ from tests.factories import (
     make_user,
     seeded_subject,
 )
+from tests.results_factory import answered_exam
 from tests.tokens import TokenFactory
 
 USER = "user_planner1"
@@ -63,6 +64,7 @@ def test_plan_for_a_new_user_splits_evenly(
         assert [t["unseen"] for t in subject["topics"]] == [30, 30]
         assert (subject["unseen"], subject["repeats"], subject["shortBy"]) == (60, 0, 0)
     assert (body["repeats"], body["shortBy"], body["charge"]) == (0, 0, 80)
+    assert body["mistakes"] is None
 
 
 def test_plan_defaults_to_the_users_count_and_a_full_exam(
@@ -190,6 +192,58 @@ def test_plan_does_not_count_questions_of_the_in_progress_exam_as_unseen(
     assert subject["unseen"] == 16
     # The held questions are neither unseen nor picked as repeats.
     assert (subject["total"], subject["repeats"]) == (10, 0)
+
+
+MISTAKES = {"mode": "practice", "source": "mistakes"}
+
+
+def test_plan_for_mistakes_counts_them_and_charges_nothing(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session
+) -> None:
+    topics = add_bank(db_session, per_topic=10)
+    user = make_user(db_session, clerk_id=USER)
+    first, second = topics["math"]
+    wrong = questions_of(db_session, first)[:8] + questions_of(db_session, second)[:4]
+    right = questions_of(db_session, second)[4:6]
+    answered_exam(
+        db_session, user, utc_now(), [(q, "A") for q in wrong] + [(q, "B") for q in right]
+    )
+    # What that submit marked seen: every one is a repeat, yet none reads as one.
+    mark_seen(db_session, user.clerk_id, [q.id for q in wrong + right], utc_now())
+
+    body = get_plan(auth_client, tokens, **MISTAKES, perSubject=10)
+
+    assert (body["total"], body["mistakes"], body["charge"]) == (10, 12, 0)
+    assert (body["repeats"], body["shortBy"]) == (0, 0)
+    math, *others = body["subjects"]
+    assert sum(t["count"] for t in math["topics"]) == 10
+    assert (math["unseen"], math["repeats"], math["shortBy"]) == (6, 0, 0)
+    assert [(s["total"], s["shortBy"]) for s in others] == [(0, 0)] * 3
+
+    small = get_plan(auth_client, tokens, **MISTAKES, perSubject=30)
+    assert (small["total"], small["mistakes"], small["shortBy"]) == (12, 12, 0)
+
+
+def test_plan_for_one_exams_mistakes_needs_the_users_own_done_exam(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session
+) -> None:
+    topics = add_bank(db_session, per_topic=5)
+    user = make_user(db_session, clerk_id=USER)
+    [first, *_] = questions_of(db_session, topics["math"][0])
+    done = answered_exam(db_session, user, utc_now(), [(first, None)])
+    running = make_exam(db_session, user)
+
+    body = get_plan(auth_client, tokens, **MISTAKES, fromExam=str(done.id), perSubject=10)
+    response = auth_client.get(
+        "/api/exams/plan",
+        params={"level": "college", **MISTAKES, "fromExam": str(running.id), "perSubject": 10},
+        headers=tokens.headers(USER),
+    )
+
+    assert (body["total"], body["mistakes"]) == (1, 1)
+    assert [s["slug"] for s in body["subjects"]] == ["math"]
+    assert response.status_code == 404
+    assert response.json()["code"] == "not_found"
 
 
 def test_plan_rejects_bad_requests(
