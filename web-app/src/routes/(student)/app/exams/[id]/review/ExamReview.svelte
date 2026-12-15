@@ -115,8 +115,11 @@
 	// default font size), so below that it is not built. Same unit as Tailwind's lg variant.
 	const wide = new MediaQuery('min-width: 64rem');
 	onMount(() => {
-		// A link to one question (#q-<id>) builds every card at once, so there is one to scroll to.
-		const linked = items.find((i) => location.hash === `#q-${i.question.id}`);
+		// A link to one question (#q-<id>, or #question-<n> from "Your reports" in Settings) builds
+		// every card at once, so there is one to scroll to.
+		const linked = items.find(
+			(i) => location.hash === `#q-${i.question.id}` || location.hash === `#question-${i.n}`
+		);
 		if (linked) {
 			limit = items.length;
 			void tick().then(() =>

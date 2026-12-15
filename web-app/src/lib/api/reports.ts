@@ -53,6 +53,25 @@ export function reportItem(examId: string, index: number, report: ReportInput): 
 	});
 }
 
+/** One of your reports in "Your reports" (Settings), with the exam question it came from. */
+export interface MyReportRow extends MyReport {
+	id: number;
+	/** The exam you reported it from (always a submitted one) */
+	examId: string;
+	/** The question's position in that exam, from 0 */
+	index: number;
+	/** The question's number in that exam, from 1 */
+	n: number;
+	subject: SubjectSlug;
+	/** The start of the question, on one line */
+	stem: string;
+}
+
+/** Your reports, newest first: the latest 50, whatever their status. */
+export function listMyReports(signal?: AbortSignal): Promise<{ items: MyReportRow[] }> {
+	return api<{ items: MyReportRow[] }>('me/reports', { signal });
+}
+
 /** One report as the admin pages see it. The student who sent it is not included. */
 export interface AdminReport {
 	id: number;

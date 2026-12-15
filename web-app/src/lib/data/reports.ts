@@ -19,6 +19,13 @@ export const REASON_SENTENCES: Record<ReportReason, string> = {
 	other: 'Something else'
 };
 
+/** A report's status as the student reads it ("Your reports" in Settings). */
+export const STUDENT_STATUS: Record<ReportStatus, string> = {
+	open: 'Waiting for a check',
+	resolved: 'Fixed',
+	dismissed: 'No change'
+};
+
 /** Short labels for the admin pages. */
 export const REASON_LABELS: Record<ReportReason, string> = {
 	answer_key_wrong: 'Answer key wrong',

@@ -1,7 +1,7 @@
 <script lang="ts">
 	// S8 Settings and D4 Delete account. Settings save to the API as soon as they change, so New
-	// exam (S2) picks up the default count and timer. Delete removes the account, logs out and
-	// goes to the landing page.
+	// exam (S2) picks up the default count and timer. "Your reports" lists the questions the
+	// student reported. Delete removes the account, logs out and goes to the landing page.
 	import { resolve } from '$app/paths';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import LoadError from '#lib/components/common/LoadError.svelte';
@@ -23,6 +23,7 @@
 	import { clearAllBackups } from '#lib/state/exam-backup.js';
 	import { theme } from '#lib/state/theme.svelte.js';
 	import { cn } from '#lib/utils.js';
+	import MyReports from './MyReports.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -255,6 +256,9 @@
 			Delete account
 		</Button>
 	</Panel>
+
+	<!-- Your reports: the questions this student reported, and what happened to each -->
+	<MyReports i={5} class="md:col-span-2 lg:col-span-12" />
 </div>
 
 <!-- D4: centred from 640px; on phones it slides up from the bottom. -->
