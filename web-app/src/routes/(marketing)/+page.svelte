@@ -23,7 +23,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 
 	const DESCRIPTION =
-		"Free college and high school entrance mock exams for Filipino students. Each exam uses questions you haven't seen, and the next one gives you more of your weak topics.";
+		"Free college and high school entrance mock exams for Filipino students. Each exam starts with questions you haven't seen, and the next one gives you more of your weak topics.";
 
 	const BOARD = '#18382D';
 

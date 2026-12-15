@@ -24,9 +24,9 @@ web
 Oplan Aral gives students free college and high school entrance mock exams.
 The app names the levels, never the real tests (UPCAT, PSHS NCE), and is not
 affiliated with UP, PSHS or DOST. Questions come from a hand-checked
-question bank and from AI-generated questions that a second model has
-checked. After each exam the student sees their score per subject and per
-topic, and the next exam gives more questions on their weak topics.
+question bank. After each exam the student sees their score per subject and
+per topic and can retry the questions they got wrong, and the next exam gives
+more questions on their weak topics.
 
 Success: students take repeated mock exams, see where they are weak, and
 practise those topics more.
@@ -34,8 +34,9 @@ practise those topics more.
 ## Positioning
 
 Other Philippine reviewers are fixed quiz pages and PDFs. Oplan Aral builds
-a fresh mock exam each time, only from questions the student has not seen,
-and shifts questions toward each student's weak topics.
+a fresh mock exam each time, starting with questions the student has not seen,
+and shifts questions toward each student's weak topics. When a subject runs
+out of unseen questions, it repeats the ones seen longest ago.
 
 ## Operating Context
 
@@ -45,11 +46,16 @@ and shifts questions toward each student's weak topics.
   levels, subjects and topics.
 - A full mock exam is 60 questions per subject. Students can also take one
   subject only, and set 10–60 questions per subject.
-- Daily limit: 1,200 questions per student, charged when an exam starts
-  (Manila day). One exam in progress at a time: resume it or abandon it.
-- Timer: 1 minute per question; the exam submits itself when time is up.
-  Options are never shuffled. A question without an explanation says
-  "No explanation yet".
+- Practice mode: 10, 20 or 30 questions with no timer. The student checks each
+  answer and sees the right one at once. New questions come from one subject
+  or one topic, or the student retries their mistakes. Practice shapes the
+  weak topics but not the score trend.
+- Daily limit: 1,200 questions per student, charged when a mock exam or a
+  practice with new questions starts (Manila day). Retrying mistakes is free.
+- One exam in progress at a time, practice included: resume it or abandon it.
+- Mock exam timer, if the student keeps it on: 1 minute per question; the exam
+  submits itself when time is up. Options are never shuffled. A question
+  without an explanation says "No explanation yet".
 - Reading questions sit under their passage. Figure questions (all Abstract
   Reasoning, some Math and Science) show an image.
 - Students know the paper exam and its shaded answer sheet.
