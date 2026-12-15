@@ -21,6 +21,7 @@ ADMIN = "user_myreportsadmin"
 ROW_KEYS = {
     "id",
     "examId",
+    "examStatus",
     "index",
     "n",
     "subject",
@@ -79,6 +80,7 @@ def test_your_reports_are_listed_newest_first_with_their_question(
         "science",
     )
     assert first["stem"] == snippet(paper.questions[3].stem)
+    assert first["examStatus"] == "done"
     assert (first["status"], first["fixed"], first["resolutionNote"]) == (
         "resolved",
         True,
@@ -151,7 +153,7 @@ def test_a_note_on_a_report_from_an_unfinished_exam_is_hidden(
 
     [row] = my_reports(auth_client, tokens)
 
-    assert row["examId"] == str(running.exam.id)
+    assert (row["examId"], row["examStatus"]) == (str(running.exam.id), "in-progress")
     assert (row["status"], row["resolutionNote"]) == ("resolved", None)
 
 

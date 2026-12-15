@@ -13,6 +13,7 @@ from oplan_api.services.mistakes import build_mistakes, mistake_ids
 from oplan_api.services.planner import topic_history
 from oplan_api.services.pool import load_pools
 from oplan_api.services.scope import ExamSpec
+from oplan_api.services.units import build_units
 
 
 def build_for(session: Session, user_id: str, spec: ExamSpec, seed: int) -> list[SubjectBuild]:
@@ -44,7 +45,10 @@ def plan_subject(build: SubjectBuild, minutes_per_question: float) -> PlanSubjec
 
     ``unseen`` comes from the same pool the build used, so it needs no extra query:
     a question counts when the user never saw it and it is not in their in-progress
-    exam (the ``blocked`` ones, which the builder may not pick either).
+    exam (the ``blocked`` ones, which the builder may not pick either). Only the
+    questions of servable units count: a dependent whose parent cannot be served
+    is never picked, so it is not offered as new. Like ``count``, a unit's
+    questions count for its root's topic.
 
     A topic practice has a target for its one topic only; every other topic of
     the subject is listed with count 0 and its miss rate from the user's history.
@@ -60,7 +64,10 @@ def plan_subject(build: SubjectBuild, minutes_per_question: float) -> PlanSubjec
         return float(rate) if rate is not None else None
 
     unseen = Counter(
-        q.topic_id for q in build.pool.questions if q.last_seen_at is None and not q.blocked
+        unit.topic_id
+        for unit in build_units(build.pool.questions)
+        for q in unit.questions
+        if q.last_seen_at is None and not q.blocked
     )
     return PlanSubject(
         slug=build.pool.subject.slug,

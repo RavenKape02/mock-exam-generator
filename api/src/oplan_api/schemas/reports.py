@@ -15,6 +15,8 @@ from oplan_api.schemas.exams import SubjectSlug
 # Same values as models.reports.REPORT_REASONS / REPORT_STATUSES (a test keeps them in step).
 ReportReason = Literal["answer_key_wrong", "question_error", "unclear", "figure_problem", "other"]
 ReportStatus = Literal["open", "resolved", "dismissed"]
+# The state of the exam a report came from, as "Your reports" reads it.
+ReportExamStatus = Literal["in-progress", "done", "abandoned"]
 
 # Whitespace is trimmed before the length is checked; a blank note is saved as none.
 ReportNote = Annotated[str, StringConstraints(strip_whitespace=True, max_length=NOTE_MAX)]
@@ -76,10 +78,14 @@ class MyReportRow(MyReport):
 
     ``index`` is the item's 0-based position and ``n`` the number the student
     saw; ``stem`` is the question on one line (``services.text.snippet``).
+    ``examStatus`` is the exam's state now: a report can be made while the exam
+    is still being taken, and that exam may later be discarded, so only a
+    ``done`` exam has a review to link to.
     """
 
     id: int
     exam_id: uuid.UUID
+    exam_status: ReportExamStatus
     index: int
     n: int
     subject: SubjectSlug

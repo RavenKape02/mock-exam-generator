@@ -141,6 +141,26 @@ def test_plan_counts_unseen_questions_per_subject_and_topic(
     assert [s["unseen"] for s in others] == [60, 60, 60]
 
 
+def test_plan_does_not_count_a_dependent_whose_parent_cannot_be_served_as_unseen(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session
+) -> None:
+    topics = add_bank(db_session, per_topic=10)
+    first, second = topics["math"]
+    make_user(db_session, clerk_id=USER)
+    # A taken-out parent and its dependent, and a served parent whose dependent
+    # sits in the other topic: that pair is built, and counted, under the parent's.
+    gone = make_question(db_session, first, status="removed", removed_at=utc_now())
+    make_question(db_session, first, depends_on=gone.id)
+    parent = questions_of(db_session, first)[0]
+    make_question(db_session, second, depends_on=parent.id)
+
+    body = get_plan(auth_client, tokens, type="subject", subject="math", perSubject=10)
+
+    (math,) = body["subjects"]
+    assert [t["unseen"] for t in math["topics"]] == [11, 10]
+    assert math["unseen"] == 21
+
+
 def test_plan_reports_repeats_once_the_unseen_run_out(
     auth_client: TestClient, tokens: TokenFactory, db_session: Session
 ) -> None:

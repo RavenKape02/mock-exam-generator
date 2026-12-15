@@ -17,7 +17,8 @@ from sqlalchemy.orm import Session
 from oplan_api.models import Answer, QuestionReport, Subject, User
 from oplan_api.models.reports import REPORT_REASONS, REPORT_STATUSES
 from oplan_api.rate_limit import Limit, RateLimiter
-from oplan_api.schemas.reports import ReportReason, ReportStatus
+from oplan_api.schemas.reports import ReportExamStatus, ReportReason, ReportStatus
+from oplan_api.services.reports import REPORT_EXAM_STATUS
 from oplan_api.services.timeutil import utc_now
 from tests.factories import add_item, make_user
 from tests.papers import PaperExam, paper_exam
@@ -67,6 +68,7 @@ def open_reports(db_session: Session, user_id: str = USER) -> list[QuestionRepor
 def test_the_wire_values_match_the_database() -> None:
     assert set(typing.get_args(ReportReason)) == set(REPORT_REASONS)
     assert set(typing.get_args(ReportStatus)) == set(REPORT_STATUSES)
+    assert set(typing.get_args(ReportExamStatus)) == set(REPORT_EXAM_STATUS.values())
 
 
 def test_a_report_is_saved_against_the_items_question(
@@ -262,6 +264,31 @@ def test_a_question_can_be_reported_during_a_mock(
     [saved] = open_reports(db_session)
     assert saved.question_id == running.ids[2]
     assert (saved.exam_id, saved.position) == (running.exam.id, 2)
+
+
+def test_your_reports_say_when_the_exam_has_no_review_to_link_to(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    """A report made mid-mock keeps its exam, which may still be running or be discarded."""
+    running = paper_exam(db_session, user)
+    assert (
+        report(auth_client, tokens, running.exam.id, body={"reason": "unclear"}).status_code == 200
+    )
+
+    def listed_status() -> str:
+        response = auth_client.get("/api/me/reports", headers=tokens.headers(USER))
+        assert response.status_code == 200
+        [row] = response.json()["items"]
+        assert row["examId"] == str(running.exam.id)
+        return row["examStatus"]
+
+    assert listed_status() == "in-progress"
+    discarded = auth_client.delete(f"/api/exams/{running.exam.id}", headers=tokens.headers(USER))
+    assert discarded.status_code == 204
+    assert listed_status() == "abandoned"
+    # The review the row would link to is refused, which is why the row says so.
+    review = auth_client.get(f"/api/exams/{running.exam.id}/review", headers=tokens.headers(USER))
+    assert review.status_code == 409
 
 
 def test_the_answer_key_cannot_be_reported_during_a_mock(

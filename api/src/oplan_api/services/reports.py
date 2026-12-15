@@ -23,6 +23,9 @@ from oplan_api.services.text import snippet
 # How many reports "Your reports" lists.
 MY_REPORTS_LIMIT = 50
 
+# Database exam status to wire status.
+REPORT_EXAM_STATUS = {"in_progress": "in-progress", "done": "done", "abandoned": "abandoned"}
+
 
 def save_report(session: Session, user_id: str, item: ExamItem, report: ReportIn) -> MyReport:
     """Open a report on ``item``'s question, or change the reason and note of the open one.
@@ -124,6 +127,7 @@ def my_report_list(session: Session, user_id: str, limit: int = MY_REPORTS_LIMIT
         select(
             QuestionReport.id,
             QuestionReport.exam_id,
+            Exam.status,
             QuestionReport.position,
             ExamItem.number,
             Subject.slug,
@@ -156,6 +160,7 @@ def my_report_list(session: Session, user_id: str, limit: int = MY_REPORTS_LIMIT
             MyReportRow(
                 id=report_id,
                 exam_id=exam_id,
+                exam_status=REPORT_EXAM_STATUS[exam_status],
                 index=position,
                 n=number,
                 subject=subject,
@@ -171,6 +176,7 @@ def my_report_list(session: Session, user_id: str, limit: int = MY_REPORTS_LIMIT
             for (
                 report_id,
                 exam_id,
+                exam_status,
                 position,
                 number,
                 subject,
