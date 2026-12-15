@@ -27,6 +27,8 @@ EXPECTED = {
     ("GET", "/api/admin/runs/{run_id}"),
     ("PATCH", "/api/admin/generation-items/{item_id}"),
     ("GET", "/api/admin/users"),
+    ("GET", "/api/admin/users/{clerk_id}"),
+    ("GET", "/api/admin/users/{clerk_id}/exams"),
     ("PATCH", "/api/admin/users/{clerk_id}"),
     ("GET", "/api/admin/exams/{exam_id}"),
     ("GET", "/api/admin/reports"),

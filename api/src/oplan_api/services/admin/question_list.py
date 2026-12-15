@@ -52,7 +52,7 @@ class QuestionFilter:
     q: str | None = None  # words in the stem, or part of the id
 
 
-def _like_pattern(text: str) -> str:
+def like_pattern(text: str) -> str:
     """``%text%`` with LIKE's wildcards in ``text`` escaped."""
     escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return f"%{escaped}%"
@@ -83,7 +83,7 @@ def filter_clauses(filters: QuestionFilter) -> list[ColumnElement[bool]]:
         has = Question.explanation.is_not(None)
         clauses.append(has if filters.explanation else ~has)
     if filters.q:
-        pattern = _like_pattern(filters.q.strip())
+        pattern = like_pattern(filters.q.strip())
         clauses.append(
             or_(
                 Question.stem.ilike(pattern, escape="\\"),
