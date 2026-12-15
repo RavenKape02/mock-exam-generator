@@ -32,6 +32,7 @@
 		type BubbleStatus,
 		type ExamItem
 	} from '#lib/components/exam/exam.js';
+	import { prefetchFigure } from '#lib/components/exam/figure.js';
 	import { ApiError } from '#lib/api/client.js';
 	import { sendToLogin } from '#lib/auth/login.js';
 	import {
@@ -146,6 +147,13 @@
 		return group.length > 1
 			? `Questions ${group[0].n}–${group[group.length - 1].n} use this passage`
 			: `Question ${item.n} uses this passage`;
+	});
+
+	// While a question is on screen, the next one's figure is fetched, so it is there on Next.
+	$effect(() => {
+		if (onIntro) return;
+		const figure = items[current + 1]?.question.figure;
+		if (figure) prefetchFigure(figure);
 	});
 
 	// The clock runs only while questions are on screen and the timer is on. It counts down to

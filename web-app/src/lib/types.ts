@@ -29,6 +29,13 @@ export interface Option {
 	text: string;
 }
 
+/** A smaller copy of a figure, for phones. */
+export interface FigureVariant {
+	url: string;
+	width: number;
+	height: number;
+}
+
 /** A question's figure, served straight from the public figures domain (Cloudflare R2). */
 export interface FigureRef {
 	url: string;
@@ -36,6 +43,8 @@ export interface FigureRef {
 	width: number;
 	height: number;
 	alt: string | null;
+	/** Smaller copies, smallest first, without the main image; empty when there are none. */
+	variants: FigureVariant[];
 }
 
 /** The language a question's stem and options are written in (explanations are English). */

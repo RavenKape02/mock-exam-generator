@@ -3,6 +3,7 @@
 	import type { Question } from '#lib/types.js';
 	import RichText from './RichText.svelte';
 	import { figureAlt, questionLang } from './exam.js';
+	import { figureSizes, figureSrcset } from './figure.js';
 
 	interface Props {
 		question: Pick<Question, 'stem' | 'figure' | 'language'>;
@@ -32,8 +33,11 @@
 	</div>
 	{#if figure}
 		<figure class="w-fit max-w-full overflow-hidden rounded-xl border border-border bg-white p-2">
-			<!-- Width and height are the stored pixel size, so the image keeps its space while it loads. -->
+			<!-- Width and height are the stored pixel size, so the image keeps its space while it loads.
+			     The max-h classes are mirrored in figure.ts (MAX_HEIGHT), which sizes the srcset. -->
 			<img
+				sizes={figureSizes(figure)}
+				srcset={figureSrcset(figure)}
 				src={figure.url}
 				width={figure.width}
 				height={figure.height}
