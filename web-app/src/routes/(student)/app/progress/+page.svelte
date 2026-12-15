@@ -193,27 +193,35 @@
 
 		<!-- Weakest topics -->
 		<Panel title="Weakest topics" i={2} class="md:col-span-2 lg:col-span-4 lg:self-start">
-			<ol class="flex flex-col gap-2">
-				{#each weakest as t (t.subject + t.topic)}
-					<li class="flex items-center gap-3 rounded-[14px] bg-muted px-3 py-2.5">
-						<span class="size-2 flex-none rounded-full" style:background={SUBJECTS[t.subject].color}
-						></span>
-						<span class="flex min-w-0 flex-1 flex-col">
-							<span class="truncate text-sm font-medium">{t.name}</span>
-							<span class="text-xs text-muted-foreground tabular">
-								{t.correct} of {t.total} right, {SHORT_SUBJECT[t.subject]}
+			{#if weakest.length}
+				<ol class="flex flex-col gap-2">
+					{#each weakest as t (t.subject + t.topic)}
+						<li class="flex items-center gap-3 rounded-[14px] bg-muted px-3 py-2.5">
+							<span
+								class="size-2 flex-none rounded-full"
+								style:background={SUBJECTS[t.subject].color}
+							></span>
+							<span class="flex min-w-0 flex-1 flex-col">
+								<span class="truncate text-sm font-medium">{t.name}</span>
+								<span class="text-xs text-muted-foreground tabular">
+									{t.correct} of {t.total} right, {SHORT_SUBJECT[t.subject]}
+								</span>
 							</span>
-						</span>
-						<span class="text-sm font-semibold tabular">{t.percent}%</span>
-					</li>
-				{/each}
-			</ol>
-			<p class="mt-3 text-xs leading-relaxed text-muted-foreground">
-				Your next exam gives these topics more questions.
-			</p>
-			<Button href={resolve('app/exams/new')} variant="secondary" class="{pill} mt-4 w-full">
-				Practice them in a new exam
-			</Button>
+							<span class="text-sm font-semibold tabular">{t.percent}%</span>
+						</li>
+					{/each}
+				</ol>
+				<p class="mt-3 text-xs leading-relaxed text-muted-foreground">
+					Your next exam gives these topics more questions.
+				</p>
+				<Button href={resolve('app/exams/new')} variant="secondary" class="{pill} mt-4 w-full">
+					Practice them in a new exam
+				</Button>
+			{:else}
+				<p class="text-sm text-muted-foreground">
+					No weak topics yet. Every topic you've answered is all right so far.
+				</p>
+			{/if}
 		</Panel>
 
 		<!-- Topic accuracy -->

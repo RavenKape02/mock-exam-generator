@@ -54,6 +54,32 @@ def test_weakest_sorts_by_share_right_then_by_more_answers_then_order() -> None:
     assert [(w.topic, w.percent) for w in picked] == [("c", 0), ("b", 50), ("a", 50)]
 
 
+def test_a_topic_answered_all_right_is_never_weak() -> None:
+    totals = [
+        total("math", "a", 5, 5, order=1),
+        total("math", "b", 4, 5, order=2),
+        total("math", "c", 1, 1, order=3),
+    ]
+
+    assert [w.topic for w in weakest(totals, 3)] == ["b"]
+    assert weakest([total("math", "a", 5, 5)], 3) == []
+
+
+def test_progress_leaves_a_topic_at_five_of_five_out_of_the_weakest(
+    auth_client: TestClient,
+    tokens: TokenFactory,
+    db_session: Session,
+    user: User,
+    topics: dict[str, Topic],
+) -> None:
+    done_exam(db_session, user, DAY, {topics["algebra"]: (5, 5), topics["biology"]: (3, 5)})
+
+    body = get(auth_client, tokens).json()
+
+    assert {"subject": "math", "topic": "algebra", "correct": 5, "total": 5} in body["topics"]
+    assert [w["topic"] for w in body["weakest"]] == ["biology"]
+
+
 def test_progress_sums_every_done_exam_of_the_level(
     auth_client: TestClient,
     tokens: TokenFactory,

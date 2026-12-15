@@ -215,24 +215,38 @@
 		i={4}
 		class="md:col-span-2 lg:col-span-5 lg:self-start"
 	>
-		<ol class="flex flex-col gap-2">
-			{#each focus as t (t.subject + t.topic)}
-				<li class="flex items-center gap-3 rounded-[14px] bg-muted px-3 py-2.5">
-					<span class="size-2 flex-none rounded-full" style:background={SUBJECTS[t.subject].color}
-					></span>
-					<span class="flex min-w-0 flex-1 flex-col">
-						<span class="truncate text-sm font-medium">{t.name}</span>
-						<span class="text-xs text-muted-foreground tabular">
-							{t.correct} of {t.total} right in {SUBJECTS[t.subject].name}
+		{#if focus.length}
+			<ol class="flex flex-col gap-2">
+				{#each focus as t (t.subject + t.topic)}
+					<li class="flex items-center gap-3 rounded-[14px] bg-muted px-3 py-2.5">
+						<span class="size-2 flex-none rounded-full" style:background={SUBJECTS[t.subject].color}
+						></span>
+						<span class="flex min-w-0 flex-1 flex-col">
+							<span class="truncate text-sm font-medium">{t.name}</span>
+							<span class="text-xs text-muted-foreground tabular">
+								{t.correct} of {t.total} right in {SUBJECTS[t.subject].name}
+							</span>
 						</span>
-					</span>
-					<span class="text-sm font-semibold tabular">{t.percent}%</span>
-				</li>
-			{/each}
-		</ol>
-		<p class="mt-3 text-xs leading-relaxed text-muted-foreground">
-			These topics get extra questions next time, so you practice them more.
-		</p>
+						<span class="text-sm font-semibold tabular">{t.percent}%</span>
+					</li>
+				{/each}
+			</ol>
+			<p class="mt-3 text-xs leading-relaxed text-muted-foreground">
+				These topics get extra questions next time, so you practice them more.
+			</p>
+		{:else}
+			{#if exam.topics.length}
+				<p class="text-sm">No weak topics in this exam. You got every topic right.</p>
+			{/if}
+			<p
+				class={cn(
+					'text-xs leading-relaxed text-muted-foreground',
+					exam.topics.length > 0 && 'mt-2'
+				)}
+			>
+				Your next exam still gives extra questions to topics you missed in earlier exams, if any.
+			</p>
+		{/if}
 		<div class="mt-4 flex flex-wrap items-center gap-2 print:hidden">
 			<Button href={resolve('app/exams/new')} class={pill}>
 				New exam

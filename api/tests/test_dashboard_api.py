@@ -94,6 +94,37 @@ def test_the_dashboard_shows_recent_results_and_the_full_trend(
     ] == [("biology", "Biology", 1, 4, 25), ("algebra", "Algebra", 3, 4, 75)]
 
 
+def test_a_topic_at_five_of_five_is_never_a_weak_topic(
+    auth_client: TestClient,
+    tokens: TokenFactory,
+    db_session: Session,
+    user: User,
+    algebra: Topic,
+    biology: Topic,
+) -> None:
+    done_exam(db_session, user, DAY, {algebra: (5, 5), biology: (2, 5)})
+
+    weak = get(auth_client, tokens).json()["weakTopics"]
+
+    assert [w["topic"] for w in weak] == ["biology"]
+
+
+def test_an_exam_with_every_topic_right_has_no_weak_topics(
+    auth_client: TestClient,
+    tokens: TokenFactory,
+    db_session: Session,
+    user: User,
+    algebra: Topic,
+    biology: Topic,
+) -> None:
+    done_exam(db_session, user, DAY, {algebra: (5, 5), biology: (4, 4)})
+
+    body = get(auth_client, tokens).json()
+
+    assert body["latestDone"] is not None
+    assert body["weakTopics"] == []
+
+
 def test_the_full_trend_keeps_only_the_latest_exams(
     auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User, algebra: Topic
 ) -> None:

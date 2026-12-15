@@ -284,10 +284,14 @@
 
 			<!-- Weak topics -->
 			<Panel title="Topics to work on" i={3} class="lg:col-span-4">
-				<BarList rows={weak} />
-				<p class="mt-4 text-xs leading-relaxed text-muted-foreground">
-					Your next exam gives these topics more questions.
-				</p>
+				{#if weak.length}
+					<BarList rows={weak} />
+					<p class="mt-4 text-xs leading-relaxed text-muted-foreground">
+						Your next exam gives these topics more questions.
+					</p>
+				{:else}
+					<p class="text-sm text-muted-foreground">No weak topics in your last exam.</p>
+				{/if}
 			</Panel>
 
 			<!-- Score trend: overall score of each full exam on a 0–100 plot; points open Results -->

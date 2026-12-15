@@ -17,9 +17,10 @@ export function examTitle(e: ExamRecord): string {
 	return e.type === 'full' ? `${level} full mock exam` : `${level} ${SUBJECTS[e.subject!].name}`;
 }
 
-/** The exam's weakest topics, lowest share correct first. */
+/** The exam's weakest topics, lowest share correct first. Topics answered all right are not weak. */
 export function weakTopics(e: ExamRecord, limit = 4) {
-	return [...e.topics]
+	return e.topics
+		.filter((t) => t.total > 0 && t.correct < t.total)
 		.sort((a, b) => a.correct / a.total - b.correct / b.total)
 		.slice(0, limit)
 		.map((t) => ({
