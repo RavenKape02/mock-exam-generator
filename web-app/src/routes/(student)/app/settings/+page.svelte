@@ -1,12 +1,15 @@
 <script lang="ts">
 	// S8 Settings and D4 Delete account. Settings save to the API as soon as they change, so New
 	// exam (S2) picks up the default count and timer. "Your reports" lists the questions the
-	// student reported. Account links to Email and password (Clerk's own screen) and downloads the
+	// student reported. Help and legal has the feedback email and the privacy and terms pages.
+	// Account links to Email and password (Clerk's own screen) and downloads the
 	// student's data as a file. Delete removes the account, logs out and goes to the landing page; a study
 	// account can't be deleted here, so it gets an email address to write to instead.
 	import { resolve } from '$app/paths';
+	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import Download from '@lucide/svelte/icons/download';
 	import KeyRound from '@lucide/svelte/icons/key-round';
+	import Mail from '@lucide/svelte/icons/mail';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import LoadError from '#lib/components/common/LoadError.svelte';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
@@ -23,6 +26,7 @@
 	import { ApiError } from '#lib/api/client.js';
 	import { deleteAccount, exportMyData, updateSettings, type UserSettings } from '#lib/api/me.js';
 	import { resource } from '#lib/api/resource.svelte.js';
+	import { CONTACT_EMAIL, feedbackHref } from '#lib/data/contact.js';
 	import { QUESTION_COUNTS } from '#lib/data/subjects.js';
 	import { account, forgetAdmin, loadMe, setMe } from '#lib/state/account.svelte.js';
 	import { clearAllBackups } from '#lib/state/exam-backup.js';
@@ -34,7 +38,6 @@
 	let { data }: PageProps = $props();
 
 	const CONFIRM_WORD = 'DELETE';
-	const PRIVACY_EMAIL = 'privacy@oplanaral.tech';
 
 	const me = resource(() => loadMe());
 	const settings = $derived(account.me?.settings);
@@ -47,6 +50,15 @@
 	const TIMER_LABEL = 'Timer on by default';
 	const TIMER_HELP =
 		'New exams start timed. You can turn the timer off when you set up an exam or during it.';
+
+	/** The terms' list of sources. */
+	const SOURCES_HREF = `${resolve('terms')}#sources`;
+
+	// Help and legal: rows with lines between them on phones. From 640px the page links share a row
+	// under the feedback link, or beside it when the card is wide enough for all four.
+	const helpRow = 'py-1 first:pt-0 last:pb-0 sm:py-0';
+	const helpLink =
+		'flex min-h-11 items-center justify-between gap-2 text-sm font-medium underline-offset-4 hover:underline sm:w-fit sm:justify-start [&_svg]:size-4 [&_svg]:flex-none [&_svg]:text-muted-foreground';
 
 	const failure = (error: unknown) =>
 		error instanceof ApiError
@@ -279,12 +291,56 @@
 		</Field.Set>
 	</Panel>
 
-	<!-- Your reports: the questions this student reported, and what happened to each. Before the
-	     account row, so Delete account stays the last thing on the page. -->
+	<!-- Your reports (the questions this student reported, and what happened to each), then Help and
+	     legal. Both before the account row, so Delete account stays the last thing on the page. -->
 	<MyReports i={3} class="md:col-span-2 lg:col-span-12" />
 
+	<Panel
+		title="Help and legal"
+		titleId="help-legal-title"
+		i={4}
+		class="md:col-span-2 lg:col-span-12"
+	>
+		<ul
+			class="-mt-2 flex flex-col divide-y divide-border sm:flex-row sm:flex-wrap sm:gap-x-6 sm:gap-y-1 sm:divide-y-0"
+			aria-labelledby="help-legal-title"
+		>
+			<li class={cn(helpRow, 'sm:basis-full @min-[62rem]:mr-auto @min-[62rem]:basis-auto')}>
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a mailto: link -->
+				<a href={feedbackHref('Settings')} class={helpLink} aria-describedby="help-email">
+					Send feedback or ask for help
+					<Mail aria-hidden="true" />
+				</a>
+				<!-- The address is written out: many phones have no mail app set up, so a student can copy it -->
+				<p id="help-email" class="pb-2 text-sm text-muted-foreground sm:pb-0">
+					Email <span class="wrap-anywhere text-foreground select-all">{CONTACT_EMAIL}</span>. Say
+					what happened and on which page.
+				</p>
+			</li>
+			<li class={helpRow}>
+				<a href={resolve('privacy')} class={helpLink}>
+					Privacy policy
+					<ArrowRight aria-hidden="true" />
+				</a>
+			</li>
+			<li class={helpRow}>
+				<a href={resolve('terms')} class={helpLink}>
+					Terms of use
+					<ArrowRight aria-hidden="true" />
+				</a>
+			</li>
+			<li class={helpRow}>
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() plus a hash -->
+				<a href={SOURCES_HREF} class={helpLink}>
+					Where the questions come from
+					<ArrowRight aria-hidden="true" />
+				</a>
+			</li>
+		</ul>
+	</Panel>
+
 	<!-- Account -->
-	<Panel title="Account" i={4} class="lg:col-span-7">
+	<Panel title="Account" i={5} class="lg:col-span-7">
 		<Field.Field>
 			<Field.Label for="email">Email</Field.Label>
 			{#if account.email}
@@ -336,13 +392,13 @@
 	</Panel>
 
 	<!-- Delete account -->
-	<Panel title="Delete account" i={5} class="md:col-span-2 lg:col-span-5">
+	<Panel title="Delete account" i={6} class="md:col-span-2 lg:col-span-5">
 		{#if studyAccount}
 			<p class="text-sm leading-relaxed text-muted-foreground">
 				This is a study account, so it can't be deleted here. To leave the study and delete it,
 				email <a
-					href="mailto:{PRIVACY_EMAIL}"
-					class="font-medium text-foreground underline underline-offset-4">{PRIVACY_EMAIL}</a
+					href="mailto:{CONTACT_EMAIL}"
+					class="font-medium text-foreground underline underline-offset-4">{CONTACT_EMAIL}</a
 				>.
 			</p>
 		{:else if !account.me && !me.error}

@@ -8,6 +8,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import LegalDocument from '#lib/components/legal/LegalDocument.svelte';
+	import { CONTACT_EMAIL } from '#lib/data/contact.js';
 
 	const SECTIONS = [
 		{ id: 'short-version', title: 'The short version' },
@@ -26,8 +27,6 @@
 		{ id: 'changes', title: 'Changes to this policy' },
 		{ id: 'contact', title: 'Contact us' }
 	] as const;
-
-	const EMAIL = 'privacy@oplanaral.tech';
 </script>
 
 <svelte:head>
@@ -63,7 +62,7 @@
 			</li>
 			<li>No ads, no selling your data, and no analytics or tracking tools.</li>
 			<li>You can delete your account and your exam history at any time in Settings.</li>
-			<li>Questions? Email <a href="mailto:{EMAIL}">{EMAIL}</a>.</li>
+			<li>Questions? Email <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a>.</li>
 		</ul>
 	</section>
 
@@ -79,7 +78,7 @@
 		<p>
 			In this policy, “we” means that student researcher, who decides how the app's data is used and
 			is responsible for it (the personal information controller). You can reach the researcher at <a
-				href="mailto:{EMAIL}">{EMAIL}</a
+				href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a
 			>. The Data Privacy Act of 2012 (Republic Act No. 10173) applies.
 		</p>
 	</section>
@@ -359,8 +358,8 @@
 			<li>Your theme and level stay in your browser until you clear its data for this site.</li>
 		</ul>
 		<p>
-			If you cannot log in, email <a href="mailto:{EMAIL}">{EMAIL}</a> from your account's email address
-			and we will delete the account for you.
+			If you cannot log in, email <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a> from your account's
+			email address and we will delete the account for you.
 		</p>
 	</section>
 
@@ -372,8 +371,8 @@
 			age, school or contact details beyond an email address.
 		</p>
 		<p>
-			A parent or guardian can email <a href="mailto:{EMAIL}">{EMAIL}</a> to ask what we hold about their
-			child's account, or to have it deleted.
+			A parent or guardian can email <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a> to ask what
+			we hold about their child's account, or to have it deleted.
 		</p>
 	</section>
 
@@ -409,8 +408,8 @@
 		</ul>
 		<p>
 			You can see most of your data in the app: your exams, results and progress. For anything else,
-			email <a href="mailto:{EMAIL}">{EMAIL}</a> from your account's email address. We may ask you to
-			confirm that the account is yours.
+			email <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a> from your account's email address. We
+			may ask you to confirm that the account is yours.
 		</p>
 	</section>
 
@@ -425,7 +424,8 @@
 	<section id="contact" tabindex="-1" aria-labelledby="contact-h">
 		<h2 id="contact-h">Contact us</h2>
 		<p>
-			Email <a href="mailto:{EMAIL}">{EMAIL}</a> for privacy questions and requests. See also our
+			Email <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a> for privacy questions and requests.
+			See also our
 			<a href={resolve('terms')}>terms of use</a>.
 		</p>
 	</section>

@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import LegalDocument from '#lib/components/legal/LegalDocument.svelte';
+	import { CONTACT_EMAIL } from '#lib/data/contact.js';
 	import { LEVEL_ORDER, levelName } from '#lib/data/levels.js';
 	import { SOURCES } from '#lib/data/sources.js';
 
@@ -25,8 +26,6 @@
 		{ id: 'law', title: 'Philippine law' },
 		{ id: 'contact', title: 'Contact us' }
 	] as const;
-
-	const EMAIL = 'privacy@oplanaral.tech';
 </script>
 
 <svelte:head>
@@ -89,7 +88,7 @@
 		</p>
 		<p>
 			If you spot a wrong question or answer, use <strong>Report a problem</strong> on that question
-			in your answer review, or email <a href="mailto:{EMAIL}">{EMAIL}</a>.
+			in your answer review, or email <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a>.
 		</p>
 	</section>
 
@@ -166,7 +165,7 @@
 		{/each}
 		<p>
 			If you own the rights to any of this content and want it credited differently or taken out,
-			email <a href="mailto:{EMAIL}">{EMAIL}</a> with the book or page it comes from.
+			email <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a> with the book or page it comes from.
 		</p>
 	</section>
 
@@ -222,7 +221,7 @@
 	<section id="contact" tabindex="-1" aria-labelledby="contact-h">
 		<h2 id="contact-h">Contact us</h2>
 		<p>
-			Email <a href="mailto:{EMAIL}">{EMAIL}</a> with questions about these terms.
+			Email <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a> with questions about these terms.
 		</p>
 	</section>
 </LegalDocument>
