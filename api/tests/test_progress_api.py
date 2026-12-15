@@ -350,6 +350,23 @@ def test_a_clock_held_past_zero_marks_the_exam(
     assert built.exam.timer_interrupted is True
 
 
+def test_a_timer_on_save_without_time_left_marks_the_exam_and_keeps_the_clock(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    """Only a tampered page sends ``timerOn: true`` with a null ``msLeft``."""
+    put(auth_client, tokens, built.exam.id, body_for(built, msLeft=60_000))
+
+    blank = put(auth_client, tokens, built.exam.id, body_for(built, msLeft=None))
+    assert blank.status_code == 204
+    assert stored_ms(db_session, built) == 60_000
+    assert built.exam.timer_interrupted is True
+
+    put(auth_client, tokens, built.exam.id, body_for(built, msLeft=300_000))
+
+    assert stored_ms(db_session, built) == 60_000
+    assert built.exam.timer_interrupted is True
+
+
 def test_a_page_whose_clock_ran_out_is_not_marked(
     auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
 ) -> None:

@@ -238,8 +238,10 @@ def save_progress(
     """Check ``progress`` against ``exam`` and store it. The caller commits.
 
     The time left stored is the one ``server_ms_left`` vouches for. A timed
-    exam saved with the timer off, or with its clock held past zero, is
-    marked ``timer_interrupted`` for good.
+    exam saved with the timer off, with the timer on but no time left sent,
+    or with its clock held past zero, is marked ``timer_interrupted`` for
+    good. A timer-on save without a time left keeps the server's own clock
+    rather than storing null, so a later save cannot raise the time again.
 
     False when the save was skipped as an older save from the same tab;
     ``ProgressStaleError`` when another tab saved since this one loaded.
@@ -249,7 +251,9 @@ def save_progress(
     shape = exam_shape(session, exam)
     check_progress(progress, shape)
     moment = now or utc_now()
-    clock = server_ms_left(exam, shape, progress.ms_left, moment)
+    no_time_sent = progress.timer_on and progress.ms_left is None
+    sent_ms = exam.ms_left if no_time_sent else progress.ms_left
+    clock = server_ms_left(exam, shape, sent_ms, moment)
     stored = stored_progress(progress, shape)
     stored["writer"] = {
         "rev": writer_state(exam).rev + 1,
@@ -261,6 +265,6 @@ def save_progress(
     exam.progress = stored
     exam.ms_left = clock.ms_left
     exam.progress_saved_at = moment
-    if exam.timed and (not progress.timer_on or clock.held):
+    if exam.timed and (not progress.timer_on or no_time_sent or clock.held):
         exam.timer_interrupted = True
     return True
