@@ -237,3 +237,44 @@ def test_0024_marks_old_exams_whose_time_limit_did_not_hold(db_connection: Conne
         "user_abandonedTimerOff": False,
     }
     command.upgrade(config, "head")
+
+
+def test_0025_adds_the_regrade_columns_empty(db_connection: Connection) -> None:
+    def columns() -> set[str]:
+        rows = db_connection.execute(
+            text(
+                "SELECT table_name || '.' || column_name FROM information_schema.columns"
+                " WHERE table_schema = 'public' AND column_name IN"
+                " ('original_key', 'regraded_at')"
+            )
+        )
+        return set(rows.scalars())
+
+    config = alembic_config(db_connection)
+    command.downgrade(config, "0024")
+    assert columns() == set()
+    db_connection.execute(text("INSERT INTO users (clerk_id) VALUES ('user_beforeRegrade')"))
+    db_connection.execute(
+        text(
+            "INSERT INTO exams (user_id, level_id, type, per_subject, timed, status,"
+            " question_count, seed, submitted_at)"
+            " SELECT 'user_beforeRegrade', min(id), 'full', 10, true, 'done', 40, 1, now()"
+            " FROM levels"
+        )
+    )
+
+    command.upgrade(config, "0025")
+
+    assert columns() == {"answers.original_key", "answers.regraded_at", "exams.regraded_at"}
+    check = db_connection.execute(
+        text(
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint"
+            " WHERE conname = 'answers_regraded_check'"
+        )
+    ).scalar_one()
+    assert check == "CHECK (((original_key IS NULL) = (regraded_at IS NULL)))"
+    regraded_at = db_connection.execute(
+        text("SELECT regraded_at FROM exams WHERE user_id = 'user_beforeRegrade'")
+    ).scalar_one()
+    assert regraded_at is None
+    command.upgrade(config, "head")

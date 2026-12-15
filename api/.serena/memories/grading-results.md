@@ -29,3 +29,7 @@ import their modules: routers/taking.py, services/exam_state.py, records.py, sch
   test_results_api, test_review_api, test_progress_report_api, test_dashboard_api;
   tests/results_factory.py `done_exam(session, user, submitted_at, {topic: (correct, total)}, subject=)`.
 - Clerk ids in tests must match the users CHECK (letters/digits after `user_`, no extra underscores).
+- Migration 0025 (commit 2.14, 2026-12-15): `answers.original_key` CHAR(1) + `answers.regraded_at` (CHECK
+  `answers_regraded_check`: both NULL or both set) and `exams.regraded_at` (done exams with a re-graded answer).
+  Columns only; `services/regrade.py regrade_question` (2.15) and the loader (2.16) fill them; reviews/records
+  expose them in 2.17; item analysis counts `original_key IS NOT NULL` in 5.7.

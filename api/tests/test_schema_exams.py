@@ -179,3 +179,72 @@ def test_a_chosen_answer_is_a_label(db_session: Session, exam_with_section) -> N
 
     with pytest.raises(IntegrityError, match="answers_chosen_check"):
         db_session.flush()
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [{"original_key": "B"}, {"regraded_at": NOW}],
+    ids=["original key without a time", "time without an original key"],
+)
+def test_a_regraded_answer_has_both_its_original_key_and_time(
+    db_session: Session, exam_with_section, fields
+) -> None:
+    exam, topic = exam_with_section
+    question = make_question(db_session, topic)
+    add_item(db_session, exam, question, 0)
+    db_session.add(
+        Answer(
+            exam_id=exam.id,
+            position=0,
+            question_id=question.id,
+            chosen="C",
+            key="C",
+            is_correct=True,
+            **fields,
+        )
+    )
+
+    with pytest.raises(IntegrityError, match="answers_regraded_check"):
+        db_session.flush()
+
+
+def test_a_regraded_answer_keeps_the_key_it_was_first_graded_with(
+    db_session: Session, exam_with_section
+) -> None:
+    exam, topic = exam_with_section
+    question = make_question(db_session, topic)
+    add_item(db_session, exam, question, 0)
+    db_session.add(
+        Answer(
+            exam_id=exam.id,
+            position=0,
+            question_id=question.id,
+            chosen="C",
+            key="C",
+            is_correct=True,
+            original_key="B",
+            regraded_at=NOW,
+        )
+    )
+    exam.regraded_at = NOW
+    db_session.flush()
+    db_session.expunge_all()
+
+    answer = db_session.scalars(select(Answer).where(Answer.exam_id == exam.id)).one()
+    assert (answer.key, answer.original_key, answer.regraded_at) == ("C", "B", NOW)
+    assert db_session.get(Exam, exam.id).regraded_at == NOW
+
+
+def test_answers_and_exams_start_without_a_regrade(db_session: Session, exam_with_section) -> None:
+    exam, topic = exam_with_section
+    question = make_question(db_session, topic)
+    add_item(db_session, exam, question, 0)
+    db_session.add(
+        Answer(exam_id=exam.id, position=0, question_id=question.id, key="B", is_correct=False)
+    )
+    db_session.flush()
+    db_session.expunge_all()
+
+    answer = db_session.scalars(select(Answer).where(Answer.exam_id == exam.id)).one()
+    assert (answer.original_key, answer.regraded_at) == (None, None)
+    assert db_session.get(Exam, exam.id).regraded_at is None

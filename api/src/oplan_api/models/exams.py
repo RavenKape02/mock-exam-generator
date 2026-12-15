@@ -94,6 +94,8 @@ class Exam(Base):
     progress: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'"))
     progress_saved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     timer_interrupted: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    # Set when an answer in this finished exam was re-graded after a key fix.
+    regraded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ExamSection(Base):
@@ -147,8 +149,11 @@ class ExamItem(Base):
 class Answer(Base):
     """A graded answer to one exam item. ``chosen`` is NULL when left blank.
 
-    ``key`` is the key at grading time, so fixing a question's key later does
-    not change old scores.
+    ``key`` is the key the answer is graded with, kept on the row so an edit to
+    the question cannot change the score by accident. When a key is corrected
+    and the answer re-graded, ``original_key`` keeps the key it was first
+    graded with and ``regraded_at`` says when; both are NULL when it was never
+    re-graded or the key went back to the original.
     """
 
     __tablename__ = "answers"
@@ -159,6 +164,7 @@ class Answer(Base):
             ondelete="CASCADE",
         ),
         CheckConstraint("chosen ~ '^[A-E]$'", name="chosen"),
+        CheckConstraint("(original_key IS NULL) = (regraded_at IS NULL)", name="regraded"),
     )
 
     exam_id: Mapped[uuid.UUID] = mapped_column(UUID, primary_key=True)
@@ -167,3 +173,5 @@ class Answer(Base):
     chosen: Mapped[str | None] = mapped_column(CHAR(1))
     key: Mapped[str] = mapped_column(CHAR(1))
     is_correct: Mapped[bool] = mapped_column(Boolean)
+    original_key: Mapped[str | None] = mapped_column(CHAR(1))
+    regraded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
