@@ -27,6 +27,13 @@ export interface ReviewItem {
 	/** The label chosen; null when left blank */
 	chosen: string | null;
 	correct: boolean;
+	/**
+	 * The key this answer was first graded with, set when the key was corrected after the exam.
+	 * `question.key` and `correct` then use the corrected key.
+	 */
+	originalKey: string | null;
+	/** The question was edited after the exam (and its key not corrected): it may look different */
+	editedAfter: boolean;
 	/** Your open report on this question (from this exam or another), or null */
 	report: MyReport | null;
 }

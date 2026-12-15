@@ -6,6 +6,7 @@
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import Printer from '@lucide/svelte/icons/printer';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import CountUp from '#lib/components/common/CountUp.svelte';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import BarList from '#lib/components/data-viz/BarList.svelte';
@@ -105,6 +106,16 @@
 		</Button>
 	{/snippet}
 </PageHeader>
+
+{#if exam.regraded}
+	<!-- Plain muted text, no box: it explains the score without competing with it. -->
+	<p
+		class="reveal mx-1 -mt-2 mb-4 flex max-w-[60ch] items-start gap-2 text-xs text-muted-foreground md:-mt-3 md:mb-5"
+	>
+		<RefreshCw class="mt-px size-3.5 flex-none" aria-hidden="true" />
+		An answer key in this exam was corrected after you finished. Your score uses the corrected key.
+	</p>
+{/if}
 
 <div class="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-12 print:block">
 	<!-- Score -->

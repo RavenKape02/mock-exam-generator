@@ -11,6 +11,7 @@
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import MessageSquareWarning from '@lucide/svelte/icons/message-square-warning';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import Segmented from '#lib/components/common/Segmented.svelte';
 	import ScoreRing from '#lib/components/data-viz/ScoreRing.svelte';
@@ -71,6 +72,16 @@
 	/** Right or wrong as graded; the key shown is also the one used at grading. */
 	const correctIds = new Set(
 		data.sections.flatMap((s) => s.items.filter((i) => i.correct).map((i) => i.question.id))
+	);
+	/** The key an answer was first graded with, by question id, when the key was corrected since. */
+	const originalKeys: Record<string, string> = Object.fromEntries(
+		data.sections.flatMap((s) =>
+			s.items.flatMap((i) => (i.originalKey ? [[i.question.id, i.originalKey] as const] : []))
+		)
+	);
+	/** Questions edited after the exam (key unchanged): they may look different from what was seen. */
+	const editedAfter = new Set(
+		data.sections.flatMap((s) => s.items.filter((i) => i.editedAfter).map((i) => i.question.id))
 	);
 
 	function result(item: ExamItem<Question>): Result {
@@ -402,6 +413,19 @@
 						{/if}
 					</span>
 				</p>
+				<!-- Changes since the exam: plain muted text with an icon, never colour alone -->
+				{#if originalKeys[item.question.id]}
+					<p class="-mt-2 flex items-start gap-2 px-3 text-xs text-muted-foreground">
+						<RefreshCw class="mt-px size-3.5 flex-none" aria-hidden="true" />
+						Corrected after your exam: the key said {originalKeys[item.question.id]}. Your score
+						uses the corrected answer, {item.question.key}.
+					</p>
+				{:else if editedAfter.has(item.question.id)}
+					<p class="-mt-2 flex items-start gap-2 px-3 text-xs text-muted-foreground">
+						<RefreshCw class="mt-px size-3.5 flex-none" aria-hidden="true" />
+						This question was edited after your exam, so it may look different from what you saw.
+					</p>
+				{/if}
 
 				<!-- Your answer vs the correct answer (Codecademy) -->
 				<ul class="flex flex-col gap-2" aria-label="Options">

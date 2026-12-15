@@ -93,6 +93,8 @@ export interface ExamRecord {
 	minutes: number;
 	/** Time the timed exam took. Null unless the exam is done, a mock and timed throughout */
 	msUsed: number | null;
+	/** An answer key in this exam was corrected after it was done, and its score re-graded */
+	regraded: boolean;
 	status: 'done' | 'in-progress';
 	/** ISO timestamps */
 	createdAt: string;
