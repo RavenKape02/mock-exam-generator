@@ -361,9 +361,60 @@
 		scheduleSave(0);
 	}
 
-	// Leaving by a link or the back button saves on the way out.
-	beforeNavigate(() => {
-		if (!closed) saveNow({ keepalive: true });
+	// ---- Leaving ----------------------------------------------------------------------------
+	/** Set right before this page's own deliberate exits, such as "Leave anyway". */
+	let allowLeave = false;
+	let leaveButton = $state<HTMLElement | null>(null);
+	/** Where focus goes back to when the Save and leave dialog closes and the student stays. */
+	let leaveOpener: HTMLElement | null = null;
+
+	/** Open the Save and leave dialog; focus returns to `opener` (the header button by default). */
+	function openLeave(opener: HTMLElement | null = leaveButton) {
+		if (leaveOpen) return;
+		leaveOpener = opener;
+		leaveOpen = true;
+	}
+
+	function setLeaveOpen(value: boolean) {
+		if (value) return openLeave();
+		leaveOpen = false;
+		// The browser puts focus back where it was when the dialog opened, but Safari does not
+		// focus a button on click, so put it back on the opener once the dialog is closed.
+		const opener = leaveOpener;
+		requestAnimationFrame(() => opener?.focus({ preventScroll: true }));
+	}
+
+	beforeNavigate((nav) => {
+		if (closed) return;
+		if (allowLeave) {
+			saveNow({ keepalive: true });
+			return;
+		}
+		// Closing the tab, reloading or typing a URL: save on the way out, and keep the copy on
+		// this device. Only when changes are unsaved and saving is failing (or the copy can't be
+		// kept) does the browser ask first, so a healthy exam never nags.
+		if (nav.type === 'leave') {
+			saveNow({ keepalive: true });
+			writeLocal();
+			if (changes > acked && (saveState === 'error' || !online || !backupOk)) nav.cancel();
+			return;
+		}
+		// Time is up and the submit failed: the time-up dialog stays in charge, so let the page go.
+		// The copy on this device keeps `timeUp`, and opening the exam again submits it.
+		if (timeUp) {
+			saveNow({ keepalive: true });
+			return;
+		}
+		// A link, the Back button or gesture: ask first with the Save and leave dialog. Focus goes
+		// back to where it was, unless that is in a dialog this closes.
+		nav.cancel();
+		const active = document.activeElement;
+		const opener =
+			active instanceof HTMLElement && active !== document.body && !active.closest('dialog')
+				? active
+				: leaveButton;
+		submitOpen = sheetOpen = false;
+		openLeave(opener);
 	});
 	onDestroy(() => {
 		// A save still in flight must not retry, navigate or reload once this page is gone.
@@ -686,7 +737,8 @@
 			<Button
 				variant="ghost"
 				class="h-11 rounded-full px-3 max-sm:w-11"
-				onclick={() => (leaveOpen = true)}
+				bind:ref={leaveButton}
+				onclick={() => openLeave()}
 				aria-label="Save and leave"
 			>
 				<LogOut data-icon="inline-start" />
@@ -1028,7 +1080,7 @@
 
 <!-- D2 Save and leave -->
 <Modal
-	bind:open={leaveOpen}
+	bind:open={() => leaveOpen, setLeaveOpen}
 	title="Save and leave?"
 	description="Your answers and time left are saved. Continue this exam from your dashboard."
 >
@@ -1039,11 +1091,16 @@
 		</p>
 	{/if}
 	{#snippet actions()}
-		<Button variant="outline" class="h-11 rounded-full px-5" onclick={() => (leaveOpen = false)}>
+		<Button variant="outline" class="h-11 rounded-full px-5" onclick={() => setLeaveOpen(false)}>
 			Stay
 		</Button>
 		{#if leaveFailed}
-			<Button variant="outline" class="h-11 rounded-full px-5" href={resolve('app')}>
+			<Button
+				variant="outline"
+				class="h-11 rounded-full px-5"
+				href={resolve('app')}
+				onclick={() => (allowLeave = true)}
+			>
 				Leave anyway
 			</Button>
 		{/if}
