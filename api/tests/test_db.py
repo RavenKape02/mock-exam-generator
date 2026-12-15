@@ -1,11 +1,14 @@
-"""The engine, the session factory and the get_db dependency (no database needed)."""
+"""The engine, the session factory, the get_db dependency and the migration timeouts.
+
+Only the migration timeout test needs the database.
+"""
 
 from typing import Any
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import text
+from sqlalchemy import Connection, Engine, text
 
 from oplan_api import db
 from oplan_api.db import POOL_TIMEOUT_SECONDS, DbSession, dispose_db, init_db
@@ -87,3 +90,23 @@ def test_dispose_without_engine_is_a_no_op() -> None:
     init_db(app, make_settings())
 
     dispose_db(app)
+
+
+def _timeouts(conn: Connection) -> tuple[str, str]:
+    lock = conn.execute(text("SHOW lock_timeout")).scalar_one()
+    statement = conn.execute(text("SHOW statement_timeout")).scalar_one()
+    return lock, statement
+
+
+def test_migration_timeouts_are_local_to_the_transaction(db_engine: Engine) -> None:
+    with db_engine.connect() as conn:
+        before = _timeouts(conn)
+        conn.commit()
+
+        with conn.begin():
+            db.set_migration_timeouts(conn)
+            # Postgres shows 120s as "2min".
+            assert _timeouts(conn) == ("5s", "2min")
+
+        assert _timeouts(conn) == before
+        assert before != ("5s", "2min")
