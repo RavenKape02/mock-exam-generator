@@ -26,6 +26,11 @@
 		/** A line said under the title, such as that the exam clock keeps running */
 		note?: string;
 		/**
+		 * The page's live announcement (time warnings, offline, saving) while this dialog is open:
+		 * the page around an open dialog is inert, so its own live region is not read then.
+		 */
+		announcement?: string;
+		/**
 		 * The log-in ended. Given (an exam in progress), the dialog stays on the page and says so
 		 * instead of leaving for the log-in page, and calls this so the page can offer to log in.
 		 */
@@ -40,6 +45,7 @@
 		item,
 		keyReason = true,
 		note: line,
+		announcement,
 		onsignedout,
 		onsaved
 	}: Props = $props();
@@ -138,6 +144,7 @@
 <Modal
 	bind:open
 	dismissable={!pending}
+	{announcement}
 	title={item.report ? 'Change your report' : 'Report a problem'}
 	description="Question {item.n}. Tell us what looks wrong and we'll check it.{line
 		? ` ${line}`

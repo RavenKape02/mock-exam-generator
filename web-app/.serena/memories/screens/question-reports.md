@@ -57,3 +57,4 @@
   after close); after closing, focus goes to the next `[data-resolve]` button or the tabindex=-1 heading,
   then the status message is written; it calls the page's
   `detail.retry` so History shows "Report resolved/dismissed" (ACTIONS map).
+- `MyReportRow.examStatus` (in-progress | done | abandoned): "Your reports" links done rows to the review, in-progress rows to the exam ("Back to the exam"), and shows "Exam discarded" with no link. ReportDialog takes `announcement` and forwards it to Modal; TakeExam passes it.

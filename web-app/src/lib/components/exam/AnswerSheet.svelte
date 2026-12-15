@@ -34,6 +34,17 @@
 		wrong: 'wrong'
 	};
 
+	/** A practice in progress shows checked answers as right or wrong, so the key names those too. */
+	const checkedAny = $derived(
+		mode === 'exam' &&
+			sections.some((section) =>
+				section.items.some((i) => {
+					const s = status(i);
+					return s === 'correct' || s === 'wrong';
+				})
+			)
+	);
+
 	function label(item: ExamItem<Q>, section: ExamSection<Q>, s: BubbleStatus) {
 		const parts = [`${section.short} question ${item.n}`, STATUS_WORDS[s]];
 		if (flagged(item)) parts.push('flagged');
@@ -118,6 +129,14 @@
 			<li class="flex items-center gap-1.5">
 				<span class="h-2.5 w-3.5 rounded-[50%] bg-foreground"></span>Answered
 			</li>
+			{#if checkedAny}
+				<li class="flex items-center gap-1.5">
+					<span class="h-2.5 w-3.5 rounded-[50%] bg-success"></span>Correct
+				</li>
+				<li class="flex items-center gap-1.5">
+					<span class="h-2.5 w-3.5 rounded-[50%] bg-danger"></span>Wrong
+				</li>
+			{/if}
 			<li class="flex items-center gap-1.5">
 				<span class="h-2.5 w-3.5 rounded-[50%] border border-foreground/40"></span>Not yet
 			</li>

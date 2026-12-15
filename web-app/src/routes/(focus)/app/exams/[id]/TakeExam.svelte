@@ -805,6 +805,8 @@
 	function choose(letter: string) {
 		if (timeUp) return; // answers are final once time is up
 		if (checks.has(item.question.id)) return; // so is a checked practice answer
+		// And one on its way to be checked: the answer shown is always the one being checked.
+		if (checking === item.question.id) return;
 		if (answers[item.question.id] === letter) return;
 		answers[item.question.id] = letter;
 		if (checkNote?.id === item.question.id) checkNote = null;
@@ -816,7 +818,8 @@
 	 * leaving it out, and it is graded as wrong with no penalty.
 	 */
 	async function clearAnswer() {
-		if (timeUp || checks.has(item.question.id) || !answers[item.question.id]) return;
+		const id = item.question.id;
+		if (timeUp || checks.has(id) || checking === id || !answers[id]) return;
 		const n = item.n;
 		delete answers[item.question.id];
 		changed();
@@ -833,6 +836,11 @@
 	// is never disabled: pressed with nothing shaded, it says what to do instead.
 	/** The question id whose Check is on its way, so a second press waits for it. */
 	let checking = $state<string | null>(null);
+	/**
+	 * The question on screen is being checked: its options are locked until the answer comes
+	 * back, so a different shade can never be shown over the answer that is graded.
+	 */
+	const pending = $derived(checking === item.question.id);
 	/** A note under the Check button of one question: what to do first, or why Check failed. */
 	let checkNote = $state<{ id: string; text: string; error: boolean } | null>(null);
 	/** The result line; it takes focus after Check, so it is read out at once. */
@@ -856,8 +864,12 @@
 			noteCheck(id, 'Choose an answer, then check it.', false);
 			return;
 		}
+		// Its options lock while it is checked. A disabled radio cannot hold focus, so focus
+		// that was on one moves to the card, where the keys still work.
+		const onOption = !!card?.querySelector('fieldset')?.contains(document.activeElement);
 		checking = id;
 		checkNote = null;
+		if (onOption) focusCard();
 		try {
 			const result = await checkAnswer(examId, target.index, chosen);
 			if (closed) return;
@@ -1042,7 +1054,8 @@
 				? letters[Number(key) - 1]
 				: letters.find((l) => l.toLowerCase() === key);
 
-		const clear = inCard && !checked && (key === '0' || key === 'delete' || key === 'backspace');
+		const clear =
+			inCard && !checked && !pending && (key === '0' || key === 'delete' || key === 'backspace');
 		// Not on a button or link, where Enter already presses it.
 		const enter =
 			practice &&
@@ -1056,7 +1069,7 @@
 			// Nothing shaded: nothing to erase, and the key keeps its usual meaning.
 			if (!answers[item.question.id]) return;
 			clearAnswer();
-		} else if (pick && !checked) {
+		} else if (pick && !checked && !pending) {
 			choose(pick);
 			focusCard(pick);
 		} else if ((key === 'n' && inCard) || (key === 'arrowright' && !inRadios)) {
@@ -1383,7 +1396,7 @@
 												text={option.text}
 												lang={questionLang(item.question)}
 												checked={answers[item.question.id] === option.label}
-												disabled={timeUp}
+												disabled={timeUp || pending}
 												onselect={() => choose(option.label)}
 												shortcut={String(i + 1)}
 											/>
@@ -1399,7 +1412,7 @@
 														{checking === item.question.id ? 'Checking…' : 'Check answer'}
 													</Button>
 												{/if}
-												{#if answers[item.question.id] && !timeUp}
+												{#if answers[item.question.id] && !timeUp && !pending}
 													<Button
 														variant="ghost"
 														class={cn(
@@ -1689,6 +1702,7 @@
 			item={{ index: target.index, n: target.n, report: reports.get(target.question.id) ?? null }}
 			keyReason={reporting.keyReason}
 			note={reporting.note}
+			{announcement}
 			onsignedout={() => logInEnded(false)}
 			onsaved={(report) => reportSaved(target, report)}
 		/>

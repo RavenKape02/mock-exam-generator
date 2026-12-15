@@ -69,8 +69,13 @@ export function reportItem(
 /** One of your reports in "Your reports" (Settings), with the exam question it came from. */
 export interface MyReportRow extends MyReport {
 	id: number;
-	/** The exam you reported it from (always a submitted one) */
+	/** The exam you reported it from */
 	examId: string;
+	/**
+	 * That exam now: a report can be sent while it is being taken, and it may be discarded later.
+	 * Only a done exam has a review to link to.
+	 */
+	examStatus: 'in-progress' | 'done' | 'abandoned';
 	/** The question's position in that exam, from 0 */
 	index: number;
 	/** The question's number in that exam, from 1 */

@@ -1,7 +1,8 @@
 <script lang="ts">
-	// "Your reports" in Settings: the questions this student reported from their exam reviews
-	// (the latest 50, newest first) and what happened to each: still waiting, fixed, checked, or
-	// checked and kept. Each row links to the question on that exam's review.
+	// "Your reports" in Settings: the questions this student reported from their exams (the latest
+	// 50, newest first) and what happened to each: still waiting, fixed, checked, or checked and
+	// kept. A row of a done exam links to the question on its review; one sent during an exam
+	// still in progress links back to that exam, and a discarded exam has nothing to open.
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
@@ -148,14 +149,32 @@
 							</p>
 						{/if}
 					</div>
-					<Button
-						variant="ghost"
-						href={questionHref(r)}
-						class="-ml-3 h-11 self-start rounded-full px-3 md:ml-0 md:self-center"
-					>
-						See question <span class="tabular">{r.n}</span>
-						<ArrowRight data-icon="inline-end" aria-hidden="true" />
-					</Button>
+					{#if r.examStatus === 'done'}
+						<Button
+							variant="ghost"
+							href={questionHref(r)}
+							class="-ml-3 h-11 self-start rounded-full px-3 md:ml-0 md:self-center"
+						>
+							See question <span class="tabular">{r.n}</span>
+							<ArrowRight data-icon="inline-end" aria-hidden="true" />
+						</Button>
+					{:else if r.examStatus === 'in-progress'}
+						<!-- The answers stay hidden until it is submitted, so the link goes to the exam -->
+						<Button
+							variant="ghost"
+							href={resolve(`app/exams/${r.examId}`)}
+							class="-ml-3 h-11 self-start rounded-full px-3 md:ml-0 md:self-center"
+						>
+							Back to the exam<span class="sr-only">, question {r.n}</span>
+							<ArrowRight data-icon="inline-end" aria-hidden="true" />
+						</Button>
+					{:else}
+						<p
+							class="flex h-11 flex-none items-center self-start text-xs text-muted-foreground md:self-center"
+						>
+							Exam discarded
+						</p>
+					{/if}
 				</li>
 			{/each}
 		</ul>

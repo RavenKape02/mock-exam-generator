@@ -384,7 +384,8 @@
 
 	/**
 	 * One exam's mistakes as graded, against those the plan can still offer: fewer when a question
-	 * was taken out of the bank since. Null when nothing is missing.
+	 * was taken out of the bank since, its topic or figure is off, or it is in the exam in
+	 * progress. Null when nothing is missing.
 	 */
 	const retired = $derived.by(() => {
 		if (!mistakesRun || !sourceExam || !shown || shown.mistakes === null) return null;
@@ -448,6 +449,8 @@
 	}
 
 	let confirmDiscard = $state(false);
+	/** What the discard dialog calls the pending session, fixed while it is open. */
+	let discardWord = $state<'exam' | 'practice'>('exam');
 	let discarding = $state(false);
 	let discardError = $state('');
 
@@ -471,7 +474,7 @@
 </script>
 
 <svelte:head>
-	<title>New exam · Oplan Aral</title>
+	<title>{practice ? 'New practice' : 'New exam'} · Oplan Aral</title>
 </svelte:head>
 
 <PageHeader
@@ -556,8 +559,15 @@
 				{pending.mode === 'practice' ? 'Continue practice' : 'Continue exam'}
 				<ArrowRight data-icon="inline-end" />
 			</Button>
-			<Button variant="ghost" class={pill} onclick={() => (confirmDiscard = true)}>
-				Discard exam
+			<Button
+				variant="ghost"
+				class={pill}
+				onclick={() => {
+					discardWord = pending?.mode === 'practice' ? 'practice' : 'exam';
+					confirmDiscard = true;
+				}}
+			>
+				{pending.mode === 'practice' ? 'Discard practice' : 'Discard exam'}
 			</Button>
 		</div>
 	</section>
@@ -911,10 +921,11 @@
 			</dl>
 
 			{#if retired}
-				<!-- The exam's graded mistakes include questions taken out of the bank since -->
+				<!-- Some graded mistakes cannot be served now: taken out of the bank, switched off, or in
+				     the exam in progress -->
 				<p class="mt-3 text-xs leading-relaxed text-muted-foreground">
-					{num(retired.servable)} of your {num(retired.graded)} mistakes can be retried. The others were
-					taken out of the question bank.
+					{num(retired.servable)} of your {num(retired.graded)} mistakes can be retried. The others can't
+					be used right now.
 				</p>
 			{/if}
 
@@ -1004,16 +1015,18 @@
 
 <Modal
 	bind:open={confirmDiscard}
-	title="Discard this exam?"
+	title="Discard this {discardWord}?"
 	description="Your answers will be lost. The questions it used still count toward today's limit."
 >
 	{#if discardError}
 		<p class="text-sm text-danger" role="alert">{discardError}</p>
 	{/if}
 	{#snippet actions()}
-		<Button variant="ghost" class={pill} onclick={() => (confirmDiscard = false)}>Keep exam</Button>
+		<Button variant="ghost" class={pill} onclick={() => (confirmDiscard = false)}
+			>Keep {discardWord}</Button
+		>
 		<Button variant="destructive" class={pill} onclick={discard} disabled={discarding}>
-			{discarding ? 'Discarding…' : 'Discard exam'}
+			{discarding ? 'Discarding…' : `Discard ${discardWord}`}
 		</Button>
 	{/snippet}
 </Modal>

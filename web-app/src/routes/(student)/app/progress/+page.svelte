@@ -41,7 +41,16 @@
 
 	/** The level's subjects in its own order */
 	const subjectOrder = $derived(data?.subjects.map((s) => s.slug) ?? []);
-	const fresh = $derived(!!data && data.subjects.every((s) => s.trend.length === 0));
+	/**
+	 * Nothing finished yet. The trends count mock exams only, so a student with only practice has
+	 * none, yet practice still fills the topics, the weakest and the mistakes.
+	 */
+	const fresh = $derived(
+		!!data &&
+			data.subjects.every((s) => s.trend.length === 0) &&
+			data.topics.every((t) => t.total === 0) &&
+			data.mistakes === 0
+	);
 
 	// A full exam has every subject, so it is in every trend; a one-subject exam is in one.
 	const fullIds = $derived.by(() => {
@@ -189,8 +198,8 @@
 					class="grid h-[220px] place-items-center rounded-2xl bg-muted px-6 text-center text-sm text-muted-foreground"
 				>
 					{view === 'all'
-						? 'No full exams yet. Pick a subject to see your one-subject exams.'
-						: `No exams with ${SUBJECTS[view].name} yet.`}
+						? 'No full mock exams yet. Pick a subject to see your one-subject exams.'
+						: `No mock exams with ${SUBJECTS[view].name} yet.`}
 				</p>
 			{/if}
 			<p class="mt-3 text-xs text-muted-foreground">

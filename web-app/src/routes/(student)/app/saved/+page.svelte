@@ -121,6 +121,13 @@
 		announcement = message;
 	}
 
+	/** Focus the first row's Remove, or the empty state's heading when there are no rows. */
+	async function focusFirstRow() {
+		await tick();
+		const first = shown[0];
+		document.getElementById(first ? `remove-${rowKey(first)}` : 'saved-empty')?.focus();
+	}
+
 	/**
 	 * Take the question off the list at once and move focus to the next row's Remove (the one
 	 * before when it was the last, or the empty state's heading). If the server says no, it comes
@@ -135,13 +142,26 @@
 		list.set(page);
 		await tick();
 		const target = shown[at] ?? shown[at - 1];
+		// The last row on screen with more saved after it: the list loads again once the server
+		// has removed it (the skeleton shows meanwhile), then focus goes to its first row.
+		const refill = !target && !!page.nextCursor;
 		if (target) document.getElementById(`remove-${rowKey(target)}`)?.focus();
-		else if (page.nextCursor) list.retry();
-		else document.getElementById('saved-empty')?.focus();
+		else if (!refill) document.getElementById('saved-empty')?.focus();
 
 		try {
 			await unsaveItem(q.examId, q.index);
 			void announce('Removed from your saved questions.');
+			if (refill && listKey() === key && list.current === page) {
+				try {
+					const fresh = await listSaved(query());
+					if (listKey() === key && list.current === page) {
+						list.set(fresh);
+						await focusFirstRow();
+					}
+				} catch {
+					if (list.current === page) list.retry();
+				}
+			}
 		} catch (error) {
 			// Put it back in its newest-first place, if the list is still the one it was on.
 			const now = list.current;
@@ -151,6 +171,10 @@
 				const restored = [...now.items];
 				restored.splice(i === -1 ? restored.length : i, 0, q);
 				list.set({ items: restored, nextCursor: now.nextCursor });
+				if (refill) {
+					await tick();
+					document.getElementById(`remove-${rowKey(q)}`)?.focus();
+				}
 			}
 			void announce(
 				error instanceof ApiError && error.status !== 0
@@ -187,7 +211,8 @@
 		title="We could not load your saved questions"
 		onretry={list.retry}
 	/>
-{:else if !list.current}
+{:else if !list.current || (shown.length === 0 && list.current.nextCursor)}
+	<!-- Also while the last row on screen was removed and the next ones load -->
 	{@render skeleton()}
 {:else if shown.length === 0}
 	<Panel i={1}>
@@ -234,7 +259,10 @@
 						>
 							<div class="flex min-w-0 flex-1 flex-col gap-1">
 								<!-- One plain line of the question (no LaTeX or tags); the review has all of it -->
-								<p class="line-clamp-2 max-w-[70ch] text-sm leading-snug wrap-break-word">
+								<p
+									id="stem-{rowKey(q)}"
+									class="line-clamp-2 max-w-[70ch] text-sm leading-snug wrap-break-word"
+								>
 									{snippetText(q.stem)}
 								</p>
 								<p
@@ -252,8 +280,11 @@
 									variant="ghost"
 									href={`${resolve(`app/exams/${q.examId}/review`)}#question-${q.n}`}
 									class="h-11 rounded-full px-3 text-[0.8125rem] font-medium"
+									aria-describedby="stem-{rowKey(q)}"
 								>
-									Open<span class="sr-only"> question {q.n}</span>
+									Open<span class="sr-only"
+										>: {topicName(level, q.subject, q.topic)}, saved {shortDate(q.savedAt)}</span
+									>
 									<ArrowRight data-icon="inline-end" aria-hidden="true" />
 								</Button>
 								<Button
@@ -261,7 +292,12 @@
 									variant="ghost"
 									size="icon"
 									class="size-11 rounded-full text-muted-foreground hover:text-foreground"
-									aria-label="Remove saved question {q.n}"
+									aria-label="Remove from saved: {topicName(
+										level,
+										q.subject,
+										q.topic
+									)}, saved {shortDate(q.savedAt)}"
+									aria-describedby="stem-{rowKey(q)}"
 									onclick={() => remove(q)}
 								>
 									<Trash aria-hidden="true" />
