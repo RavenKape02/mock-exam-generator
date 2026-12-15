@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
-from oplan_api.models import User
+from oplan_api.models import Answer, User
 from oplan_api.services.timeutil import utc_now
 from tests.factories import make_user
 from tests.papers import EXPLANATION, paper_exam
@@ -17,7 +17,15 @@ USER = "user_paper1"
 # Every key a paper question carries, and nothing more.
 QUESTION_KEYS = {"id", "topic", "passageId", "stem", "figure", "options", "dependsOn", "language"}
 # Every top-level key of a paper.
-PAPER_KEYS = {"record", "sections", "passages", "progress", "progressRev", "progressTab"}
+PAPER_KEYS = {
+    "record",
+    "sections",
+    "passages",
+    "progress",
+    "progressRev",
+    "progressTab",
+    "checks",
+}
 
 
 @pytest.fixture
@@ -125,11 +133,62 @@ def test_the_paper_never_sends_keys_or_explanations(
 
     assert response.status_code == 200
     assert set(response.json()) == PAPER_KEYS
+    assert response.json()["checks"] == []
     keys = set(walk_keys(response.json()))
     # The grading fields, and the bank's internal notes, stay on the server.
     hidden = {"key", "explanation", "keySource", "topicHint", "stimulusNote", "isRepeat"}
     assert not keys & hidden
     assert EXPLANATION not in response.text
+
+
+def test_a_mock_paper_has_no_checks_even_with_answer_rows(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    # A mock never has answer rows before submit; even if one existed, its key stays out.
+    built = paper_exam(db_session, user)
+    db_session.add(
+        Answer(
+            exam_id=built.exam.id,
+            position=0,
+            question_id=built.ids[0],
+            chosen="B",
+            key="B",
+            is_correct=True,
+            checked_at=utc_now(),
+        )
+    )
+    db_session.flush()
+
+    response = get_paper(auth_client, tokens, built.exam.id)
+
+    assert response.json()["checks"] == []
+    assert not set(walk_keys(response.json())) & {"key", "explanation"}
+    assert EXPLANATION not in response.text
+
+
+def test_a_practice_paper_sends_keys_only_for_checked_items(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    built = paper_exam(db_session, user, mode="practice", source="fresh", timed=False)
+    for index, chosen in ((2, "A"), (0, "B")):
+        checked = auth_client.post(
+            f"/api/exams/{built.exam.id}/items/{index}/check",
+            json={"chosen": chosen},
+            headers=tokens.headers(USER),
+        )
+        assert checked.status_code == 200, checked.json()
+
+    body = get_paper(auth_client, tokens, built.exam.id).json()
+
+    assert body["checks"] == [
+        {"index": 0, "chosen": "B", "key": "B", "correct": True, "explanation": EXPLANATION},
+        {"index": 2, "chosen": "A", "key": "B", "correct": False, "explanation": EXPLANATION},
+    ]
+    # Nothing else on the paper carries a key or an explanation.
+    rest = {name: value for name, value in body.items() if name != "checks"}
+    assert not set(walk_keys(rest)) & {"key", "explanation"}
+    assert EXPLANATION not in str(rest)
+    assert body["progress"]["timerOn"] is False
 
 
 def test_saved_progress_comes_back(

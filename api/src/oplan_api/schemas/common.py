@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field
 
 from oplan_api.schemas.base import ApiModel
+
+# An option's letter. A question has four or five, in order.
+OptionLabel = Literal["A", "B", "C", "D", "E"]
 
 
 class ErrorBody(ApiModel):

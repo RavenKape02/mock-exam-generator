@@ -2,6 +2,8 @@
 
 Questions are read into ``PaperQuestion``, which has no ``key`` or
 ``explanation`` field, so neither can leak into the response by accident.
+The only keys on a paper are in ``checks``: a practice session's answers the
+student already locked with Check. A mock never runs that query.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from oplan_api.schemas.paper import (
     PassageOut,
     Progress,
 )
+from oplan_api.services.check import load_checks
 from oplan_api.services.figures import figure_ref
 from oplan_api.services.progress import writer_state
 from oplan_api.services.records import exam_record, timer_on
@@ -67,7 +70,10 @@ def _question(
 
 
 def load_paper(session: Session, exam: Exam, settings: Settings) -> Paper:
-    """Build the paper of ``exam`` in four queries (record, sections, items, passages)."""
+    """Build the paper of ``exam`` in four queries (record, sections, items, passages).
+
+    A practice session takes a fifth, for its checked answers.
+    """
     sections = session.execute(
         select(ExamSection.position, ExamSection.minutes, Subject.slug)
         .join(Subject, Subject.id == ExamSection.subject_id)
@@ -122,4 +128,5 @@ def load_paper(session: Session, exam: Exam, settings: Settings) -> Paper:
         progress=progress,
         progress_rev=writer.rev,
         progress_tab=writer.tab,
+        checks=load_checks(session, exam),
     )

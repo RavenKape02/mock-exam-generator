@@ -1,4 +1,6 @@
-"""Marking questions as seen. Only a submit does this; an abandoned exam does not.
+"""Marking questions as seen: at submit, and at a practice Check for the checked item.
+
+An abandoned exam marks nothing more (its checked items were marked at Check).
 
 The builder prefers questions a user has never seen, then the least recently
 seen ones, so ``last_seen_at`` moves forward on every submit.

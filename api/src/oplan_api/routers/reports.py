@@ -17,18 +17,11 @@ from oplan_api.db import DbSession
 from oplan_api.errors import AppError
 from oplan_api.models import ExamItem
 from oplan_api.rate_limit import ReportRateLimit
-from oplan_api.routers.taking import exam_abandoned, exam_or_404
+from oplan_api.routers.taking import MAX_POSITION, exam_abandoned, exam_or_404, item_not_found
 from oplan_api.schemas.reports import MyReport, MyReportList, ReportIn
 from oplan_api.services.reports import my_report_list, save_report
 
 router = APIRouter(tags=["reports"])
-
-# exam_items.position is a SMALLINT.
-MAX_POSITION = 32_767
-
-
-def item_not_found() -> AppError:
-    return AppError(404, "not_found", "We could not find that question in this exam.")
 
 
 @router.post(

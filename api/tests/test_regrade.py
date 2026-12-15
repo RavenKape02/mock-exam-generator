@@ -20,6 +20,7 @@ from oplan_api.models import (
 from oplan_api.schemas.admin.questions import QuestionEdit
 from oplan_api.schemas.submit import SubmitExam
 from oplan_api.services.admin.question_edit import edit_question, locked_question
+from oplan_api.services.check import check_item
 from oplan_api.services.regrade import RegradeResult, regrade_question
 from oplan_api.services.submit import submit_exam
 from oplan_api.services.timeutil import utc_now
@@ -249,6 +250,34 @@ def test_in_progress_exams_get_no_regraded_at(db_session: Session, user: User) -
     assert (row.key, row.is_correct, row.original_key) == ("C", True, "B")
     assert regraded_at(db_session, built.exam.id) is None
     assert subject_scores(db_session, built.exam.id) == []
+
+
+def test_regrade_updates_a_checked_in_progress_practice_answer(
+    db_session: Session, user: User
+) -> None:
+    built = paper_exam(db_session, user, mode="practice", source="fresh", timed=False)
+    first = built.questions[0]
+    check_item(db_session, built.exam, 0, "C", utc_now())  # wrong while the key is B
+
+    result = regrade(db_session, first, "C")
+
+    assert result == RegradeResult(answers=1, exams=1, score_changes=1)
+    row = answer(db_session, built.exam.id, 0)
+    assert (row.chosen, row.key, row.is_correct, row.original_key) == ("C", "C", True, "B")
+    assert row.checked_at is not None
+    # The exam is still in progress: no scores yet and no regraded_at.
+    assert subject_scores(db_session, built.exam.id) == []
+    assert topic_results(db_session, built.exam.id) == []
+    assert regraded_at(db_session, built.exam.id) is None
+
+    # The later submit keeps the checked row, graded with the new key.
+    exam = db_session.get(Exam, built.exam.id)
+    assert exam is not None
+    assert submit_exam(db_session, exam, SubmitExam(answers={first.id: "B"}, reason="submit"))
+    row = answer(db_session, built.exam.id, 0)
+    assert (row.chosen, row.key, row.is_correct) == ("C", "C", True)
+    # Math: the checked C (right now) and a blank. Science: three blanks.
+    assert subject_scores(db_session, built.exam.id) == [(1, 2), (0, 3)]
 
 
 def edit_for(question: Question, topic_slug: str, **changes: object) -> QuestionEdit:

@@ -1,7 +1,8 @@
 """The exam paper a student answers, and the progress saved while they work.
 
-Nothing here carries a question's key or explanation: those only leave the
-server in the review, after the exam is submitted.
+Nothing here carries a key or explanation, except ``checks``: the practice
+answers the student has already locked with Check. Otherwise keys and
+explanations only leave the server in the review, after the exam is submitted.
 """
 
 from __future__ import annotations
@@ -11,11 +12,11 @@ from typing import Annotated, Literal
 from pydantic import Field, StrictBool, StrictInt, StringConstraints
 
 from oplan_api.schemas.base import ApiModel
-from oplan_api.schemas.common import FigureRef
+from oplan_api.schemas.check import CheckResult
+from oplan_api.schemas.common import FigureRef, OptionLabel
 from oplan_api.schemas.exam_record import ExamRecord
 from oplan_api.schemas.exams import SubjectSlug
 
-OptionLabel = Literal["A", "B", "C", "D", "E"]
 # The language of a question's stem and options; the web app sets ``lang`` from it.
 QuestionLanguage = Literal["en", "fil"]
 # More than any exam can hold (six subjects of 60), so oversized bodies fail early.
@@ -108,6 +109,10 @@ class Paper(ApiModel):
     ``baseRev`` (see ``ProgressSave``). ``progressTab`` is the ``tab`` of the page
     that made the last applied save (null before any save), so a page can tell
     whether its on-device backup is at least as new as the server copy.
+
+    ``checks`` are the practice answers already locked with Check, in exam
+    order, with their keys and explanations. They come from the server, so
+    they win over any saved or on-device answer. A mock's is always empty.
     """
 
     record: ExamRecord
@@ -116,3 +121,4 @@ class Paper(ApiModel):
     progress: Progress
     progress_rev: int
     progress_tab: str | None
+    checks: list[CheckResult]
