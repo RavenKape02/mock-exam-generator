@@ -20,28 +20,48 @@ class PlanTopic(ApiModel):
     """How many questions a topic gets.
 
     ``missed`` is the user's miss rate in the topic, 0 to 1, or null with no answers yet.
+    ``unseen`` counts the topic's servable questions the user has never seen and that
+    are not in their in-progress exam.
     """
 
     slug: str
     name: str
     count: int
     missed: float | None
+    unseen: int
 
 
 class PlanSubject(ApiModel):
+    """One subject of the plan.
+
+    ``unseen`` is the subject's servable questions the user has never seen and that are
+    not in their in-progress exam. ``repeats`` is how many picked questions the user has
+    seen before; ``short_by`` is how many fewer than requested the subject could get.
+    """
+
     slug: str
     topics: list[PlanTopic]
     total: int
     minutes: int
+    unseen: int
+    repeats: int
+    short_by: int
 
 
 class ExamPlan(ApiModel):
-    """The new-exam page's preview of the split, built the same way ``POST /exams`` builds."""
+    """The new-exam page's preview of the split, built the same way ``POST /exams`` builds.
+
+    ``repeats`` and ``short_by`` are the sums over the subjects. ``charge`` is how many
+    questions starting this exam takes from today's limit.
+    """
 
     subjects: list[PlanSubject]
     total: int
     minutes: int
     usage: Usage
+    repeats: int
+    short_by: int
+    charge: int
 
 
 class CreateExam(ApiModel):

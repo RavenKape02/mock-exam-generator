@@ -1,10 +1,19 @@
 from fastapi.testclient import TestClient
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from oplan_api.models import ExamTopicResult, Level
+from oplan_api.models import ExamTopicResult, Level, Question, Topic
+from oplan_api.services.seen import mark_seen
 from oplan_api.services.timeutil import utc_now
-from tests.factories import make_exam, make_question, make_topic, make_user, seeded_subject
+from tests.factories import (
+    add_item,
+    add_section,
+    make_exam,
+    make_question,
+    make_topic,
+    make_user,
+    seeded_subject,
+)
 from tests.tokens import TokenFactory
 
 USER = "user_planner1"
@@ -50,6 +59,10 @@ def test_plan_for_a_new_user_splits_evenly(
     assert body["total"] == 80
     assert body["minutes"] == 80
     assert body["usage"]["left"] == 1200
+    for subject in body["subjects"]:
+        assert [t["unseen"] for t in subject["topics"]] == [30, 30]
+        assert (subject["unseen"], subject["repeats"], subject["shortBy"]) == (60, 0, 0)
+    assert (body["repeats"], body["shortBy"], body["charge"]) == (0, 0, 80)
 
 
 def test_plan_defaults_to_the_users_count_and_a_full_exam(
@@ -99,6 +112,84 @@ def test_plan_reports_a_short_subject(
 
     assert body["subjects"][0]["total"] == 8
     assert body["minutes"] == 8
+
+
+def questions_of(session: Session, topic: Topic) -> list[Question]:
+    return list(
+        session.scalars(select(Question).where(Question.topic_id == topic.id).order_by(Question.id))
+    )
+
+
+def test_plan_counts_unseen_questions_per_subject_and_topic(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session
+) -> None:
+    topics = add_bank(db_session)
+    user = make_user(db_session, clerk_id=USER)
+    first, second = topics["math"]
+    # What submitting one exam with 5 + 3 math questions marks seen.
+    seen = questions_of(db_session, first)[:5] + questions_of(db_session, second)[:3]
+    mark_seen(db_session, user.clerk_id, [q.id for q in seen], utc_now())
+
+    body = get_plan(auth_client, tokens, perSubject=20)
+
+    math, *others = body["subjects"]
+    assert [t["unseen"] for t in math["topics"]] == [25, 27]
+    assert math["unseen"] == 52
+    assert math["repeats"] == 0
+    assert [s["unseen"] for s in others] == [60, 60, 60]
+
+
+def test_plan_reports_repeats_once_the_unseen_run_out(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session
+) -> None:
+    topics = add_bank(db_session, per_topic=10)
+    user = make_user(db_session, clerk_id=USER)
+    first, second = topics["math"]
+    seen = questions_of(db_session, first)[:8] + questions_of(db_session, second)[:7]
+    mark_seen(db_session, user.clerk_id, [q.id for q in seen], utc_now())
+
+    body = get_plan(auth_client, tokens, type="subject", subject="math", perSubject=10)
+
+    (math,) = body["subjects"]
+    assert math["unseen"] == 5
+    assert (math["total"], math["repeats"], math["shortBy"]) == (10, 5, 0)
+    assert (body["repeats"], body["shortBy"], body["charge"]) == (5, 0, 10)
+
+
+def test_plan_reports_the_shortfall_and_charges_what_is_built(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session
+) -> None:
+    add_bank(db_session, per_topic=4)
+
+    one = get_plan(auth_client, tokens, type="subject", subject="science", perSubject=10)
+    full = get_plan(auth_client, tokens, perSubject=10)
+
+    (science,) = one["subjects"]
+    assert (science["total"], science["shortBy"], science["repeats"]) == (8, 2, 0)
+    assert (one["shortBy"], one["repeats"], one["charge"]) == (2, 0, 8)
+    assert [s["shortBy"] for s in full["subjects"]] == [2, 2, 2, 2]
+    assert (full["total"], full["shortBy"], full["charge"]) == (32, 8, 32)
+
+
+def test_plan_does_not_count_questions_of_the_in_progress_exam_as_unseen(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session
+) -> None:
+    topics = add_bank(db_session, per_topic=10)
+    user = make_user(db_session, clerk_id=USER)
+    math = seeded_subject(db_session, slug="math")
+    first, _ = topics["math"]
+    exam = make_exam(db_session, user)
+    add_section(db_session, exam, math)
+    for position, question in enumerate(questions_of(db_session, first)[:4]):
+        add_item(db_session, exam, question, position)
+
+    body = get_plan(auth_client, tokens, type="subject", subject="math", perSubject=10)
+
+    (subject,) = body["subjects"]
+    assert [t["unseen"] for t in subject["topics"]] == [6, 10]
+    assert subject["unseen"] == 16
+    # The held questions are neither unseen nor picked as repeats.
+    assert (subject["total"], subject["repeats"]) == (10, 0)
 
 
 def test_plan_rejects_bad_requests(
