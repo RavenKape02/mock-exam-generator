@@ -309,7 +309,8 @@
 			})
 			.catch((error: unknown): SaveResult => {
 				// The page was left, submitted or overtaken while this save was in flight: no
-				// navigation and no retry from here (a submit that fails reopens saving).
+				// navigation and no retry from here (a submit that fails starts saving again, see
+				// resumeSaving).
 				if (closed) {
 					saveState = 'error';
 					return 'closed';
@@ -533,7 +534,9 @@
 	// ---- Screen reader announcements -----------------------------------------------------------
 	// The save note and the clock are visual only (the clock is not a live region, on purpose), so
 	// changes that matter are announced once: saves starting to fail or working again, and five
-	// minutes and one minute left while the timer is on.
+	// minutes and one minute left while the timer is on. Every dialog the student can have open
+	// meanwhile (answer sheet, submit, leave, log in) reads the same text from its own live region:
+	// a modal dialog makes the page's region inert, so it is not read while one is open.
 	let announcement = $state('');
 	/** How the last save ended, or 'online' when the connection just came back (see ononline). */
 	let lastSettled: 'saved' | 'error' | 'online' = 'saved';
@@ -637,6 +640,17 @@
 		submit('time-up');
 	}
 
+	/**
+	 * A submit that failed lets saving run again. The submit stopped it (`closed`) and dropped any
+	 * save that was waiting, and a save in flight that failed meanwhile was not retried, so send
+	 * what the server has not confirmed: the status strip's "Retrying" is then true.
+	 */
+	function resumeSaving() {
+		if (closed) return;
+		if (saveState === 'error') scheduleSave(RETRY_DELAY);
+		else if (changes > acked) scheduleSave(0);
+	}
+
 	async function submit(reason: 'submit' | 'time-up') {
 		if (submitState === 'submitting' || submitState === 'done') return;
 		clearTimeout(retryTimer);
@@ -712,6 +726,7 @@
 				error instanceof ApiError
 					? error.message
 					: 'Something went wrong. Your answers are still here, so try again.';
+			resumeSaving();
 			// The dialog can't be closed while submitting, but never let a later path hide the error.
 			if (reason === 'submit' && !submitOpen) submitOpen = true;
 		}
@@ -1184,6 +1199,7 @@
 <Modal
 	bind:open={sheetOpen}
 	variant="sheet"
+	{announcement}
 	title="Answer sheet"
 	description="{answeredCount} of {items.length} answered{flags.size
 		? ` · ${flags.size} flagged`
@@ -1200,6 +1216,7 @@
 <Modal
 	bind:open={submitOpen}
 	dismissable={submitState !== 'submitting'}
+	{announcement}
 	title="Submit your exam?"
 	description={unanswered
 		? `You have ${unanswered} unanswered question${unanswered === 1 ? '' : 's'}. Once you submit, you can't change your answers.`
@@ -1234,6 +1251,7 @@
 <!-- D2 Save and leave -->
 <Modal
 	bind:open={() => leaveOpen, setLeaveOpen}
+	{announcement}
 	title="Save and leave?"
 	description="Your answers and time left are saved. Continue this exam from your dashboard."
 >
@@ -1319,6 +1337,7 @@
 <!-- D4 The log-in ended (asked once; the strip in the header keeps offering to log in) -->
 <Modal
 	bind:open={signedOutOpen}
+	{announcement}
 	title="Log in again to keep saving"
 	description={backupOk
 		? "Your answers are kept on this device. After you log in, you'll come back to this exam where you left off."

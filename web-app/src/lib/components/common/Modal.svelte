@@ -13,6 +13,11 @@
 		/** Escape, the backdrop and the close button close it (false for must-answer dialogs) */
 		dismissable?: boolean;
 		variant?: 'dialog' | 'sheet';
+		/**
+		 * Status text to read out while the dialog is open. A modal dialog makes the rest of the
+		 * page inert, so the page's own live region is not read meanwhile: pass the same text here.
+		 */
+		announcement?: string;
 		/** Buttons, primary last */
 		actions?: Snippet;
 		children?: Snippet;
@@ -25,6 +30,7 @@
 		description,
 		dismissable = true,
 		variant = 'dialog',
+		announcement,
 		actions,
 		children,
 		class: className
@@ -109,6 +115,9 @@
 		{/if}
 	</header>
 	{@render children?.()}
+	{#if announcement !== undefined}
+		<p class="sr-only" aria-live="polite">{announcement}</p>
+	{/if}
 	{#if actions}
 		<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
 			{@render actions()}
