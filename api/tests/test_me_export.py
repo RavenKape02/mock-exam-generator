@@ -286,6 +286,7 @@ def test_a_discarded_exam_is_listed_without_its_questions(
         subject_id=topic.subject_id,
         mode="practice",
         source="fresh",
+        topic_id=topic.id,
         timed=False,
     )
 
@@ -300,12 +301,46 @@ def test_a_discarded_exam_is_listed_without_its_questions(
             "type": "subject",
             "subject": "math",
             "mode": "practice",
+            "source": "fresh",
+            "topic": "algebra",
+            "fromExam": None,
+            "perSubject": 10,
             "questionCount": 1,
+            "timed": False,
             "createdAt": "2026-12-01T02:00:00Z",
             "discardedAt": "2026-12-01T03:00:00Z",
         }
     ]
     assert question.id not in response.text
+
+
+def test_a_discarded_exam_keeps_how_it_was_set_up(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User, topic: Topic
+) -> None:
+    """The timer choice of a mock, and the exam a retry of mistakes came from."""
+    done = answered_exam(db_session, user, DAY, asked_and_chosen(questions(db_session, topic, 1)))
+    make_exam(
+        db_session, user, status="abandoned", created_at=DAY, abandoned_at=DAY, per_subject=30
+    )
+    make_exam(
+        db_session,
+        user,
+        status="abandoned",
+        created_at=DAY + timedelta(days=1),
+        abandoned_at=DAY + timedelta(days=1),
+        mode="practice",
+        source="mistakes",
+        from_exam_id=done.id,
+        timed=False,
+    )
+
+    discarded = export(auth_client, tokens).json()["discardedExams"]
+
+    setup = ("mode", "source", "topic", "fromExam", "perSubject", "timed")
+    assert [tuple(exam[name] for name in setup) for exam in discarded] == [
+        ("practice", "mistakes", None, str(done.id), 10, False),
+        ("mock", None, None, None, 30, True),
+    ]
 
 
 def test_usage_seen_and_saved_questions_are_newest_first(

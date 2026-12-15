@@ -5,6 +5,7 @@ import type {
 	ExamMode,
 	ExamRecord,
 	ExamType,
+	PracticeSource,
 	QuestionCount,
 	SubjectSlug,
 	Usage
@@ -53,7 +54,16 @@ export interface ExportDiscardedExam {
 	type: ExamType;
 	subject: SubjectSlug | null;
 	mode: ExamMode;
+	/** Practice only, else null */
+	source: PracticeSource | null;
+	/** The slug of the one topic a practice kept to, or null */
+	topic: string | null;
+	/** The exam a practice retried mistakes from, or null */
+	fromExam: string | null;
+	perSubject: number;
 	questionCount: number;
+	/** Whether the timer was on when it started */
+	timed: boolean;
 	createdAt: string;
 	discardedAt: string;
 }

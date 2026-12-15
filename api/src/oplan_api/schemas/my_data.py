@@ -11,7 +11,7 @@ import uuid
 
 from oplan_api.schemas.base import ApiModel
 from oplan_api.schemas.exam_record import ExamRecord
-from oplan_api.schemas.exams import ExamLevel, ExamMode, ExamType, SubjectSlug
+from oplan_api.schemas.exams import ExamLevel, ExamMode, ExamType, PracticeSource, SubjectSlug
 from oplan_api.schemas.me import UserSettings
 from oplan_api.schemas.reports import MyReport
 
@@ -50,14 +50,23 @@ class ExportExam(ApiModel):
 
 
 class ExportDiscardedExam(ApiModel):
-    """An exam the student discarded. It was never graded, so it has no record or answers."""
+    """An exam the student discarded. It was never graded, so it has no record or answers.
+
+    The setup fields mean what they do in ``ExamRecord``. ``source``, ``topic`` and
+    ``fromExam`` are null unless a practice session set them.
+    """
 
     id: uuid.UUID
     level: ExamLevel
     type: ExamType
     subject: SubjectSlug | None
     mode: ExamMode
+    source: PracticeSource | None
+    topic: str | None
+    from_exam: uuid.UUID | None
+    per_subject: int
     question_count: int
+    timed: bool
     created_at: dt.datetime
     discarded_at: dt.datetime
 

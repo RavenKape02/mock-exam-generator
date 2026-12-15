@@ -122,12 +122,18 @@ def _discarded_exams(session: Session, user_id: str) -> list[ExportDiscardedExam
             Exam.type,
             Subject.slug,
             Exam.mode,
+            Exam.source,
+            Topic.slug,
+            Exam.from_exam_id,
+            Exam.per_subject,
             Exam.question_count,
+            Exam.timed,
             Exam.created_at,
             Exam.abandoned_at,
         )
         .join(Level, Level.id == Exam.level_id)
         .outerjoin(Subject, Subject.id == Exam.subject_id)
+        .outerjoin(Topic, Topic.id == Exam.topic_id)
         .where(Exam.user_id == user_id, Exam.status == "abandoned")
         .order_by(Exam.created_at.desc(), Exam.id.desc())
     )
@@ -138,7 +144,12 @@ def _discarded_exams(session: Session, user_id: str) -> list[ExportDiscardedExam
             type=exam_type,
             subject=subject,
             mode=mode,
+            source=source,
+            topic=topic,
+            from_exam=from_exam_id,
+            per_subject=per_subject,
             question_count=question_count,
+            timed=timed,
             created_at=created_at,
             discarded_at=abandoned_at,
         )
@@ -148,7 +159,12 @@ def _discarded_exams(session: Session, user_id: str) -> list[ExportDiscardedExam
             exam_type,
             subject,
             mode,
+            source,
+            topic,
+            from_exam_id,
+            per_subject,
             question_count,
+            timed,
             created_at,
             abandoned_at,
         ) in rows

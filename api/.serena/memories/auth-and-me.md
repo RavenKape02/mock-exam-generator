@@ -29,7 +29,8 @@
 - "Download my data": routers/me.py `export_me` -> services/my_data.py `build_my_data(db, user, tz, now)` ->
   schemas/my_data.py `MyData` (its own file: schemas/exams.py imports schemas/me.py, so putting it there would
   be a circular import). Sent as an attachment named by the Manila day, `Cache-Control: no-store`, no rate limit.
-  Lists: exams (ExamRecord + answers), discardedExams, usage, seenQuestions, savedQuestions, reports (all of
+  Lists: exams (ExamRecord + answers), discardedExams (their setup only: source, topic,
+  fromExam, perSubject, timed…), usage, seenQuestions, savedQuestions, reports (all of
   them; Settings shows 50). Rules, each with a test in tests/test_me_export.py:
   - only the caller's rows, for admins too;
   - questions by id only: no text, options, right answers or explanations;
