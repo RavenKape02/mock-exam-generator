@@ -53,6 +53,7 @@ class ExamFilter:
     status: str | None = None
     type: str | None = None
     level: str | None = None
+    mode: str | None = None
 
 
 def list_exams(
@@ -70,6 +71,8 @@ def list_exams(
         query = query.where(Exam.status != "abandoned")
     if filters.type is not None:
         query = query.where(Exam.type == filters.type)
+    if filters.mode is not None:
+        query = query.where(Exam.mode == filters.mode)
     if filters.level is not None:
         query = query.join(Level, Level.id == Exam.level_id).where(Level.slug == filters.level)
     if cursor is not None:

@@ -48,9 +48,10 @@ class Dashboard(ApiModel):
     """The student home page for one level.
 
     ``inProgress`` is the user's in-progress exam whatever its level (there is
-    at most one). ``recent`` is the latest done exams, newest first;
-    ``fullTrend`` the latest full exams' scores, oldest first; ``weakTopics``
-    the weakest topics of ``latestDone``.
+    at most one). ``recent`` is the latest done exams of either mode, newest
+    first. ``latestDone`` is the latest done mock (practice never counts as a
+    score), ``fullTrend`` the latest full mocks' scores, oldest first, and
+    ``weakTopics`` the weakest topics of ``latestDone``.
     """
 
     in_progress: ExamRecord | None

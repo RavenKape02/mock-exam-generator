@@ -127,6 +127,7 @@ def read_exams(
     status: ExamStatus | None = None,
     exam_type: Annotated[ExamType | None, Query(alias="type")] = None,
     level: ExamLevel | None = None,
+    mode: ExamMode | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     cursor: Annotated[str | None, Query(max_length=200)] = None,
 ) -> ExamList:
@@ -136,7 +137,10 @@ def read_exams(
     except CursorError:
         raise AppError(422, "validation", "That page link is not valid.") from None
     filters = ExamFilter(
-        status=status.replace("-", "_") if status else None, type=exam_type, level=level
+        status=status.replace("-", "_") if status else None,
+        type=exam_type,
+        level=level,
+        mode=mode,
     )
     exams, next_cursor = list_exams(db, user.clerk_id, filters, limit, after)
     return ExamList(items=exam_records(db, exams, settings.tz), next_cursor=next_cursor)

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from oplan_api.models import Topic, User
 from oplan_api.services.topic_totals import TopicTotal, weakest
 from tests.factories import make_exam, make_topic, make_user, seeded_subject
-from tests.results_factory import done_exam
+from tests.results_factory import done_exam, practice_exam
 from tests.tokens import TokenFactory
 
 USER = "user_progressreport1"
@@ -133,6 +133,30 @@ def test_progress_sums_every_done_exam_of_the_level(
         ("biology", "Biology", 50),
         ("geometry", "Geometry", 75),
     ]
+
+
+def test_practice_counts_for_topics_but_stays_out_of_the_trends(
+    auth_client: TestClient,
+    tokens: TokenFactory,
+    db_session: Session,
+    user: User,
+    topics: dict[str, Topic],
+) -> None:
+    algebra, biology = topics["algebra"], topics["biology"]
+    math = seeded_subject(db_session, slug="math")
+    mock = done_exam(db_session, user, DAY, {algebra: (3, 4), biology: (2, 4)})
+    practice_exam(db_session, user, DAY + timedelta(days=1), {algebra: (1, 10)}, subject=math)
+
+    body = get(auth_client, tokens).json()
+
+    trends = {s["slug"]: s["trend"] for s in body["subjects"]}
+    assert [p["examId"] for p in trends["math"]] == [str(mock.id)]
+    assert [p["examId"] for p in trends["science"]] == [str(mock.id)]
+    assert {t["topic"]: (t["correct"], t["total"]) for t in body["topics"]} == {
+        "algebra": (4, 14),
+        "biology": (2, 4),
+    }
+    assert [w["topic"] for w in body["weakest"]] == ["algebra", "biology"]
 
 
 def test_progress_before_any_exam_is_empty(

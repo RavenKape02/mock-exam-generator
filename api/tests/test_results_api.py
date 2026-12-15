@@ -13,7 +13,7 @@ from oplan_api.services.scoring import percent
 from oplan_api.services.timeutil import utc_now
 from tests.factories import make_exam, make_topic, make_user, seeded_subject
 from tests.papers import PaperExam, paper_exam
-from tests.results_factory import done_exam
+from tests.results_factory import done_exam, practice_exam
 from tests.tokens import TokenFactory
 
 USER = "user_results1"
@@ -110,6 +110,26 @@ def test_previous_matches_level_type_and_subject(
 
     assert body["subject"] == "math"
     assert body["previous"] == {"id": str(math_before.id), "date": "2026-11-02", "percent": 50}
+
+
+def test_practice_is_never_previous_and_has_no_previous(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User, algebra: Topic
+) -> None:
+    math = seeded_subject(db_session, slug="math")
+    mock_before = done_exam(db_session, user, DAY, {algebra: (1, 2)}, subject=math)
+    practice = practice_exam(
+        db_session, user, DAY + timedelta(hours=1), {algebra: (9, 10)}, subject=math
+    )
+    mock_now = done_exam(
+        db_session, user, DAY + timedelta(hours=2), {algebra: (2, 2)}, subject=math
+    )
+    later_practice = practice_exam(
+        db_session, user, DAY + timedelta(hours=3), {algebra: (1, 10)}, subject=math
+    )
+
+    assert get(auth_client, tokens, mock_now.id).json()["previous"]["id"] == str(mock_before.id)
+    assert get(auth_client, tokens, practice.id).json()["previous"] is None
+    assert get(auth_client, tokens, later_practice.id).json()["previous"] is None
 
 
 def test_an_exam_in_progress_gets_the_latest_done_one(

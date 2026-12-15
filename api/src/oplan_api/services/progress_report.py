@@ -27,8 +27,9 @@ def subject_trends(
 ) -> list[SubjectTrend]:
     """One trend per subject of the level, in subject order, each oldest exam first.
 
-    A subject's trend has a point for every done exam that had the subject,
-    one-subject exams included. A subject with no exams yet has an empty trend.
+    A subject's trend has a point for every done mock that had the subject,
+    one-subject mocks included. Practice stays out of the trend (its topic
+    results still count elsewhere). A subject with no exams yet has an empty trend.
     """
     subjects = session.execute(
         select(Subject.id, Subject.slug)
@@ -45,7 +46,12 @@ def subject_trends(
             ExamSubjectScore.total,
         )
         .join(Exam, Exam.id == ExamSubjectScore.exam_id)
-        .where(Exam.user_id == user_id, Exam.status == "done", Exam.level_id == level_id)
+        .where(
+            Exam.user_id == user_id,
+            Exam.status == "done",
+            Exam.level_id == level_id,
+            Exam.mode == "mock",
+        )
         .order_by(Exam.submitted_at, Exam.id)
     ).all()
     points: dict[int, list[TrendPoint]] = defaultdict(list)

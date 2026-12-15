@@ -7,9 +7,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from oplan_api.models import Topic, User
-from oplan_api.services.dashboard import FULL_TREND_COUNT
+from oplan_api.services.dashboard import FULL_TREND_COUNT, RECENT_COUNT
 from tests.factories import make_exam, make_topic, make_user, seeded_subject
-from tests.results_factory import done_exam
+from tests.results_factory import done_exam, practice_exam
 from tests.tokens import TokenFactory
 
 USER = "user_dashboard1"
@@ -153,6 +153,72 @@ def test_other_levels_and_users_stay_out_but_the_exam_in_progress_shows(
     assert body["inProgress"]["level"] == "high_school"
     assert body["latestDone"] is None
     assert body["recent"] == []
+
+
+def test_practice_is_listed_but_never_the_last_score_or_in_the_trend(
+    auth_client: TestClient,
+    tokens: TokenFactory,
+    db_session: Session,
+    user: User,
+    algebra: Topic,
+    biology: Topic,
+) -> None:
+    math = seeded_subject(db_session, slug="math")
+    mock = done_exam(db_session, user, DAY, {algebra: (3, 4), biology: (1, 4)})
+    practice = practice_exam(
+        db_session, user, DAY + timedelta(days=1), {algebra: (0, 10)}, subject=math
+    )
+
+    body = get(auth_client, tokens).json()
+
+    assert [r["id"] for r in body["recent"]] == [str(practice.id), str(mock.id)]
+    assert body["recent"][0]["mode"] == "practice"
+    assert body["latestDone"]["id"] == str(mock.id)
+    assert [p["id"] for p in body["fullTrend"]] == [str(mock.id)]
+    assert [(w["topic"], w["correct"], w["total"]) for w in body["weakTopics"]] == [
+        ("biology", 1, 4),
+        ("algebra", 3, 4),
+    ]
+
+
+def test_the_last_score_reaches_past_a_run_of_practice(
+    auth_client: TestClient,
+    tokens: TokenFactory,
+    db_session: Session,
+    user: User,
+    algebra: Topic,
+    biology: Topic,
+) -> None:
+    math = seeded_subject(db_session, slug="math")
+    mock = done_exam(db_session, user, DAY, {algebra: (1, 4), biology: (4, 4)})
+    practices = [
+        practice_exam(
+            db_session, user, DAY + timedelta(days=1 + i), {algebra: (5, 10)}, subject=math
+        )
+        for i in range(RECENT_COUNT)
+    ]
+
+    body = get(auth_client, tokens).json()
+
+    assert [r["id"] for r in body["recent"]] == [str(e.id) for e in reversed(practices)]
+    assert body["latestDone"]["id"] == str(mock.id)
+    assert body["latestDone"]["mode"] == "mock"
+    assert [w["topic"] for w in body["weakTopics"]] == ["algebra"]
+    assert [p["id"] for p in body["fullTrend"]] == [str(mock.id)]
+
+
+def test_only_practice_means_no_last_score_yet(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User, algebra: Topic
+) -> None:
+    math = seeded_subject(db_session, slug="math")
+    practice = practice_exam(db_session, user, DAY, {algebra: (2, 10)}, subject=math)
+
+    body = get(auth_client, tokens).json()
+
+    assert [r["id"] for r in body["recent"]] == [str(practice.id)]
+    assert body["latestDone"] is None
+    assert body["fullTrend"] == []
+    assert body["weakTopics"] == []
 
 
 def test_the_dashboard_needs_a_level(

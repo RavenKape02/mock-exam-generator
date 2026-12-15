@@ -27,13 +27,20 @@ FULL_TREND_COUNT = 20
 
 
 def _latest_done(
-    session: Session, user_id: str, level_id: int, limit: int, exam_type: str | None = None
+    session: Session,
+    user_id: str,
+    level_id: int,
+    limit: int,
+    exam_type: str | None = None,
+    mode: str | None = None,
 ) -> list[Exam]:
     query = select(Exam).where(
         Exam.user_id == user_id, Exam.status == "done", Exam.level_id == level_id
     )
     if exam_type is not None:
         query = query.where(Exam.type == exam_type)
+    if mode is not None:
+        query = query.where(Exam.mode == mode)
     return list(
         session.scalars(query.order_by(Exam.submitted_at.desc(), Exam.id.desc()).limit(limit))
     )
@@ -69,18 +76,30 @@ def score_points(session: Session, exams: Sequence[Exam], tz: ZoneInfo) -> list[
 
 
 def dashboard(session: Session, user_id: str, level: str, settings: Settings) -> Dashboard:
-    """The in-progress exam, the latest done exams of ``level``, the full-exam trend,
-    the weakest topics of the latest done exam, and today's usage."""
+    """The in-progress exam, the latest done exams of ``level``, the full-mock trend,
+    the latest done mock with its weakest topics, and today's usage.
+
+    Practice is listed in ``recent`` but never becomes ``latest_done`` and never
+    joins the trend: only mocks are scores to compare.
+    """
     level_id = level_id_of(session, level)
     running = session.scalar(
         select(Exam).where(Exam.user_id == user_id, Exam.status == "in_progress")
     )
     recent = _latest_done(session, user_id, level_id, RECENT_COUNT)
-    full = _latest_done(session, user_id, level_id, FULL_TREND_COUNT, exam_type="full")
+    full = _latest_done(session, user_id, level_id, FULL_TREND_COUNT, exam_type="full", mode="mock")
+    latest = next((exam for exam in recent if exam.mode == "mock"), None)
+    if latest is None and len(recent) == RECENT_COUNT:
+        # Every recent exam is practice, so the latest mock (if any) is further back.
+        older = _latest_done(session, user_id, level_id, 1, mode="mock")
+        latest = older[0] if older else None
+    extra = [latest] if latest is not None and latest not in recent else []
 
-    records = exam_records(session, [*([running] if running else []), *recent], settings.tz)
+    records = exam_records(session, [*([running] if running else []), *recent, *extra], settings.tz)
     in_progress = records.pop(0) if running else None
-    latest = recent[0] if recent else None
+    latest_record = records.pop() if extra else None
+    if latest is not None and not extra:
+        latest_record = records[recent.index(latest)]
     weak = (
         weakest(topic_totals(session, user_id, level_id, exam_id=latest.id), WEAK_TOPIC_COUNT)
         if latest
@@ -88,7 +107,7 @@ def dashboard(session: Session, user_id: str, level: str, settings: Settings) ->
     )
     return Dashboard(
         in_progress=in_progress,
-        latest_done=records[0] if records else None,
+        latest_done=latest_record,
         recent=records,
         full_trend=score_points(session, list(reversed(full)), settings.tz),
         weak_topics=weak,

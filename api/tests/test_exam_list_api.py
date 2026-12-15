@@ -202,6 +202,31 @@ def test_filters_narrow_the_list(
     assert ids(status="done", level="college", type="full") == [str(full.id)]
 
 
+def test_the_mode_filter_splits_mocks_from_practice(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    math = seeded_subject(db_session, slug="math")
+    mock = done_exam(db_session, user, LATE_UTC)
+    practice = done_exam(
+        db_session,
+        user,
+        LATE_UTC - timedelta(days=1),
+        type="subject",
+        subject_id=math.id,
+        mode="practice",
+        source="fresh",
+        timed=False,
+    )
+
+    def ids(**params: object) -> list[str]:
+        return [i["id"] for i in get_exams(auth_client, tokens, **params)["items"]]
+
+    assert ids() == [str(mock.id), str(practice.id)]
+    assert ids(mode="mock") == [str(mock.id)]
+    assert ids(mode="practice") == [str(practice.id)]
+    assert ids(mode="practice", type="full") == []
+
+
 def test_pages_follow_the_cursor_even_when_start_times_tie(
     auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
 ) -> None:
@@ -257,6 +282,7 @@ def test_a_cursor_round_trips(db_session: Session, user: User) -> None:
         {"status": "abandoned"},
         {"type": "mixed"},
         {"level": "upcat"},
+        {"mode": "drill"},
     ],
 )
 def test_bad_queries_are_422(

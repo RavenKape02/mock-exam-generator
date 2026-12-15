@@ -54,3 +54,26 @@ def done_exam(
     )
     session.flush()
     return exam
+
+
+def practice_exam(
+    session: Session,
+    user: User,
+    submitted_at: datetime,
+    results: dict[Topic, tuple[int, int]],
+    *,
+    subject: Subject,
+    **fields: object,
+) -> Exam:
+    """A done fresh practice of one subject (untimed, 10 per subject)."""
+    return done_exam(
+        session,
+        user,
+        submitted_at,
+        results,
+        subject=subject,
+        mode="practice",
+        source="fresh",
+        timed=False,
+        **fields,
+    )

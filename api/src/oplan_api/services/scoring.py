@@ -21,12 +21,16 @@ def percent(correct: int, total: int) -> int:
 
 
 def previous_score(session: Session, exam: Exam, tz: ZoneInfo) -> ScorePoint | None:
-    """The last done exam with the same level, type and subject as ``exam``, before it.
+    """The last done mock with the same level, type and subject as ``exam``, before it.
 
     For a done exam, "before" means submitted earlier; an in-progress exam
-    gets the latest done one.
+    gets the latest done one. Practice is never compared and never compared
+    against: a practice exam gets None, and a mock skips earlier practice.
     """
+    if exam.mode != "mock":
+        return None
     query = select(Exam).where(
+        Exam.mode == "mock",
         Exam.user_id == exam.user_id,
         Exam.status == "done",
         Exam.level_id == exam.level_id,
