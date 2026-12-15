@@ -6,6 +6,7 @@ import Library from '@lucide/svelte/icons/library';
 import Layers from '@lucide/svelte/icons/layers';
 import Workflow from '@lucide/svelte/icons/workflow';
 import MessageSquareWarning from '@lucide/svelte/icons/message-square-warning';
+import Users from '@lucide/svelte/icons/users';
 import { resolve } from '$app/paths';
 import { openReports } from '#lib/state/reports.svelte.js';
 import type { Component } from 'svelte';
@@ -88,6 +89,13 @@ export const NAV: Record<ShellVariant, NavItem[]> = {
 			icon: MessageSquareWarning,
 			badge: () => openReports.count,
 			badgeLabel: (count) => `${count} open`
+		},
+		{
+			label: 'Students',
+			short: 'Students',
+			path: 'admin/students',
+			href: resolve('admin/students'),
+			icon: Users
 		}
 	]
 };
@@ -95,10 +103,14 @@ export const NAV: Record<ShellVariant, NavItem[]> = {
 // Home pages and "New exam" own only their exact path; the rest own their sub-pages too.
 const EXACT = new Set(['app', 'admin', 'app/exams/new']);
 
-/** Path of the nav item a page belongs to when its own path doesn't say (admin question pages). */
+/**
+ * Path of the nav item a page belongs to when its own path doesn't say: admin question pages
+ * (bank or pool), and the exam lookup, which is reached from Students.
+ */
 function section(path: string): string {
 	const question = path.match(/^admin\/questions\/([^/]+)/);
 	if (question) return question[1].startsWith('pool-') ? 'admin/pool' : 'admin/bank';
+	if (path.startsWith('admin/exams/')) return 'admin/students';
 	return path;
 }
 

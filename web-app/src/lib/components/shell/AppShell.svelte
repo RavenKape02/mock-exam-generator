@@ -171,6 +171,8 @@
 						href={item.href}
 						class={cn(
 							'flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors duration-150',
+							// Six admin tabs: under about 352px a 13px "Overview" is wider than its column.
+							items.length > 5 && 'max-[24rem]:text-[0.6875rem]',
 							i === active ? 'text-brand-strong' : 'text-muted-foreground'
 						)}
 						aria-current={i === active ? 'page' : undefined}

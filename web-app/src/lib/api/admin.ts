@@ -3,6 +3,7 @@
 
 import type {
 	ExamLevel,
+	ExamRecord,
 	Passage,
 	Question,
 	QuestionKind,
@@ -10,6 +11,7 @@ import type {
 	SubjectSlug
 } from '#lib/types.js';
 import { api } from './client.js';
+import type { ExamPage } from './exams.js';
 
 /** Questions per subject, per level; every subject of every level is listed, 0 when empty. */
 export type LevelCounts = Record<ExamLevel, Partial<Record<SubjectSlug, number>>>;
@@ -243,4 +245,95 @@ export function listRuns(signal?: AbortSignal): Promise<RunList> {
 
 export function getRun(id: string, signal?: AbortSignal): Promise<RunDetail> {
 	return api<RunDetail>(`admin/runs/${encodeURIComponent(id)}`, { signal });
+}
+
+/** One account: Clerk ids only, never names or emails. */
+export interface AdminUserRow {
+	clerkId: string;
+	createdAt: string;
+	lastActiveAt: string;
+	/** A study (RQ3 test) account the researcher gave out */
+	isTestAccount: boolean;
+	/** The id is in ADMIN_CLERK_IDS */
+	isAdmin: boolean;
+	/** Submitted exams, mock and practice */
+	examCount: number;
+}
+
+export interface AdminUserPage {
+	/** Newest sign-ups first */
+	items: AdminUserRow[];
+	/** Every match, not just this page */
+	total: number;
+	/** null on the last page */
+	nextCursor: string | null;
+}
+
+export interface AdminUserQuery {
+	/** true: study accounts only; false: only the others */
+	test?: boolean;
+	/** Part of a Clerk id, any case (up to 64 characters) */
+	q?: string;
+	/** 1 to 100, default 50 */
+	limit?: number;
+	cursor?: string | null;
+}
+
+/** Accounts, newest first, a page at a time. Admin accounts are listed too, marked `isAdmin`. */
+export function listUsers(query: AdminUserQuery, signal?: AbortSignal): Promise<AdminUserPage> {
+	return api<AdminUserPage>('admin/users', { query: { ...query }, signal });
+}
+
+/** One account as the list shows it. 404 when there is none. */
+export function getUser(id: string, signal?: AbortSignal): Promise<AdminUserRow> {
+	return api<AdminUserRow>(`admin/users/${encodeURIComponent(id)}`, { signal });
+}
+
+/**
+ * One account's exams, newest first, 20 at a time, as the student's history shows them:
+ * in-progress and done, both modes. Abandoned exams are never listed. 404 for no such account.
+ */
+export function listUserExams(
+	id: string,
+	cursor?: string | null,
+	signal?: AbortSignal
+): Promise<ExamPage> {
+	return api<ExamPage>(`admin/users/${encodeURIComponent(id)}/exams`, {
+		query: { cursor },
+		signal
+	});
+}
+
+/** Mark or unmark a study (RQ3 test) account, and log it. Returns the updated row. */
+export function setTestAccount(id: string, value: boolean): Promise<AdminUserRow> {
+	return api<AdminUserRow>(`admin/users/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		body: { isTestAccount: value }
+	});
+}
+
+/** One numbered question of an exam. */
+export interface AdminExamItem {
+	n: number;
+	questionId: string;
+	subject: SubjectSlug;
+	/** The topic slug saved when the exam was built */
+	topic: string;
+	/** The student had seen it in an earlier exam */
+	isRepeat: boolean;
+	/** The stem on one line, up to about 160 characters (clean it with `snippetText`) */
+	snippet: string;
+}
+
+/** Any account's exam. `record` is null for a discarded (abandoned) exam, which has no record. */
+export interface AdminExam {
+	record: ExamRecord | null;
+	status: 'in-progress' | 'done' | 'abandoned';
+	userId: string;
+	items: AdminExamItem[];
+}
+
+/** Any account's exam with its numbered questions. 404 for an unknown or malformed id. */
+export function getAdminExam(id: string, signal?: AbortSignal): Promise<AdminExam> {
+	return api<AdminExam>(`admin/exams/${encodeURIComponent(id)}`, { signal });
 }
