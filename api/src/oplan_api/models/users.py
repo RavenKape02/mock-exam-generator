@@ -10,6 +10,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     SmallInteger,
     Text,
@@ -32,6 +33,8 @@ class User(Base):
     __table_args__ = (
         CheckConstraint("clerk_id ~ '^user_[A-Za-z0-9]+$'", name="clerk_id"),
         CheckConstraint(f"default_count IN ({QUESTION_COUNTS_SQL})", name="default_count"),
+        # The admin account list pages newest sign-ups first (migration 0023).
+        Index("users_created_idx", text("created_at DESC"), text("clerk_id DESC")),
     )
 
     clerk_id: Mapped[str] = mapped_column(Text, primary_key=True)
