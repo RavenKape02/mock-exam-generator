@@ -52,16 +52,29 @@
 		snippetText(item.snippet) || `Question ${item.questionId}`;
 	const questionHref = (item: AdminExamItem) => resolve(`admin/questions/${item.questionId}`);
 
-	// "#n-37" scrolls to number 37 and marks it, once the rows are in the page and whenever the
-	// hash changes. The table and the phone list both carry the row; only one of them shows.
+	// "#n-37" scrolls to number 37, marks it and moves focus to it, once the rows are in the page
+	// and whenever the hash changes. The table and the phone list both carry the row; only one of
+	// them shows. The mark is more than colour: aria-current tells a screen reader which row was
+	// asked for, and focus starts keyboard and screen-reader users there.
 	function jumpToHash(root: HTMLElement) {
 		const jump = () => {
 			const n = location.hash.match(/^#n-(\d+)$/)?.[1];
-			for (const el of root.querySelectorAll('[data-target]')) el.removeAttribute('data-target');
+			for (const el of root.querySelectorAll('[data-target]')) {
+				el.removeAttribute('data-target');
+				el.removeAttribute('aria-current');
+				el.removeAttribute('tabindex');
+			}
 			if (!n) return;
 			const rows = [...root.querySelectorAll<HTMLElement>(`[data-n="${n}"]`)];
-			for (const el of rows) el.setAttribute('data-target', '');
-			rows.find((el) => el.getClientRects().length > 0)?.scrollIntoView({ block: 'center' });
+			for (const el of rows) {
+				el.setAttribute('data-target', '');
+				el.setAttribute('aria-current', 'true');
+				el.tabIndex = -1;
+			}
+			const shown = rows.find((el) => el.getClientRects().length > 0);
+			if (!shown) return;
+			shown.scrollIntoView({ block: 'center' });
+			shown.focus({ preventScroll: true });
 		};
 		jump();
 		window.addEventListener('hashchange', jump);
