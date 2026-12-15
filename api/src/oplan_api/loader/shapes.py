@@ -74,6 +74,8 @@ class BankQuestion:
     flags: list[str] = field(default_factory=list)
     # The question's own subject, when the file states one (high school only).
     subject: str | None = None
+    # 'en' or 'fil'. The bank's own key when read; assign_languages sets the final value.
+    language: str | None = None
     status: str = "active"
     inactive_reason: str | None = None
 

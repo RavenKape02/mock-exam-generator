@@ -14,6 +14,8 @@ from tests.papers import EXPLANATION, paper_exam
 from tests.tokens import TokenFactory
 
 USER = "user_paper1"
+# Every key a paper question carries, and nothing more.
+QUESTION_KEYS = {"id", "topic", "passageId", "stem", "figure", "options", "dependsOn", "language"}
 
 
 @pytest.fixture
@@ -84,6 +86,20 @@ def test_the_paper_lists_sections_items_and_passages(
         "msLeft": None,
     }
     assert second.figure_id and no_figure.figure_id
+
+
+def test_each_question_says_its_language(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    built = paper_exam(db_session, user)
+    built.questions[2].language = "fil"
+    db_session.flush()
+
+    body = get_paper(auth_client, tokens, built.exam.id).json()
+
+    questions = [item["question"] for section in body["sections"] for item in section["items"]]
+    assert [set(question) for question in questions] == [QUESTION_KEYS] * 5
+    assert [question["language"] for question in questions] == ["en", "en", "fil", "en", "en"]
 
 
 def test_a_figure_that_was_never_uploaded_is_not_linked(

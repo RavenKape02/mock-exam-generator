@@ -2,7 +2,8 @@
 
 High-school files carry ``level``, the book's ``source`` details, section
 ``directions``, and every question key (null when empty). A figure is
-``{"file": "figures/x.webp", "alt": "..."}``, relative to the file.
+``{"file": "figures/x.webp", "alt": "..."}``, relative to the file. A question
+may also carry an optional ``language`` (not in ``QUESTION_KEYS``).
 """
 
 from __future__ import annotations
@@ -126,4 +127,5 @@ def _question(raw: Any, index: int, base: Path, rel_path: str) -> BankQuestion:
         stimulus_note=opt_str(record, "stimulus_note", where),
         flags=opt_str_list(record, "flags", where),
         subject=req_str(record, "subject", where),
+        language=opt_str(record, "language", where),
     )

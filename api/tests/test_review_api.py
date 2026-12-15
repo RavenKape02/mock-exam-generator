@@ -12,6 +12,19 @@ from tests.reports_factory import done_exam_of, make_report
 from tests.tokens import TokenFactory
 
 USER = "user_review1"
+# Every key a review question carries: the paper's, plus the key and explanation.
+QUESTION_KEYS = {
+    "id",
+    "topic",
+    "passageId",
+    "stem",
+    "figure",
+    "options",
+    "dependsOn",
+    "language",
+    "key",
+    "explanation",
+}
 
 
 @pytest.fixture
@@ -87,6 +100,20 @@ def test_the_review_keeps_the_key_the_exam_was_graded_with(
     first = review(auth_client, tokens, built.exam.id).json()["sections"][0]["items"][0]
 
     assert (first["question"]["key"], first["chosen"], first["correct"]) == ("B", "B", True)
+
+
+def test_each_reviewed_question_says_its_language(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    submit(auth_client, tokens, built)
+    built.questions[1].language = "fil"
+    db_session.flush()
+
+    body = review(auth_client, tokens, built.exam.id).json()
+
+    questions = [item["question"] for section in body["sections"] for item in section["items"]]
+    assert [set(question) for question in questions] == [QUESTION_KEYS] * 5
+    assert [question["language"] for question in questions] == ["en", "fil", "en", "en", "en"]
 
 
 def test_an_exam_in_progress_has_no_review(

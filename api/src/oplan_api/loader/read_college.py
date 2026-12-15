@@ -4,7 +4,8 @@ College files have ``exam`` and no ``level``, give no section or page data,
 and some leave out ``passage_id`` and ``depends_on`` entirely, so those are
 read with ``.get()``. A figure is a path string such as ``figures/x.webp``
 (no alt text) or an object ``{"file": "figures/x.webp", "alt": "..."}``,
-relative to the file. ``flags`` is an optional list of notes.
+relative to the file. ``flags`` is an optional list of notes, and ``language``
+an optional ``"en"`` or ``"fil"`` (see :mod:`oplan_api.loader.language`).
 """
 
 from __future__ import annotations
@@ -83,4 +84,5 @@ def _question(raw: Any, index: int, base: Path, rel_path: str) -> BankQuestion:
         depends_on=opt_str(record, "depends_on", where),
         figure=read_figure(record.get("figure"), base, where),
         flags=opt_str_list(record, "flags", where),
+        language=opt_str(record, "language", where),
     )

@@ -62,6 +62,7 @@ def _question(
         figure=figure_ref(shown, base_url, question.figure_alt),
         options=[OptionOut(label=o["label"], text=o["text"]) for o in question.options],
         depends_on=question.depends_on,
+        language=question.language,
     )
 
 

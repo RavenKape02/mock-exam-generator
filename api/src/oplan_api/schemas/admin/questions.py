@@ -17,7 +17,7 @@ from oplan_api.schemas.admin.audit import AuditEntry
 from oplan_api.schemas.base import ApiModel
 from oplan_api.schemas.common import FigureRef
 from oplan_api.schemas.exams import ExamLevel, SubjectSlug
-from oplan_api.schemas.paper import OptionLabel, OptionOut, PassageOut
+from oplan_api.schemas.paper import OptionLabel, OptionOut, PassageOut, QuestionLanguage
 
 QuestionSource = Literal["bank", "pool"]
 QuestionStatus = Literal["active", "inactive", "flagged", "removed"]
@@ -65,6 +65,7 @@ class AdminQuestion(ApiModel):
     options: list[OptionOut]
     key: str
     explanation: str | None
+    language: QuestionLanguage
     status: QuestionStatus
     key_source: KeySource
     flags: list[str]

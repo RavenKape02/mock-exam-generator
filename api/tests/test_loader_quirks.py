@@ -199,6 +199,20 @@ def test_reload_keeps_an_admin_written_explanation(db_connection: Connection, ba
     assert question(db_connection, "c-math-1").explanation == "Written by an admin."
 
 
+def test_the_bank_owns_the_language_even_on_an_edited_question(
+    db_connection: Connection, bank: Path
+) -> None:
+    load(db_connection, bank)
+    assert question(db_connection, "c-math-1").language == "en"
+    mark_edited(db_connection, "c-math-1", "Edited by an admin")
+    edit_file(bank, MATH, lambda d: d["questions"][0].update(language="fil"))
+
+    load(db_connection, bank)
+
+    kept = question(db_connection, "c-math-1")
+    assert (kept.stem, kept.language) == ("Edited by an admin", "fil")
+
+
 def test_an_admin_fixed_key_stays_fixed(db_connection: Connection, bank: Path) -> None:
     load(db_connection, bank)
     db_connection.execute(

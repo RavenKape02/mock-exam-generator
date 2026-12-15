@@ -165,3 +165,24 @@ def test_0020_turns_blank_explanations_into_null(db_connection: Connection, tmp_
         "c-rc-1": " Kept. ",
     }
     command.upgrade(config, "head")
+
+
+def test_0021_marks_filipino_topics_fil(db_connection: Connection, tmp_path: Path) -> None:
+    bank = bank_factory.write_bank(tmp_path)
+    write_bank(db_connection, prepare_bank(bank, load_manifest(bank)))
+    config = alembic_config(db_connection)
+    command.downgrade(config, "0020")
+    db_connection.execute(
+        text(
+            "UPDATE topics SET slug = 'filipino-grammar' "
+            "WHERE id = (SELECT topic_id FROM questions WHERE id = 'c-lp-1')"
+        )
+    )
+
+    command.upgrade(config, "0021")
+
+    rows = db_connection.execute(text("SELECT id, language FROM questions"))
+    languages = dict(rows.all())
+    assert languages.pop("c-lp-1") == "fil"
+    assert set(languages.values()) == {"en"}
+    command.upgrade(config, "head")

@@ -80,6 +80,7 @@ def question_row(
         "key": question.key,
         "key_source": question.key_source,
         "explanation": question.explanation,
+        "language": question.language,
         "topic_hint": question.topic_hint,
         "stimulus_note": question.stimulus_note,
         "flags": question.flags,

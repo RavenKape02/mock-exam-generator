@@ -113,6 +113,7 @@ def test_a_bank_row_has_no_pool_fields(
     }
     assert item["flags"] == ["odd"]
     assert (item["keySource"], item["status"], item["editedAt"]) == ("printed", "active", None)
+    assert item["language"] == "en"
     assert "outcome" not in item
     assert "runId" not in item
 
@@ -238,6 +239,16 @@ def test_detail_has_the_passage_exam_use_and_audit_log(
     assert body["check"] is None
     assert [entry["action"] for entry in body["auditLog"]] == ["question.edit"]
     assert body["auditLog"][0]["actorId"] == ADMIN_ID
+
+
+def test_detail_says_the_question_language(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, topic: Topic
+) -> None:
+    question = make_question(db_session, topic, language="fil", stem="Alin ang tama?")
+
+    body = get(auth_client, tokens, f"/questions/{question.id}").json()
+
+    assert (body["id"], body["language"]) == (question.id, "fil")
 
 
 def test_detail_of_a_flagged_question_has_its_check(

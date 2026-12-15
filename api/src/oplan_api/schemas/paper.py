@@ -16,6 +16,8 @@ from oplan_api.schemas.exam_record import ExamRecord
 from oplan_api.schemas.exams import SubjectSlug
 
 OptionLabel = Literal["A", "B", "C", "D", "E"]
+# The language of a question's stem and options; the web app sets ``lang`` from it.
+QuestionLanguage = Literal["en", "fil"]
 # More than any exam can hold (six subjects of 60), so oversized bodies fail early.
 MAX_ITEMS = 400
 # A question id as a client sends it back (real ids are about 30 characters).
@@ -34,7 +36,10 @@ class PassageOut(ApiModel):
 
 
 class PaperQuestion(ApiModel):
-    """A question as the student sees it before grading: no key, no explanation."""
+    """A question as the student sees it before grading: no key, no explanation.
+
+    ``language`` is the language of the stem and options (``fil`` for Filipino).
+    """
 
     id: str
     topic: str
@@ -43,6 +48,7 @@ class PaperQuestion(ApiModel):
     figure: FigureRef | None
     options: list[OptionOut]
     depends_on: str | None
+    language: QuestionLanguage
 
 
 class PaperItem(ApiModel):

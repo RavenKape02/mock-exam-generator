@@ -87,6 +87,8 @@ def _question_problems(question: BankQuestion, context: _FileContext) -> list[st
         problems.append("has an option with no text")
     if question.key not in labels:
         problems.append(f"key {question.key!r} is not one of its option labels")
+    if question.language is not None and question.language not in LANGUAGES:
+        problems.append(f"unknown language {question.language!r}")
     if question.key_source not in KEY_SOURCES:
         problems.append(f"unknown key_source {question.key_source!r}")
     if question.topic not in context.topics:

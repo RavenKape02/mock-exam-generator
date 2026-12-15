@@ -1,4 +1,4 @@
-"""The load, step by step: read, normalize, validate, mark inactive, then write.
+"""The load, step by step: read, normalize, assign languages, validate, mark inactive, then write.
 
 Everything before :func:`write_bank` works on files only, so a bank that
 fails a check never reaches the database. :func:`write_bank` runs on the
@@ -13,6 +13,7 @@ from pathlib import Path
 from sqlalchemy import Connection
 
 from oplan_api.loader.inactive import mark_inactive
+from oplan_api.loader.language import assign_languages
 from oplan_api.loader.manifest import Manifest
 from oplan_api.loader.normalize import normalize_files
 from oplan_api.loader.reading import read_bank
@@ -54,6 +55,7 @@ class LoadResult:
 def prepare_bank(bank_dir: Path, manifest: Manifest) -> PreparedBank:
     files = read_bank(manifest, bank_dir)
     normalize_files(files)
+    assign_languages(files)
     check_bank(files)
     marked = mark_inactive(files)
     return PreparedBank(bank_dir, manifest, files, plan_figures(files), marked)
