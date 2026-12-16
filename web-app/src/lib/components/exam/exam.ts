@@ -79,8 +79,8 @@ export function formatClock(seconds: number): string {
 
 // ---------------------------------------------------------------------------
 // Text: bank questions carry a little markup: underlined words (<u>…</u> or **…**), sub- and
-// superscripts, and simple LaTeX between dollar signs ($\frac{1}{3}$, $x^{2}$, $44^{\circ}$).
-// No math library ships: it all becomes plain text segments.
+// superscripts, simple LaTeX between dollar signs ($\frac{1}{3}$, $x^{2}$, $44^{\circ}$) and pipe
+// tables. No math library ships: it all becomes plain text segments.
 // ---------------------------------------------------------------------------
 
 export interface TextSegment {
@@ -89,6 +89,15 @@ export interface TextSegment {
 	sub?: boolean;
 	sup?: boolean;
 }
+
+/** A table: each cell is a list of segments. */
+export interface TextTable {
+	head: TextSegment[][];
+	rows: TextSegment[][][];
+}
+
+/** A paragraph or a table. */
+export type TextBlock = TextSegment[] | TextTable;
 
 const SYMBOLS: Record<string, string> = {
 	times: '×',
@@ -187,8 +196,10 @@ function fractionsAndRoots(s: string): string {
 		while (s[next] === ' ') next++;
 		const [b, afterB] = group(s, next);
 		const fraction = `${term(cleanLatex(a))}/${term(cleanLatex(b))}`;
-		// A fraction right before a term gets brackets: (4/3)x, not 4/3x.
-		out += /^[\w(\\]/.test(s[afterB] ?? '') ? `(${fraction})` : fraction;
+		// A mixed number keeps its gap: 11 1/3, not 111/3. Otherwise a fraction right before a term
+		// gets brackets: (4/3)x, not 4/3x.
+		if (/\d$/.test(out)) out += ` ${fraction}`;
+		else out += /^[\w(\\]/.test(s[afterB] ?? '') ? `(${fraction})` : fraction;
 		i = afterB;
 	}
 	return out;
@@ -226,28 +237,55 @@ function splitScripts(text: string, underline: boolean, out: TextSegment[]) {
 	}
 }
 
-/** Paragraphs of segments. Single newlines stay inside a paragraph (shown with pre-line). */
-export function parseText(raw: string): TextSegment[][] {
+/** One paragraph or table cell as segments; `**` pairs mark the underlined words. */
+function segmentsOf(text: string): TextSegment[] {
+	const out: TextSegment[] = [];
+	text.split(/\*\*/).forEach((chunk, i) => splitScripts(chunk, i % 2 === 1, out));
+	return out;
+}
+
+/** A pipe table: a header row, a row of dashes, then the body rows. */
+const TABLE =
+	/^([ \t]*\|.+\|[ \t]*\n[ \t]*\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*(?:\n[ \t]*\|.*\|[ \t]*)*)$/m;
+
+function parseTable(source: string): TextTable {
+	const [head, , ...rows] = source.split('\n').map((line) =>
+		line
+			.trim()
+			.slice(1, -1)
+			.split('|')
+			.map((cell) => segmentsOf(cleanLatex(cell.trim())))
+	);
+	return { head, rows };
+}
+
+/**
+ * Paragraphs of segments, and tables, in order. Single newlines stay inside a paragraph (shown
+ * with pre-line).
+ */
+export function parseText(raw: string): TextBlock[] {
 	const marked = raw
 		.replace(/<\/?u>/gi, '**')
 		.replace(/<sup>(.*?)<\/sup>/gi, '^{$1}')
 		.replace(/<sub>(.*?)<\/sub>/gi, '_{$1}');
-	return cleanLatex(marked)
-		.split(/\n{2,}/)
-		.map((para) => {
-			const out: TextSegment[] = [];
-			para.split(/\*\*/).forEach((chunk, i) => splitScripts(chunk, i % 2 === 1, out));
-			return out;
-		})
-		.filter((p) => p.length);
+	// The split keeps each table, so every second part is one.
+	return marked.split(TABLE).flatMap((part, i): TextBlock[] =>
+		i % 2
+			? [parseTable(part)]
+			: cleanLatex(part.replace(/^\n+|\n+$/g, ''))
+					.split(/\n{2,}/)
+					.map(segmentsOf)
+					.filter((p) => p.length)
+	);
 }
 
 /**
  * Bank text as one plain line, the way it reads on screen: no LaTeX, no `**` or `<u>`.
- * Sub- and superscripts flatten into the line ("x^2" reads "x2").
+ * Sub- and superscripts flatten into the line ("x^2" reads "x2"), and tables are left out.
  */
 export function speechText(raw: string): string {
 	return parseText(raw)
+		.filter((block) => Array.isArray(block))
 		.map((p) => p.map((s) => s.text).join(''))
 		.join(' ')
 		.replace(/\s+/g, ' ')

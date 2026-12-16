@@ -5,6 +5,7 @@ import BookOpen from '@lucide/svelte/icons/book-open';
 import Languages from '@lucide/svelte/icons/languages';
 import Type from '@lucide/svelte/icons/type';
 import Shapes from '@lucide/svelte/icons/shapes';
+import { speechText } from '#lib/components/exam/exam.js';
 import type { Component } from 'svelte';
 import type { SubjectSlug } from '#lib/types.js';
 
@@ -34,9 +35,9 @@ export function runNumber(id: string): number {
 	return Number(id.replace(/^run-/, ''));
 }
 
-/** Question text without markdown marks, on one line (for previews and search). */
+/** Question text on one line, for previews: no markup, no LaTeX, no tables. */
 export function plainText(text: string): string {
-	return text.replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+	return speechText(text);
 }
 
 export const SUBJECT_ICONS: Record<SubjectSlug, Component> = {

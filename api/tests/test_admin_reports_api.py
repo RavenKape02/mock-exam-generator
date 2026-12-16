@@ -165,6 +165,10 @@ def test_a_bad_cursor_is_422(auth_client: TestClient, tokens: TokenFactory, curs
 
 def test_the_stem_is_cut_to_a_snippet() -> None:
     assert snippet("Is **this** \n bold?") == "Is this bold?"
+    table = "Use the data below.\n\n| Planet | Days |\n|---|---|\n| Mars | 687 |\n\nWhich is true?"
+    assert snippet(table) == "Use the data below. Which is true?"
+    # Absolute value bars are not a table.
+    assert snippet("|x| = 3 or\n|y| = 4") == "|x| = 3 or |y| = 4"
     long = " ".join(["word"] * 60)
     cut = snippet(long)
     assert len(cut) <= 161
