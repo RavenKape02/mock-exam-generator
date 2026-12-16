@@ -5,6 +5,6 @@ export const load: PageLoad = () => ({
 	head: {
 		title: 'Question bank',
 		description:
-			'Hand-checked questions. When LLM 2 disagrees with a generated question, a bank question on the same topic takes its place.'
+			'Checked questions. When LLM 2 disagrees with a generated question, a bank question on the same topic takes its place.'
 	}
 });

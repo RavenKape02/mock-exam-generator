@@ -154,7 +154,7 @@ export const WHY_DIFFERENT = {
 		},
 		{
 			title: 'Checked questions.',
-			text: 'Questions come from published reviewers, and each one was checked by hand.'
+			text: 'Questions come from published reviewers, and each one was checked.'
 		},
 		{
 			title: 'Free, with no catch.',
@@ -198,7 +198,7 @@ export const FAQ = {
 		},
 		{
 			q: 'Where do the questions come from?',
-			a: 'From published reviewer books and free online reviewers, checked by hand. Your answer review shows where each question comes from, and the terms of use list every source.'
+			a: 'From published reviewer books and free online reviewers, and each one was checked. Your answer review shows where each question comes from, and the terms of use list every source.'
 		},
 		{
 			q: 'What do you need from me?',

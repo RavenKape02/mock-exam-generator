@@ -23,7 +23,7 @@ web
 
 Oplan Aral gives students free college and high school entrance mock exams.
 The app names the levels, never the real tests (UPCAT, PSHS NCE), and is not
-affiliated with UP, PSHS or DOST. Questions come from a hand-checked
+affiliated with UP, PSHS or DOST. Questions come from a checked
 question bank. After each exam the student sees their score per subject and
 per topic and can retry the questions they got wrong, and the next exam gives
 more questions on their weak topics.

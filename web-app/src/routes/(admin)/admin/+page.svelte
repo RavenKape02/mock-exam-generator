@@ -198,7 +198,7 @@
 						{#if level.total}
 							<span>
 								<span class="font-medium text-foreground">{formatNumber(level.total)}</span>
-								hand-checked questions
+								checked questions
 							</span>
 						{:else}
 							No questions yet
