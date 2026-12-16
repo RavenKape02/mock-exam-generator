@@ -46,8 +46,8 @@
 <LegalDocument
 	title="Privacy policy"
 	summary="What Oplan Aral collects when you use it, why, who handles it, and how to delete it."
-	effective="2026-12-15"
-	effectiveLabel="15 December 2026"
+	effective="2026-12-16"
+	effectiveLabel="16 December 2026"
 	sections={SECTIONS}
 >
 	<section id="short-version" tabindex="-1" aria-labelledby="short-version-h">

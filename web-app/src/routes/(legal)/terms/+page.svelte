@@ -43,8 +43,8 @@
 <LegalDocument
 	title="Terms of use"
 	summary="The rules for using Oplan Aral, a free mock-exam study tool."
-	effective="2026-12-15"
-	effectiveLabel="15 December 2026"
+	effective="2026-12-16"
+	effectiveLabel="16 December 2026"
 	sections={SECTIONS}
 >
 	<section id="short-version" tabindex="-1" aria-labelledby="short-version-h">
@@ -81,9 +81,9 @@
 	<section id="practice-only" tabindex="-1" aria-labelledby="practice-only-h">
 		<h2 id="practice-only-h">Practice, not a promise</h2>
 		<p>
-			The questions are for practice. Some come from a hand-checked question bank; others may be
-			written by an AI model and checked by a second AI model. No exam's organisers have checked or
-			approved them, and they may contain mistakes, including wrong answer keys or explanations.
+			The questions are for practice. Some come from a checked question bank; others may be written
+			by an AI model and checked by a second AI model. No exam's organisers have checked or approved
+			them, and they may contain mistakes, including wrong answer keys or explanations.
 		</p>
 		<p>
 			Your mock scores show how you did on these practice questions only. They do not predict or

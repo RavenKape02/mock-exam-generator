@@ -2,7 +2,7 @@
 
 - Route group `src/routes/(legal)/`: `+layout.svelte` (plain header: logo + Log in/Sign up, also for a signed-in student who comes from Settings; skip link; LandingFooter), `privacy/+page.svelte`, `terms/+page.svelte`. Prerendered via root +layout.ts; the API serves build/privacy.html and terms.html.
 - Shared frame `src/lib/components/legal/LegalDocument.svelte`: props title, summary, effective (ISO), effectiveLabel, sections [{id,title}], children. Gradient masthead + Bloom (md+), contents card (sticky from lg), text on one card at 68ch. Each page `<section id tabindex="-1" aria-labelledby>` with an h2 must match the sections array. Prose styles are `:global` under `.prose`. An in-text link to a heading also moves focus by hand (onclick `focus({ preventScroll: true })`) and its target needs `tabindex="-1"`.
-- Both pages are dated 2026-12-15 / "15 December 2026". The dates must match each other and be the deploy day: check them again before a deploy.
+- Both pages are dated 2026-12-16 / "16 December 2026". The dates must match each other and be the deploy day: check them again before a deploy.
 - Linked from LandingFooter, the (auth) layout's bottom line, /signup, and Settings "Help and legal" (which also links `terms#sources`).
 - Each page has one `DESCRIPTION` constant for the meta description and the link preview (`common/SocialMeta.svelte`, see `mem:screens/public-landing-and-auth`). The address is `CONTACT_EMAIL` from `lib/data/contact.ts`.
 
@@ -30,4 +30,4 @@ Owner decisions (2026-12-06): a "research" section (site-wide totals + invited p
 - A new bank source (loader/manifest.py) needs a credit line. High school is matched by slug; college has one line for the whole level because the bank does not say which site a question came from. `api/tests/test_source_credits.py` checks this, including that there is still only one college source.
 - Some explanations are the reviewers' own text (at least 408 matched), so never say that all explanations were written for Oplan Aral. No "AI-written" label on explanations either (owner).
 - Rights owners: questions leave new exams while we check (the admin Remove action) and we reply within 14 days.
-- Open with the owner: "hand-checked" in "Practice, not a promise" (and on the landing, log-in and admin pages) has no record behind it of a person checking each question.
+- Say "checked", never "hand-checked" or "checked by hand", on any page: there is no record of a person checking each question (owner, 2026-12-15).
