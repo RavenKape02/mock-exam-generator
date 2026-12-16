@@ -239,11 +239,13 @@ A cool green-grey classroom with one chalkboard green, one chalk yellow, ink for
 - **Headline** (600, `clamp(1.6rem, 3.6vw, 2.25rem)`, -0.03em): landing-page section headings and the closing call to sign up.
 - **Page Title** (600, `clamp(1.5rem, 3vw, 2rem)`, -0.03em): the title at the top of every app screen ("Settings", "College entrance full mock exam"). The dashboard hero card uses a slightly smaller clamp (1.375rem to 1.75rem).
 - **Title** (600, 0.875rem, -0.01em): the small heading at the top-left of every card ("Last score", "Answer sheet").
-- **Question** (500, `clamp(1rem, ... , 1.125rem)`, 1.5): the question stem on the exam screen. Options sit at 15px with snug leading.
+- **Question** (500, `clamp(1rem, ... , 1.125rem)`, 1.5): the question stem on the exam screen. Options sit at 0.9375rem (15px at the default size) with snug leading.
 - **Body** (400, 1rem, 1.625): paragraphs. Landing paragraphs keep to about 34rem; page descriptions to 60ch.
-- **Label** (500, 13px, tabular numbers): segmented controls, answer-sheet section names, bubble numbers. Meta text drops to 12px in Muted Ink.
+- **Label** (500, 0.8125rem, `text-xs`, tabular numbers): segmented controls, answer-sheet section names, bubble numbers. Meta text is the same size in Muted Ink.
 
 ### Named Rules
+**The Rem Type Rule.** Every font size is in rem, never px, so all text grows together when a student sets a larger text size on their phone or browser. Px stays for hairlines, rings, radii and fixed artwork.
+
 **The Tabular Numbers Rule.** Any number that counts, scores or ticks (percentages, "5/12", the timer, "960 of 1,200") uses tabular figures so digits never jump.
 
 **The Sentence Case Rule.** Headings, buttons and labels are in sentence case. No all-caps labels, no letter-spaced small caps.
@@ -252,9 +254,11 @@ A cool green-grey classroom with one chalkboard green, one chalk yellow, ink for
 
 **Desktop and tablet (768px and up):** a fixed-height shell. A 64px icon rail sits on the left inside a 14px outer gutter, with a 16px gap to the main area. The main area scrolls on its own (with Lenis smooth scrolling) and is capped at 1440px. App screens are a card grid with 16px gaps. The dashboard is a 3-column grid: the hero card spans two columns, the daily meter sits beside it, three cards fill the next row, and recent exams spans the full width.
 
-**Phone (under 768px):** the rail is replaced by a sticky top bar (logo and avatar, blurred translucent ground) and a fixed bottom tab bar with four tabs, each at least 56px tall. Cards stack in one column with a 16px side gutter, and the page leaves room at the bottom for the tab bar and the safe area.
+**Phone (under 768px):** the rail is replaced by a sticky top bar (logo and avatar, solid ground) and a fixed bottom tab bar with four tabs, each at least 56px tall. Cards stack in one column with a 16px side gutter, and the page leaves room at the bottom for the tab bar and the safe area.
 
-**Focus screens (Take exam):** no rail. A top bar holds the exam name, subject tabs (a segmented control), the timer and "Save and leave". The question card takes most of the width; the answer sheet card sits on the right on desktop and becomes a "0 / 28" pill in the bottom bar on phones.
+**Focus screens (Take exam):** no rail. A top bar holds the exam name, subject tabs (a segmented control), the timer and "Save and leave". The question card takes most of the width; the answer sheet card sits on the right on desktop and becomes a "0 / 28" pill in the bottom bar on phones. On a short screen below laptop width (a phone held sideways, a laptop at 200% zoom) the top bar scrolls away with the page and the phone subject strip hides, while the status strip (time warnings, offline, not saved) and the bottom bar stay. The bar comes back while keyboard focus is in it.
+
+**Bars never hide focus:** sticky and fixed bars have solid grounds (no blur), and `app.css` sets `scroll-padding` from their heights so a focused item always lands clear of them (WCAG 2.4.11). A bar marks its page with `data-bars`; if a bar changes height, change its numbers in `app.css` too.
 
 **Landing page:** a 1440px column. The hero is a large rounded gradient field split into promise (left) and a live question card (right), which stack on phones. Sections below are spaced about 96px apart and capped at 1200px.
 
@@ -287,7 +291,7 @@ The answer-sheet oval is the one non-circular shape: a 40 by 30px ellipse (`bord
 ### Buttons
 Tactile ink pills.
 - **Shape:** full pill, 44px tall (48px for the landing hero pair).
-- **Primary:** ink background, white text, 15px medium label, 20px side padding, optional trailing arrow icon. Hover lightens to 80% ink; pressed moves down 1px.
+- **Primary:** ink background, white text, 0.9375rem medium label, 20px side padding, optional trailing arrow icon. Hover lightens to 80% ink; pressed moves down 1px.
 - **Hero primary:** adds the lift shadow and rises 1px on hover with the spring easing.
 - **Ghost:** no fill, ink text; hovers to Muted Slate. On gradient fields it sits on a 70% white fill.
 - **Destructive:** pale red wash with danger-red text and icon ("Delete account").
@@ -306,25 +310,28 @@ Tactile ink pills.
 - **Hero card:** the dashboard and results hero cards and the landing hero use the mint-to-chalk-yellow gradient field instead of white, with Bloom or clay art on the right.
 
 ### Inputs / Fields
-- **Style:** 44px tall, 19.6px radius, Field Line stroke, transparent fill (Muted Slate when read-only), 14px side padding, 16px text so phones do not zoom.
+- **Style:** 44px tall, 19.6px radius, Field Line stroke, transparent fill (Muted Slate when read-only), 14px side padding, 1rem (16px) text so phones do not zoom.
 - **Focus:** stroke turns brand green with a 3px green ring at half strength.
 - **Error / Disabled:** danger stroke and danger ring; disabled at half opacity.
 
 ### Navigation
 - **Desktop rail:** 64px wide Rail Green column with 26px radius, logo tile at the top, four 44px round icon links, Settings and avatar at the bottom. The current page sits on a chalk-yellow circle that slides between items (380ms, spring). Idle icons are Rail Chalk Text and turn white on hover. Labels appear as tooltips to the right on hover or focus.
-- **Phone tab bar:** fixed white bar at 95% with blur and a top hairline. Each tab is an icon over a 12px label; the active tab turns brand green and its icon sits on a Chalkboard Wash pill.
+- **Phone tab bar:** fixed solid white bar with a top hairline. Each tab is an icon over a 0.8125rem label; the active tab turns brand green and its icon sits on a Chalkboard Wash pill.
 - **Segmented control:** Soft Slate pill track with a white thumb that slides under the chosen option (380ms, spring). Used for subject tabs on the exam, question counts and theme in Settings.
 
 ### Answer Option (signature)
 A full-width row drawn like a line of the answer sheet: a 32px lettered circle (A–D), the answer text, and on mouse devices a small keyboard-shortcut key on the right. Choosing it fills the circle with ink from 40% scale in 100ms and tints the row Soft Slate. In review, right rows turn Success Wash with a green fill, wrong rows Danger Wash with a red fill, and the correct key gets a dashed green outline.
 
 ### Answer Sheet (signature)
-A card listing every question as a numbered oval, grouped under each subject's colour dot with a "done / total" count. Blank ovals have a faint ink ring; answered ovals fill with ink; the current question gets a 2px brand-green ring with an offset. A small amber flag sits on the corner of flagged ovals. A key at the bottom explains the marks. In review the fills switch to green and red, and blanks become dashed.
+A card listing every question as a numbered oval, grouped under each subject's colour dot with a "done / total" count. Blank ovals have a faint ink ring; answered ovals fill with ink; the current question gets a 2px brand-green ring with an offset. A small amber flag sits on the corner of flagged ovals. A key at the bottom explains the marks. In review the fills switch to green and red, and blanks become dashed. Wrong ovals also carry a small red X badge in the top-left corner (in review, and on checked answers in a practice), so right and wrong differ without colour; the key's "Wrong" mark carries the same badge.
+
+### Question Figure
+A scan on a white 19.6px-radius frame with a hairline, white in dark mode too, at most half the screen tall on phones (24rem) and 30% on laptops (20rem). A round Soft Slate enlarge button sits beside the figure, or under one as wide as the card, never on top of it. Pressing it, or the figure, opens the full-screen viewer: the figure fitted to the screen, with "Show actual size" to scroll around it at its stored size. The viewer fades in place; it is the one dialog that does not slide up on phones.
 
 ### Data Viz
 - **Score ring:** a thick arc that fills from Chalkboard Glow to Chalkboard Green, with the percentage and "166 of 240" in the middle.
 - **Bars:** 6–8px rounded tracks in Muted Slate, filled in the subject colour, growing from the left (380ms). Percent and "5/12" sit right-aligned in tabular figures.
-- **Trend chart:** a single brand-green line with hollow dots on a light grid.
+- **Trend chart:** a single brand-green line with hollow dots on a light grid. With several subjects, each line also has its own dash and marker shape (solid with circles, dashed with squares, dotted with diamonds, dash-dot with triangles), and the key shows the same line and marker beside each name, so the lines differ without colour.
 - **Count-up numbers:** big stats count up from zero in 600ms using pure CSS.
 
 ## Do's and Don'ts

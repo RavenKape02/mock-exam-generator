@@ -38,6 +38,7 @@ class SubjectPicker:
         self.limit = limit
         self.room: dict[int, int] = {t.topic_id: t.count for t in targets}
         self.picked: list[Unit] = []
+        self._total = 0
         self.charged: Counter[int] = Counter()
         self._picked_keys: set[str] = set()
         self._passages: set[str] = set()
@@ -47,7 +48,8 @@ class SubjectPicker:
 
     @property
     def total(self) -> int:
-        return sum(u.size for u in self.picked)
+        """Questions picked so far; kept as a running sum by ``take``."""
+        return self._total
 
     def is_picked(self, unit: Unit) -> bool:
         return unit.key in self._picked_keys
@@ -151,6 +153,7 @@ class SubjectPicker:
 
     def take(self, unit: Unit, *, charge_room: bool = True) -> None:
         self.picked.append(unit)
+        self._total += unit.size
         self._picked_keys.add(unit.key)
         self.charged[unit.topic_id] += unit.size
         if unit.passage_id is not None:

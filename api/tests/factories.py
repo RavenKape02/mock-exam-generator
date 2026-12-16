@@ -78,24 +78,31 @@ def make_passage(session: Session, subject: Subject, **fields: Any) -> Passage:
     return passage
 
 
-def make_figure(session: Session, subject: Subject, *, uploaded: bool = True) -> Figure:
-    """A made-up figure row (no file anywhere), uploaded unless told otherwise."""
-    source = Source(slug=next_id("test-source"), level_id=subject.level_id)
+def make_source(session: Session, subject: Subject, **fields: Any) -> Source:
+    source = Source(level_id=subject.level_id, **{"slug": next_id("test-source"), **fields})
     session.add(source)
     session.flush()
+    return source
+
+
+def make_figure(
+    session: Session, subject: Subject, *, uploaded: bool = True, **fields: Any
+) -> Figure:
+    """A made-up figure row (no file anywhere), uploaded unless told otherwise."""
+    source = make_source(session, subject)
     figure_id = next_id("test-fig")
-    figure = Figure(
-        id=figure_id,
-        source_id=source.id,
-        r2_key=f"test/{figure_id}.webp",
-        original_path=f"test/{figure_id}.png",
-        source_sha256="0" * 64,
-        sha256="1" * 64,
-        width=100,
-        height=80,
-        bytes=1234,
-        uploaded_at=utc_now() if uploaded else None,
-    )
+    values: dict[str, Any] = {
+        "r2_key": f"test/{figure_id}.webp",
+        "original_path": f"test/{figure_id}.png",
+        "source_sha256": "0" * 64,
+        "sha256": "1" * 64,
+        "width": 100,
+        "height": 80,
+        "bytes": 1234,
+        "uploaded_at": utc_now() if uploaded else None,
+    }
+    values.update(fields)
+    figure = Figure(id=figure_id, source_id=source.id, **values)
     session.add(figure)
     session.flush()
     return figure

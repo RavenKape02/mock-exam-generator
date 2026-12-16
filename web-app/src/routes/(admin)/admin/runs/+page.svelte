@@ -145,9 +145,7 @@
 			aria-labelledby="summary-title"
 		>
 			<h2 id="summary-title" class="mb-4 text-sm font-semibold">Last {runs.length} runs</h2>
-			<dl
-				class="grid flex-1 grid-cols-[1fr_auto] content-start gap-x-4 gap-y-3 text-[13px] tabular"
-			>
+			<dl class="grid flex-1 grid-cols-[1fr_auto] content-start gap-x-4 gap-y-3 text-xs tabular">
 				<dt class="text-muted-foreground">Runs done</dt>
 				<dd class="text-right font-medium">{data.runsDone} of {data.runsPlanned}</dd>
 				<dt class="text-muted-foreground">Questions generated</dt>
@@ -187,7 +185,7 @@
 					<Table.Body>
 						{#each runs as r (r.id)}
 							<Table.Row class="relative border-border/70">
-								<Table.Cell class="px-3 py-3.5 text-[13px] font-medium tabular">
+								<Table.Cell class="px-3 py-3.5 text-xs font-medium tabular">
 									<span class="flex items-center gap-2">
 										<a
 											href={href(r)}
@@ -198,19 +196,17 @@
 										{@render statusBadge(r)}
 									</span>
 								</Table.Cell>
-								<Table.Cell class="px-3 py-3.5 text-[13px]">{LEVELS[r.level].short}</Table.Cell>
-								<Table.Cell class="px-3 py-3.5 text-[13px] text-muted-foreground tabular">
+								<Table.Cell class="px-3 py-3.5 text-xs">{LEVELS[r.level].short}</Table.Cell>
+								<Table.Cell class="px-3 py-3.5 text-xs text-muted-foreground tabular">
 									{formatDate(r.date)}
 								</Table.Cell>
-								<Table.Cell class="px-3 py-3.5 text-right text-[13px] tabular"
-									>{r.generated}</Table.Cell
+								<Table.Cell class="px-3 py-3.5 text-right text-xs tabular">{r.generated}</Table.Cell
 								>
-								<Table.Cell class="px-3 py-3.5 text-right text-[13px] tabular">
+								<Table.Cell class="px-3 py-3.5 text-right text-xs tabular">
 									{r.disagreements}
 									<span class="ml-1 text-muted-foreground">({rate(r)}%)</span>
 								</Table.Cell>
-								<Table.Cell class="px-3 py-3.5 text-right text-[13px] tabular"
-									>{r.fallbacks}</Table.Cell
+								<Table.Cell class="px-3 py-3.5 text-right text-xs tabular">{r.fallbacks}</Table.Cell
 								>
 								<Table.Cell class="px-3 py-3.5 text-muted-foreground">
 									<ChevronRight class="size-4" aria-hidden="true" />
@@ -230,7 +226,7 @@
 						>
 							<span class="flex min-w-0 flex-1 flex-col gap-0.5">
 								<span class="flex items-baseline justify-between gap-2">
-									<span class="flex items-center gap-2 text-[13px] font-medium tabular">
+									<span class="flex items-center gap-2 text-xs font-medium tabular">
 										{runLabel(r.id)}
 										{@render statusBadge(r)}
 									</span>

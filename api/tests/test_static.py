@@ -32,6 +32,7 @@ ABOUT = "<!doctype html><title>about</title>"
 SHELL = "<!doctype html><title>app shell</title>"
 SCRIPT = "export const start = 1;"
 SECRET = "outside the build"
+PNG = b"\x89PNG\r\n\x1a\n\x00fake picture"
 IMMUTABLE_JS = "_app/immutable/entry/start.a1b2c3.js"
 
 
@@ -54,6 +55,7 @@ def build(tmp_path: Path) -> Path:
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(body, encoding="utf-8")
+    (root / "og-image.png").write_bytes(PNG)
     (tmp_path / "secret.txt").write_text(SECRET, encoding="utf-8")
     return root
 
@@ -87,6 +89,15 @@ def test_an_exact_file_is_served_with_its_type(site_client: TestClient) -> None:
     assert response.status_code == 200
     assert response.text == SCRIPT
     assert response.headers["content-type"] == "text/javascript; charset=utf-8"
+
+
+def test_the_link_preview_picture_is_served_as_a_png(site_client: TestClient) -> None:
+    response = site_client.get("/og-image.png")
+
+    assert response.status_code == 200
+    assert response.content == PNG
+    assert response.headers["content-type"] == "image/png"
+    assert response.headers["cache-control"] == CACHE_REVALIDATE
 
 
 @pytest.mark.parametrize("path", ["/about", "/about/"])

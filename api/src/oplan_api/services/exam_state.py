@@ -1,7 +1,9 @@
 """Status rules for an exam being taken: only an in-progress exam can change.
 
-Abandoning keeps the daily-limit charge (it is never refunded) and does not
-mark the exam's questions as seen; only a submit does that.
+Abandoning keeps the daily-limit charge (it is never refunded). It marks as
+seen only what the student saw: the questions answered or flagged in the saved
+progress and the one open at ``current`` (``routers/taking.py`` ``delete_exam``).
+The rest of the paper stays unseen, so an exam discarded at once burns nothing.
 """
 
 from __future__ import annotations

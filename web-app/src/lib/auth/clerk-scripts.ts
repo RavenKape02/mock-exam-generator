@@ -17,5 +17,5 @@
 /** Clerk's session and token library, for every app, admin and log-in page. */
 export const CLERK_JS_PATH = `/npm/@clerk/clerk-js@${__CLERK_JS_VERSION__}/dist/clerk.browser.js`;
 
-/** Clerk's prebuilt sign-in and sign-up screens, for the log-in and sign-up pages. */
+/** Clerk's prebuilt screens, for the log-in and sign-up pages and Email and password (Settings). */
 export const CLERK_UI_PATH = '/npm/@clerk/ui@1.47.2/dist/ui.browser.js';

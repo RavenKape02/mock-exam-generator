@@ -23,7 +23,8 @@ def user(db_session: Session) -> User:
 
 @pytest.fixture
 def built(db_session: Session, user: User) -> PaperExam:
-    return paper_exam(db_session, user, progress={"answers": {}, "timerOn": True}, ms_left=9000)
+    # Saved once with the whole 5 minutes left, so a submit's time left is never above it.
+    return paper_exam(db_session, user, progress={"answers": {}, "timerOn": True}, ms_left=300_000)
 
 
 def submit(client: TestClient, tokens: TokenFactory, exam_id: object, body: dict, sub: str = USER):
@@ -166,6 +167,107 @@ def test_time_left_is_capped_at_the_exams_time(
     assert built.exam.ms_left == 300_000
 
 
+def save_running(
+    client: TestClient,
+    tokens: TokenFactory,
+    db_session: Session,
+    built: PaperExam,
+    *,
+    ms_left: int,
+    ago: timedelta,
+) -> None:
+    """Save progress with the clock running (math begun, timer on), then age it."""
+    progress = {
+        "answers": {},
+        "current": 0,
+        "startedSubjects": ["math"],
+        "timerOn": True,
+        "msLeft": ms_left,
+    }
+    saved = client.put(
+        f"/api/exams/{built.exam.id}/progress", json=progress, headers=tokens.headers(USER)
+    )
+    assert saved.status_code == 204
+    db_session.refresh(built.exam)
+    assert built.exam.progress_saved_at is not None
+    built.exam.progress_saved_at -= ago
+    db_session.commit()
+
+
+def test_a_submit_with_the_timer_off_is_not_timed_throughout(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    body = {"answers": answers_for(built), "msLeft": None, "reason": "submit"}
+
+    response = submit(auth_client, tokens, built.exam.id, body)
+
+    assert response.status_code == 200
+    db_session.refresh(built.exam)
+    assert built.exam.ms_left is None
+    assert built.exam.timer_interrupted is True
+
+
+def test_an_untimed_exam_submitted_with_the_timer_off_is_not_marked(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    built = paper_exam(db_session, user, timed=False)
+
+    response = submit(auth_client, tokens, built.exam.id, {"answers": {}, "reason": "submit"})
+
+    assert response.status_code == 200
+    db_session.refresh(built.exam)
+    assert built.exam.timer_interrupted is False
+
+
+def test_a_late_time_up_submit_after_an_offline_gap_is_accepted_and_not_marked(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    # Last save with 20 s left, then the phone went offline; time ran out and the
+    # page submits an hour later, once it is back online.
+    save_running(auth_client, tokens, db_session, built, ms_left=20_000, ago=timedelta(hours=1))
+
+    body = {"answers": answers_for(built), "msLeft": 0, "reason": "time-up"}
+    response = submit(auth_client, tokens, built.exam.id, body)
+
+    assert response.status_code == 200
+    db_session.refresh(built.exam)
+    assert built.exam.status == "done"
+    assert built.exam.submit_reason == "time-up"
+    assert built.exam.ms_left == 0
+    assert built.exam.timer_interrupted is False
+
+
+def test_time_left_on_submit_is_bounded_by_the_servers_clock(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    save_running(auth_client, tokens, db_session, built, ms_left=250_000, ago=timedelta(seconds=40))
+
+    # The page says no time passed since its last save, 40 s ago.
+    body = {"answers": {}, "msLeft": 260_000, "reason": "submit"}
+    response = submit(auth_client, tokens, built.exam.id, body)
+
+    assert response.status_code == 200
+    db_session.refresh(built.exam)
+    assert 210_000 <= built.exam.ms_left <= 215_000
+    assert built.exam.timer_interrupted is False
+
+
+def test_a_submit_with_the_clock_held_past_zero_is_accepted_and_marked(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    # The page saved 70 s ago with 2 s left, and still claims time left.
+    save_running(auth_client, tokens, db_session, built, ms_left=2_000, ago=timedelta(seconds=70))
+
+    body = {"answers": answers_for(built), "msLeft": 2_000, "reason": "submit"}
+    response = submit(auth_client, tokens, built.exam.id, body)
+
+    assert response.status_code == 200
+    db_session.refresh(built.exam)
+    assert built.exam.status == "done"
+    assert built.exam.ms_left == 0
+    assert built.exam.timer_interrupted is True
+
+
 def test_a_repeat_submit_returns_the_same_record_and_changes_nothing(
     auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
 ) -> None:
@@ -192,6 +294,101 @@ def test_a_repeat_submit_returns_the_same_record_and_changes_nothing(
     assert len(scores) == 2
     times = db_session.scalars(select(SeenQuestion.times_seen).where(SeenQuestion.user_id == USER))
     assert set(times) == {1}
+
+
+def flagged_rows(session: Session, built: PaperExam) -> list[bool]:
+    return list(
+        session.scalars(
+            select(Answer.flagged).where(Answer.exam_id == built.exam.id).order_by(Answer.position)
+        )
+    )
+
+
+def test_the_flags_sent_at_submit_are_kept_on_the_answers(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    # The last save had another flag; the flags sent with the submit are the ones kept.
+    built.exam.progress = {"answers": {}, "flags": [built.ids[2]], "timerOn": True}
+    db_session.commit()
+    flags = [built.ids[1], built.ids[4], built.ids[1]]  # a repeat counts once
+    body = {"answers": answers_for(built), "flags": flags, "reason": "submit"}
+
+    response = submit(auth_client, tokens, built.exam.id, body)
+
+    assert response.status_code == 200, response.json()
+    assert flagged_rows(db_session, built) == [False, True, False, False, True]
+
+
+@pytest.mark.parametrize(
+    ("sent", "expected"),
+    [
+        pytest.param({}, [False, False, True, True, False], id="missing"),
+        pytest.param({"flags": None}, [False, False, True, True, False], id="null"),
+        pytest.param({"flags": []}, [False] * 5, id="none-flagged"),
+    ],
+)
+def test_a_submit_without_flags_keeps_the_flags_of_the_last_save(
+    auth_client: TestClient,
+    tokens: TokenFactory,
+    db_session: Session,
+    built: PaperExam,
+    sent: dict,
+    expected: list[bool],
+) -> None:
+    """An older page sends no flags; an empty list means the student flagged nothing."""
+    built.exam.progress = {"answers": {}, "flags": built.ids[2:4], "timerOn": True}
+    db_session.commit()
+
+    response = submit(
+        auth_client, tokens, built.exam.id, {"answers": {}, "reason": "submit", **sent}
+    )
+
+    assert response.status_code == 200, response.json()
+    assert flagged_rows(db_session, built) == expected
+    db_session.refresh(built.exam)
+    assert built.exam.progress == {}
+
+
+def test_flags_for_questions_outside_the_exam_are_ignored(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, built: PaperExam
+) -> None:
+    body = {"answers": {}, "flags": ["not-in-this-exam", built.ids[0]], "reason": "time-up"}
+
+    response = submit(auth_client, tokens, built.exam.id, body)
+
+    assert response.status_code == 200, response.json()
+    assert flagged_rows(db_session, built) == [True, False, False, False, False]
+
+
+def test_flags_are_kept_on_the_answers_a_practice_check_wrote(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    practice = paper_exam(db_session, user, mode="practice", source="fresh", timed=False)
+    for index in (0, 2):
+        checked = auth_client.post(
+            f"/api/exams/{practice.exam.id}/items/{index}/check",
+            json={"chosen": "B"},
+            headers=tokens.headers(USER),
+        )
+        assert checked.status_code == 200, checked.json()
+    # Flag the first checked item and an unchecked one; the second checked item is not flagged.
+    body = {"answers": {}, "flags": [practice.ids[0], practice.ids[3]], "reason": "submit"}
+
+    response = submit(auth_client, tokens, practice.exam.id, body)
+
+    assert response.status_code == 200, response.json()
+    rows = db_session.execute(
+        select(Answer.position, Answer.checked_at.is_not(None), Answer.flagged)
+        .where(Answer.exam_id == practice.exam.id)
+        .order_by(Answer.position)
+    ).all()
+    assert [tuple(row) for row in rows] == [
+        (0, True, True),
+        (1, False, False),
+        (2, True, False),
+        (3, False, True),
+        (4, False, False),
+    ]
 
 
 def test_a_submit_from_a_tab_that_fell_behind_is_refused(
@@ -224,7 +421,9 @@ def test_an_abandoned_exam_cannot_be_submitted(
 
     assert response.status_code == 409
     assert response.json()["code"] == "exam_abandoned"
-    assert db_session.scalars(select(SeenQuestion).where(SeenQuestion.user_id == USER)).all() == []
+    # Only the discard marked anything: the question open at the time, once.
+    seen = db_session.scalars(select(SeenQuestion).where(SeenQuestion.user_id == USER)).all()
+    assert [(row.question_id, row.times_seen) for row in seen] == [(built.ids[0], 1)]
 
 
 def test_someone_elses_or_a_made_up_exam_is_not_found(
@@ -249,6 +448,8 @@ def test_someone_elses_or_a_made_up_exam_is_not_found(
         {"answers": {"q": "F"}, "reason": "submit"},
         {"answers": {}, "msLeft": -1, "reason": "submit"},
         {"answers": {}, "msLeft": "10", "reason": "submit"},
+        {"answers": {}, "flags": "q", "reason": "submit"},
+        {"answers": {}, "flags": ["q" * 129], "reason": "submit"},
     ],
 )
 def test_malformed_bodies_are_refused(

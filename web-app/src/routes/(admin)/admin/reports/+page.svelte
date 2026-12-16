@@ -257,11 +257,11 @@
 									<span class="flex min-w-0 flex-col gap-0.5">
 										<a
 											href={href(r)}
-											class="w-fit text-[13px] font-medium text-foreground tabular after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-none"
+											class="w-fit text-xs font-medium text-foreground tabular after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-none"
 										>
 											{r.questionId}
 										</a>
-										<span class="line-clamp-2 text-[13px] text-muted-foreground">{r.stem}</span>
+										<span class="line-clamp-2 text-xs text-muted-foreground">{r.stem}</span>
 									</span>
 								</Table.Cell>
 								<Table.Cell class="hidden px-3 py-3 lg:table-cell">
@@ -272,7 +272,7 @@
 											aria-hidden="true"
 										></span>
 										<span class="flex min-w-0 flex-col">
-											<span class="truncate text-[13px]">{r.topicName}</span>
+											<span class="truncate text-xs">{r.topicName}</span>
 											<span class="truncate text-xs text-muted-foreground">
 												{SUBJECTS[r.subject].name} · {LEVELS[r.level].short}
 											</span>
@@ -281,9 +281,9 @@
 								</Table.Cell>
 								<Table.Cell class="px-3 py-3 whitespace-normal">
 									<span class="flex min-w-0 flex-col gap-0.5">
-										<span class="text-[13px] font-medium">{REASON_LABELS[r.reason]}</span>
+										<span class="text-xs font-medium">{REASON_LABELS[r.reason]}</span>
 										{#if r.note}
-											<span class="line-clamp-2 text-[13px] text-muted-foreground">“{r.note}”</span>
+											<span class="line-clamp-2 text-xs text-muted-foreground">“{r.note}”</span>
 										{/if}
 										{#if r.status !== 'open'}
 											<span class="text-xs text-muted-foreground">
@@ -293,7 +293,7 @@
 										{@render openCount(r)}
 									</span>
 								</Table.Cell>
-								<Table.Cell class="px-3 py-3 text-right text-[13px] text-muted-foreground tabular">
+								<Table.Cell class="px-3 py-3 text-right text-xs text-muted-foreground tabular">
 									{formatDate(r.createdAt)}
 								</Table.Cell>
 							</Table.Row>
@@ -312,9 +312,9 @@
 						>
 							<SubjectTile subject={r.subject} class="mt-0.5" />
 							<span class="flex min-w-0 flex-1 flex-col gap-1">
-								<span class="text-[13px] leading-snug font-medium">{REASON_LABELS[r.reason]}</span>
+								<span class="text-xs leading-snug font-medium">{REASON_LABELS[r.reason]}</span>
 								{#if r.note}
-									<span class="line-clamp-2 text-[13px] leading-snug">“{r.note}”</span>
+									<span class="line-clamp-2 text-xs leading-snug">“{r.note}”</span>
 								{/if}
 								<span class="line-clamp-1 text-xs text-muted-foreground">{r.stem}</span>
 								<span class="truncate text-xs text-muted-foreground">

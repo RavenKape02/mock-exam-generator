@@ -117,11 +117,11 @@
 		class="flex flex-col gap-1.5 border-b border-border/70 py-3 first:pt-0 last:border-0 last:pb-0"
 	>
 		<div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-			<p class="text-[13px] font-medium">{REASON_LABELS[r.reason]}</p>
+			<p class="text-xs font-medium">{REASON_LABELS[r.reason]}</p>
 			<p class="text-xs text-muted-foreground tabular">{formatDate(r.createdAt)}</p>
 		</div>
 		{#if r.note}
-			<p class="text-[13px] leading-relaxed break-words text-muted-foreground">“{r.note}”</p>
+			<p class="text-xs leading-relaxed break-words text-muted-foreground">“{r.note}”</p>
 		{/if}
 		{#if r.status !== 'open'}
 			<p class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
@@ -133,7 +133,7 @@
 			<div class="-ml-3 flex flex-wrap gap-1">
 				<Button
 					variant="ghost"
-					class="h-11 rounded-full px-3 text-[13px]"
+					class="h-11 rounded-full px-3 text-xs"
 					data-resolve
 					onclick={() => ask(r, 'resolve')}
 				>
@@ -141,7 +141,7 @@
 				</Button>
 				<Button
 					variant="ghost"
-					class="h-11 rounded-full px-3 text-[13px] text-muted-foreground hover:text-foreground"
+					class="h-11 rounded-full px-3 text-xs text-muted-foreground hover:text-foreground"
 					onclick={() => ask(r, 'dismiss')}
 				>
 					Dismiss<span class="sr-only"> the report from {formatDate(r.createdAt)}</span>
@@ -154,7 +154,7 @@
 <section
 	{@attach keepPanel}
 	id="reports"
-	class="card-surface reveal scroll-mt-24 p-[18px]"
+	class="card-surface reveal scroll-mt-4 p-[18px] md:scroll-mt-24"
 	style:--i={i}
 	aria-labelledby="reports-title"
 >
@@ -179,7 +179,7 @@
 			<span class="sr-only" role="status">Loading the reports</span>
 		</div>
 	{:else if items.length === 0}
-		<p class="text-[13px] text-muted-foreground">No student has reported this question.</p>
+		<p class="text-xs text-muted-foreground">No student has reported this question.</p>
 	{:else}
 		{#if open.length}
 			<ul class="flex flex-col">
@@ -191,12 +191,12 @@
 				Resolving a report does not change the question. Fix it with Edit first if it needs it.
 			</p>
 		{:else}
-			<p class="text-[13px] text-muted-foreground">No open reports.</p>
+			<p class="text-xs text-muted-foreground">No open reports.</p>
 		{/if}
 		{#if closed.length}
 			<details class="group mt-3 border-t pt-1">
 				<summary
-					class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-[13px] font-medium [&::-webkit-details-marker]:hidden"
+					class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-xs font-medium [&::-webkit-details-marker]:hidden"
 				>
 					<span>Closed reports ({closed.length})</span>
 					<span class="text-xs font-normal text-muted-foreground">
@@ -221,11 +221,11 @@
 	dismissable={!busy}
 	title="{verb} this report?"
 	description={closing?.action === 'dismiss'
-		? 'Dismiss it when nothing is wrong with the question. The student is not told.'
-		: 'Resolve it once the question is fixed, or when it is right as it is. Resolving does not change the question.'}
+		? "Dismiss it when nothing is wrong with the question. The student's review says it was checked and kept as it is."
+		: "Resolve it once the question is fixed. Resolving does not change the question, so edit it first. The student's review says it was fixed."}
 >
 	<Field.Field>
-		<Field.Label for="close-note">Note (optional)</Field.Label>
+		<Field.Label for="close-note">Note to the student (optional)</Field.Label>
 		<Textarea
 			id="close-note"
 			bind:value={note}
@@ -236,7 +236,8 @@
 			class="min-h-20 rounded-xl px-3.5 py-2.5 md:text-base"
 			disabled={busy}
 		/>
-		<Field.Description>Kept with the report, next to the student's note.</Field.Description>
+		<Field.Description>The student sees this on their review, under the question.</Field.Description
+		>
 	</Field.Field>
 	{#if error}
 		<p class="text-sm text-destructive" role="alert">{error}</p>

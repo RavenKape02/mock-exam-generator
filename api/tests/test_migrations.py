@@ -4,11 +4,16 @@ Everything runs inside the test's transaction (Postgres DDL is transactional),
 so the shared test schema is untouched afterwards.
 """
 
+from pathlib import Path
+
 from alembic import command
 from alembic.script import ScriptDirectory
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, bindparam, text
 
+from oplan_api.loader.manifest import load_manifest
+from oplan_api.loader.pipeline import prepare_bank, write_bank
 from oplan_api.models import Base
+from tests import bank_factory
 from tests.conftest import alembic_config
 
 MODELS_SCHEMA = "models_check"
@@ -130,3 +135,341 @@ def test_models_create_the_same_constraints_and_indexes(db_connection: Connectio
     from_migrations = schema_definitions(db_connection, "public")
 
     assert from_models == from_migrations
+
+
+def test_0020_turns_blank_explanations_into_null(db_connection: Connection, tmp_path: Path) -> None:
+    bank = bank_factory.write_bank(tmp_path)
+    write_bank(db_connection, prepare_bank(bank, load_manifest(bank)))
+    blanks = {"c-math-1": "", "c-math-2": "   ", "c-math-3": "\n\t "}
+    for qid, explanation in blanks.items():
+        db_connection.execute(
+            text("UPDATE questions SET explanation = :e WHERE id = :id"),
+            {"e": explanation, "id": qid},
+        )
+    db_connection.execute(text("UPDATE questions SET explanation = ' Kept. ' WHERE id = 'c-rc-1'"))
+    config = alembic_config(db_connection)
+    command.downgrade(config, "0019")
+
+    command.upgrade(config, "0020")
+
+    rows = db_connection.execute(
+        text("SELECT id, explanation FROM questions WHERE id IN :ids ORDER BY id").bindparams(
+            bindparam("ids", expanding=True)
+        ),
+        {"ids": [*blanks, "c-rc-1"]},
+    )
+    assert dict(rows.all()) == {
+        "c-math-1": None,
+        "c-math-2": None,
+        "c-math-3": None,
+        "c-rc-1": " Kept. ",
+    }
+    command.upgrade(config, "head")
+
+
+def test_0021_marks_filipino_topics_fil(db_connection: Connection, tmp_path: Path) -> None:
+    bank = bank_factory.write_bank(tmp_path)
+    write_bank(db_connection, prepare_bank(bank, load_manifest(bank)))
+    config = alembic_config(db_connection)
+    command.downgrade(config, "0020")
+    db_connection.execute(
+        text(
+            "UPDATE topics SET slug = 'filipino-grammar' "
+            "WHERE id = (SELECT topic_id FROM questions WHERE id = 'c-lp-1')"
+        )
+    )
+
+    command.upgrade(config, "0021")
+
+    rows = db_connection.execute(text("SELECT id, language FROM questions"))
+    languages = dict(rows.all())
+    assert languages.pop("c-lp-1") == "fil"
+    assert set(languages.values()) == {"en"}
+    command.upgrade(config, "head")
+
+
+def test_0024_marks_old_exams_whose_time_limit_did_not_hold(db_connection: Connection) -> None:
+    config = alembic_config(db_connection)
+    command.downgrade(config, "0023")
+    # One user per exam (one exam in progress per user), named for the case.
+    rows = {
+        "user_doneTimerOff": ("true", "done", None, "{}"),
+        "user_doneTimed": ("true", "done", 5_000, "{}"),
+        "user_runningTimerOff": ("true", "in_progress", 90_000, '{"timerOn": false}'),
+        "user_runningTimed": ("true", "in_progress", 90_000, '{"timerOn": true}'),
+        "user_untimedDone": ("false", "done", None, "{}"),
+        "user_abandonedTimerOff": ("true", "abandoned", 90_000, '{"timerOn": false}'),
+    }
+    for name, (timed, status, ms_left, progress) in rows.items():
+        db_connection.execute(text("INSERT INTO users (clerk_id) VALUES (:id)"), {"id": name})
+        db_connection.execute(
+            text(
+                "INSERT INTO exams (user_id, level_id, type, per_subject, timed, status,"
+                " question_count, seed, submitted_at, abandoned_at, ms_left, progress)"
+                " SELECT :id, min(id), 'full', 10, CAST(:timed AS boolean), :status, 40, 1,"
+                " CASE WHEN :status = 'done' THEN now() END,"
+                " CASE WHEN :status = 'abandoned' THEN now() END,"
+                " :ms_left, CAST(:progress AS jsonb) FROM levels"
+            ),
+            {
+                "id": name,
+                "timed": timed,
+                "status": status,
+                "ms_left": ms_left,
+                "progress": progress,
+            },
+        )
+
+    command.upgrade(config, "0024")
+
+    flags = db_connection.execute(
+        text("SELECT user_id, timer_interrupted FROM exams WHERE user_id IN :ids").bindparams(
+            bindparam("ids", expanding=True)
+        ),
+        {"ids": list(rows)},
+    )
+    assert dict(flags.all()) == {
+        "user_doneTimerOff": True,
+        "user_doneTimed": False,
+        "user_runningTimerOff": True,
+        "user_runningTimed": False,
+        "user_untimedDone": False,
+        "user_abandonedTimerOff": False,
+    }
+    command.upgrade(config, "head")
+
+
+def test_0025_adds_the_regrade_columns_empty(db_connection: Connection) -> None:
+    def columns() -> set[str]:
+        rows = db_connection.execute(
+            text(
+                "SELECT table_name || '.' || column_name FROM information_schema.columns"
+                " WHERE table_schema = 'public' AND column_name IN"
+                " ('original_key', 'regraded_at')"
+            )
+        )
+        return set(rows.scalars())
+
+    config = alembic_config(db_connection)
+    command.downgrade(config, "0024")
+    assert columns() == set()
+    db_connection.execute(text("INSERT INTO users (clerk_id) VALUES ('user_beforeRegrade')"))
+    db_connection.execute(
+        text(
+            "INSERT INTO exams (user_id, level_id, type, per_subject, timed, status,"
+            " question_count, seed, submitted_at)"
+            " SELECT 'user_beforeRegrade', min(id), 'full', 10, true, 'done', 40, 1, now()"
+            " FROM levels"
+        )
+    )
+
+    command.upgrade(config, "0025")
+
+    assert columns() == {"answers.original_key", "answers.regraded_at", "exams.regraded_at"}
+    check = db_connection.execute(
+        text(
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint"
+            " WHERE conname = 'answers_regraded_check'"
+        )
+    ).scalar_one()
+    assert check == "CHECK (((original_key IS NULL) = (regraded_at IS NULL)))"
+    regraded_at = db_connection.execute(
+        text("SELECT regraded_at FROM exams WHERE user_id = 'user_beforeRegrade'")
+    ).scalar_one()
+    assert regraded_at is None
+    command.upgrade(config, "head")
+
+
+def test_0026_keeps_notes_and_outcomes_from_before_it_hidden(
+    db_connection: Connection, tmp_path: Path
+) -> None:
+    bank = bank_factory.write_bank(tmp_path)
+    write_bank(db_connection, prepare_bank(bank, load_manifest(bank)))
+    config = alembic_config(db_connection)
+    command.downgrade(config, "0025")
+    db_connection.execute(text("INSERT INTO users (clerk_id) VALUES ('user_beforeNoteShown')"))
+    exam_id = db_connection.execute(
+        text(
+            "INSERT INTO exams (user_id, level_id, type, per_subject, timed, status,"
+            " question_count, seed, submitted_at)"
+            " SELECT 'user_beforeNoteShown', s.level_id, 'full', 10, false, 'done', 1, 1, now()"
+            " FROM questions q JOIN subjects s ON s.id = q.subject_id WHERE q.id = 'c-math-1'"
+            " RETURNING id"
+        )
+    ).scalar_one()
+    db_connection.execute(
+        text(
+            "INSERT INTO exam_sections (exam_id, position, subject_id, question_count, minutes)"
+            " SELECT :exam, 0, subject_id, 1, 1 FROM questions WHERE id = 'c-math-1'"
+        ),
+        {"exam": exam_id},
+    )
+    db_connection.execute(
+        text(
+            "INSERT INTO exam_items (exam_id, position, number, section_position, subject_id,"
+            " topic_id, question_id)"
+            " SELECT :exam, 0, 1, 0, subject_id, topic_id, id FROM questions"
+            " WHERE id = 'c-math-1'"
+        ),
+        {"exam": exam_id},
+    )
+    db_connection.execute(
+        text(
+            "INSERT INTO question_reports (question_id, reporter_id, exam_id, position, reason,"
+            " status, resolved_at, resolved_by, resolution_note)"
+            " VALUES ('c-math-1', 'user_beforeNoteShown', :exam, 0, 'unclear', 'resolved',"
+            " now(), 'user_admin1', 'Written for admins only.')"
+        ),
+        {"exam": exam_id},
+    )
+
+    command.upgrade(config, "0026")
+
+    # Resolved before resolving meant "fixed": the student reads "checked", and no note.
+    shown, fixed = db_connection.execute(
+        text(
+            "SELECT note_shown, fixed FROM question_reports"
+            " WHERE reporter_id = 'user_beforeNoteShown'"
+        )
+    ).one()
+    assert (shown, fixed) == (False, False)
+    for name in ("note_shown", "fixed"):
+        column = db_connection.execute(
+            text(
+                "SELECT is_nullable, column_default FROM information_schema.columns"
+                " WHERE table_name = 'question_reports' AND column_name = :name"
+            ),
+            {"name": name},
+        ).one()
+        assert tuple(column) == ("NO", "false")
+    command.upgrade(config, "head")
+
+
+def test_0027_makes_every_existing_exam_a_mock(db_connection: Connection) -> None:
+    config = alembic_config(db_connection)
+    command.downgrade(config, "0026")
+    # A timed full mock and an untimed 60-per-subject one: both stay valid as mocks.
+    for name, timed, per_subject in (("user_oldTimed", True, 10), ("user_oldLong", False, 60)):
+        db_connection.execute(text("INSERT INTO users (clerk_id) VALUES (:id)"), {"id": name})
+        db_connection.execute(
+            text(
+                "INSERT INTO exams (user_id, level_id, type, per_subject, timed, status,"
+                " question_count, seed, submitted_at)"
+                " SELECT :id, min(id), 'full', :n, :timed, 'done', 4 * :n, 1, now() FROM levels"
+            ),
+            {"id": name, "n": per_subject, "timed": timed},
+        )
+
+    command.upgrade(config, "0027")
+
+    rows = db_connection.execute(
+        text(
+            "SELECT user_id, mode, source, topic_id, from_exam_id FROM exams"
+            " WHERE user_id IN ('user_oldTimed', 'user_oldLong')"
+        )
+    )
+    assert {row[0]: tuple(row[1:]) for row in rows} == {
+        "user_oldTimed": ("mock", None, None, None),
+        "user_oldLong": ("mock", None, None, None),
+    }
+    checked_at = db_connection.execute(
+        text(
+            "SELECT is_nullable, column_default FROM information_schema.columns"
+            " WHERE table_name = 'answers' AND column_name = 'checked_at'"
+        )
+    ).one()
+    assert tuple(checked_at) == ("YES", None)
+    index = db_connection.execute(
+        text("SELECT indexdef FROM pg_indexes WHERE indexname = 'exams_from_exam_idx'")
+    ).scalar_one()
+    assert index.endswith("(from_exam_id) WHERE (from_exam_id IS NOT NULL)")
+    command.upgrade(config, "head")
+
+
+def test_0028_adds_answer_flags_unflagged(db_connection: Connection) -> None:
+    def flagged() -> tuple[str, str | None] | None:
+        row = db_connection.execute(
+            text(
+                "SELECT is_nullable, column_default FROM information_schema.columns"
+                " WHERE table_name = 'answers' AND column_name = 'flagged'"
+            )
+        ).one_or_none()
+        return None if row is None else tuple(row)
+
+    config = alembic_config(db_connection)
+    command.downgrade(config, "0027")
+    assert flagged() is None
+
+    command.upgrade(config, "0028")
+
+    assert flagged() == ("NO", "false")
+    command.upgrade(config, "head")
+
+
+def test_0029_adds_saved_questions_with_its_cascades(db_connection: Connection) -> None:
+    def foreign_keys() -> dict[str, str]:
+        rows = db_connection.execute(
+            text(
+                "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint"
+                " WHERE conrelid = 'saved_questions'::regclass AND contype IN ('f', 'p')"
+            )
+        )
+        return {name: definition for name, definition in rows}
+
+    config = alembic_config(db_connection)
+    command.downgrade(config, "0028")
+    assert "saved_questions" not in app_tables(db_connection)
+
+    command.upgrade(config, "0029")
+
+    assert foreign_keys() == {
+        "saved_questions_pkey": "PRIMARY KEY (user_id, question_id)",
+        "saved_questions_user_id_fkey": (
+            "FOREIGN KEY (user_id) REFERENCES users(clerk_id) ON DELETE CASCADE"
+        ),
+        "saved_questions_question_id_fkey": "FOREIGN KEY (question_id) REFERENCES questions(id)",
+        "saved_questions_exam_id_position_fkey": (
+            'FOREIGN KEY (exam_id, "position") REFERENCES exam_items(exam_id, "position")'
+            " ON DELETE CASCADE"
+        ),
+    }
+    indexes = db_connection.execute(
+        text("SELECT indexname FROM pg_indexes WHERE tablename = 'saved_questions'")
+    ).scalars()
+    assert set(indexes) == {
+        "saved_questions_pkey",
+        "saved_questions_user_idx",
+        "saved_questions_item_idx",
+    }
+    command.upgrade(config, "head")
+
+
+def test_0030_adds_figure_copies_empty(db_connection: Connection) -> None:
+    def variant_widths() -> tuple[str, str | None] | None:
+        row = db_connection.execute(
+            text(
+                "SELECT is_nullable, column_default FROM information_schema.columns"
+                " WHERE table_name = 'figures' AND column_name = 'variant_widths'"
+            )
+        ).one_or_none()
+        return None if row is None else tuple(row)
+
+    def checks() -> set[str]:
+        rows = db_connection.execute(
+            text(
+                "SELECT conname FROM pg_constraint"
+                " WHERE conrelid = 'figures'::regclass AND contype = 'c'"
+            )
+        )
+        return set(rows.scalars())
+
+    config = alembic_config(db_connection)
+    command.downgrade(config, "0029")
+    assert variant_widths() is None
+    assert "figures_variant_widths_check" not in checks()
+
+    command.upgrade(config, "0030")
+
+    assert variant_widths() == ("NO", "'{}'::smallint[]")
+    assert "figures_variant_widths_check" in checks()
+    command.upgrade(config, "head")

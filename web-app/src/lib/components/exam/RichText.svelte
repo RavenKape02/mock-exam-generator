@@ -9,9 +9,11 @@
 		class?: string;
 		/** Render inline (no paragraphs), for option text */
 		inline?: boolean;
+		/** Language of the text when it differs from the page's, e.g. `fil` for a Filipino question */
+		lang?: string;
 	}
 
-	let { text, class: className, inline = false }: Props = $props();
+	let { text, class: className, inline = false, lang }: Props = $props();
 
 	const paragraphs = $derived(parseText(text));
 	// Inline text joins its paragraphs with a space.
@@ -28,9 +30,9 @@
 {/snippet}
 
 {#if inline}
-	<span class={cn('whitespace-pre-line', className)}>{@render segments(joined)}</span>
+	<span {lang} class={cn('whitespace-pre-line', className)}>{@render segments(joined)}</span>
 {:else}
-	<div class={cn('flex flex-col gap-3 whitespace-pre-line', className)}>
+	<div {lang} class={cn('flex flex-col gap-3 whitespace-pre-line', className)}>
 		{#each paragraphs as para, i (i)}
 			<p>{@render segments(para)}</p>
 		{/each}

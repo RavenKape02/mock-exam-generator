@@ -1,8 +1,10 @@
 <script lang="ts">
 	// S7 Progress for the chosen level: score trend per subject (points open Results), accuracy
-	// per topic across all exams, and the weakest topics.
+	// per topic across all exams, and the weakest topics with a link to retry the level's mistakes.
 	import { resolve } from '$app/paths';
+	import Bookmark from '@lucide/svelte/icons/bookmark';
 	import Plus from '@lucide/svelte/icons/plus';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import LoadError from '#lib/components/common/LoadError.svelte';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import Segmented from '#lib/components/common/Segmented.svelte';
@@ -12,10 +14,12 @@
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import LevelSwitch from '#lib/components/student/LevelSwitch.svelte';
 	import Panel from '#lib/components/student/Panel.svelte';
+	import WeakTopicList from '#lib/components/student/WeakTopicList.svelte';
 	import { SHORT_SUBJECT, percent, shortDate } from '#lib/components/student/format.js';
 	import { pill } from '#lib/components/student/styles.js';
 	import { getProgress, type TrendPoint } from '#lib/api/insights.js';
 	import { resource } from '#lib/api/resource.svelte.js';
+	import { mistakesPracticeHref } from '#lib/data/exams.js';
 	import { LEVELS } from '#lib/data/levels.js';
 	import { SUBJECTS } from '#lib/data/subjects.js';
 	import { topicName } from '#lib/data/topics.js';
@@ -37,7 +41,16 @@
 
 	/** The level's subjects in its own order */
 	const subjectOrder = $derived(data?.subjects.map((s) => s.slug) ?? []);
-	const fresh = $derived(!!data && data.subjects.every((s) => s.trend.length === 0));
+	/**
+	 * Nothing finished yet. The trends count mock exams only, so a student with only practice has
+	 * none, yet practice still fills the topics, the weakest and the mistakes.
+	 */
+	const fresh = $derived(
+		!!data &&
+			data.subjects.every((s) => s.trend.length === 0) &&
+			data.topics.every((t) => t.total === 0) &&
+			data.mistakes === 0
+	);
 
 	// A full exam has every subject, so it is in every trend; a one-subject exam is in one.
 	const fullIds = $derived.by(() => {
@@ -106,6 +119,11 @@
 
 <PageHeader title={pageData.head.title} description={pageData.head.description}>
 	{#snippet actions()}
+		<!-- The level's saved questions; the count shows once the report has loaded -->
+		<Button href={resolve('app/saved')} variant="ghost" class={pill}>
+			<Bookmark data-icon="inline-start" />
+			Saved questions{data ? ` (${data.saved})` : ''}
+		</Button>
 		<Button href={resolve('app/exams/new')} class={pill}>
 			<Plus data-icon="inline-start" />
 			Start an exam
@@ -180,8 +198,8 @@
 					class="grid h-[220px] place-items-center rounded-2xl bg-muted px-6 text-center text-sm text-muted-foreground"
 				>
 					{view === 'all'
-						? 'No full exams yet. Pick a subject to see your one-subject exams.'
-						: `No exams with ${SUBJECTS[view].name} yet.`}
+						? 'No full mock exams yet. Pick a subject to see your one-subject exams.'
+						: `No mock exams with ${SUBJECTS[view].name} yet.`}
 				</p>
 			{/if}
 			<p class="mt-3 text-xs text-muted-foreground">
@@ -193,27 +211,31 @@
 
 		<!-- Weakest topics -->
 		<Panel title="Weakest topics" i={2} class="md:col-span-2 lg:col-span-4 lg:self-start">
-			<ol class="flex flex-col gap-2">
-				{#each weakest as t (t.subject + t.topic)}
-					<li class="flex items-center gap-3 rounded-[14px] bg-muted px-3 py-2.5">
-						<span class="size-2 flex-none rounded-full" style:background={SUBJECTS[t.subject].color}
-						></span>
-						<span class="flex min-w-0 flex-1 flex-col">
-							<span class="truncate text-sm font-medium">{t.name}</span>
-							<span class="text-xs text-muted-foreground tabular">
-								{t.correct} of {t.total} right, {SHORT_SUBJECT[t.subject]}
-							</span>
-						</span>
-						<span class="text-sm font-semibold tabular">{t.percent}%</span>
-					</li>
-				{/each}
-			</ol>
-			<p class="mt-3 text-xs leading-relaxed text-muted-foreground">
-				Your next exam gives these topics more questions.
-			</p>
-			<Button href={resolve('app/exams/new')} variant="secondary" class="{pill} mt-4 w-full">
-				Practice them in a new exam
-			</Button>
+			{#if weakest.length}
+				<WeakTopicList
+					topics={weakest}
+					{level}
+					detail={(t) => `${t.correct} of ${t.total} right, ${SHORT_SUBJECT[t.subject]}`}
+				/>
+				<p class="mt-3 text-xs leading-relaxed text-muted-foreground">
+					Tap a topic to practice it now. Your next exam also gives these topics more questions.
+				</p>
+			{:else}
+				<p class="text-sm text-muted-foreground">
+					No weak topics yet. Every topic you've answered is all right so far.
+				</p>
+			{/if}
+			{#if data.mistakes > 0}
+				<!-- Every question whose latest answer in this level was wrong or blank -->
+				<Button href={mistakesPracticeHref(level)} variant="secondary" class="{pill} mt-4 w-full">
+					<RotateCcw data-icon="inline-start" />
+					Retry my mistakes ({data.mistakes})
+				</Button>
+			{:else}
+				<Button href={resolve('app/exams/new')} variant="secondary" class="{pill} mt-4 w-full">
+					Start a new exam
+				</Button>
+			{/if}
 		</Panel>
 
 		<!-- Topic accuracy -->

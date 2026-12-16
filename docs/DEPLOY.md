@@ -201,6 +201,8 @@ never pass through the dyno.
 - Log in, start a short exam (Turnstile shows and passes), answer, submit, see results.
 - Figures load from `figures.oplanaral.tech`.
 - `/api/docs` is a 404 (docs are off in production).
+- If `og-image.png` or a page's preview text changed: in Facebook's Sharing Debugger, check `/` and
+  `/terms`, then press "Scrape again" (Facebook keeps old cards).
 
 ## Local check of the image
 

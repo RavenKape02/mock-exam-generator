@@ -3,7 +3,9 @@
 The weak-topic weight of topic ``t`` is its miss rate ``w_t``: the share of a
 user's past answers in ``t`` that were wrong. Blanks are graded wrong, so they
 count as misses here too. Only submitted exams count, of any type, so a
-one-subject exam feeds the next full exam and the other way round.
+one-subject exam feeds the next full exam and the other way round. Each topic
+looks only at its latest ``RECENT_EXAMS`` submitted exams that had it, so a
+student who has improved stops being pulled back by old mistakes.
 
 The split (Ch 3) gives each of the ``k`` topics ``x_t = N/(2k) + (N/2) * w_t / sum(w)``
 questions, or ``N/k`` each when the user has no past answers in the subject or
@@ -22,6 +24,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from oplan_api.models import Exam, ExamTopicResult
+
+RECENT_EXAMS = 5
+"""How many of a topic's latest submitted exams feed its miss rate (the window is per topic)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,15 +49,27 @@ def topic_history(
 ) -> dict[int, TopicHistory]:
     """Past answers per topic id for ``user_id`` in ``subject_ids``, from done exams only.
 
+    Each topic counts only the latest ``RECENT_EXAMS`` done exams that had it,
+    newest first by submit time (exam id breaks ties). The window is per topic,
+    so a run of exams without a topic never pushes that topic's history out.
     Topics with no answers are simply missing from the result.
     """
     if not subject_ids:
         return {}
-    rows = session.execute(
+    rank = (
+        func.row_number()
+        .over(
+            partition_by=ExamTopicResult.topic_id,
+            order_by=(Exam.submitted_at.desc(), Exam.id.desc()),
+        )
+        .label("rn")
+    )
+    ranked = (
         select(
             ExamTopicResult.topic_id,
-            func.sum(ExamTopicResult.correct),
-            func.sum(ExamTopicResult.total),
+            ExamTopicResult.correct,
+            ExamTopicResult.total,
+            rank,
         )
         .join(Exam, Exam.id == ExamTopicResult.exam_id)
         .where(
@@ -60,7 +77,12 @@ def topic_history(
             ExamTopicResult.subject_id.in_(subject_ids),
             Exam.status == "done",
         )
-        .group_by(ExamTopicResult.topic_id)
+        .subquery()
+    )
+    rows = session.execute(
+        select(ranked.c.topic_id, func.sum(ranked.c.correct), func.sum(ranked.c.total))
+        .where(ranked.c.rn <= RECENT_EXAMS)
+        .group_by(ranked.c.topic_id)
     ).all()
     return {
         topic_id: TopicHistory(correct=int(correct), total=int(total))

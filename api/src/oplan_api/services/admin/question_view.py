@@ -84,6 +84,7 @@ def to_admin_question(row: AdminRow, figures_base_url: str) -> AdminQuestion:
         options=question.options,
         key=question.key,
         explanation=question.explanation,
+        language=question.language,
         status=question.status,
         key_source=question.key_source,
         flags=question.flags,

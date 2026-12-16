@@ -1,10 +1,19 @@
 <!--
 	Terms of use. Facts about limits and the bank match the API (config.py daily_limit,
-	rate_limit.py, the one-exam-in-progress index) and PRODUCT.md. Keep them in step.
+	rate_limit.py, the one-exam-in-progress index) and PRODUCT.md. Keep them in step. The list of
+	sources is lib/data/sources.ts, shared with Answer review.
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
+	import SocialMeta from '#lib/components/common/SocialMeta.svelte';
 	import LegalDocument from '#lib/components/legal/LegalDocument.svelte';
+	import { CONTACT_EMAIL } from '#lib/data/contact.js';
+	import { LEVEL_ORDER, levelName } from '#lib/data/levels.js';
+	import { SOURCES } from '#lib/data/sources.js';
+
+	const TITLE = 'Terms of use · Oplan Aral';
+	const DESCRIPTION =
+		'The rules for using Oplan Aral, a free college and high school entrance mock-exam study tool for Filipino students.';
 
 	const SECTIONS = [
 		{ id: 'short-version', title: 'The short version' },
@@ -13,6 +22,7 @@
 		{ id: 'your-account', title: 'Your account' },
 		{ id: 'fair-use', title: 'Fair use' },
 		{ id: 'questions-and-content', title: 'The questions and other content' },
+		{ id: 'sources', title: 'Where the questions come from' },
 		{ id: 'suspending-and-changes', title: 'Suspending accounts and changing the app' },
 		{ id: 'no-warranty', title: 'No warranty' },
 		{ id: 'liability', title: 'Limits on our responsibility' },
@@ -21,23 +31,20 @@
 		{ id: 'law', title: 'Philippine law' },
 		{ id: 'contact', title: 'Contact us' }
 	] as const;
-
-	const EMAIL = 'privacy@oplanaral.tech';
 </script>
 
 <svelte:head>
-	<title>Terms of use · Oplan Aral</title>
-	<meta
-		name="description"
-		content="The rules for using Oplan Aral, a free college and high school entrance mock-exam study tool for Filipino students."
-	/>
+	<title>{TITLE}</title>
+	<meta name="description" content={DESCRIPTION} />
 </svelte:head>
+
+<SocialMeta title={TITLE} description={DESCRIPTION} path="/terms" />
 
 <LegalDocument
 	title="Terms of use"
 	summary="The rules for using Oplan Aral, a free mock-exam study tool."
-	effective="2026-12-06"
-	effectiveLabel="6 December 2026"
+	effective="2026-12-16"
+	effectiveLabel="16 December 2026"
 	sections={SECTIONS}
 >
 	<section id="short-version" tabindex="-1" aria-labelledby="short-version-h">
@@ -74,9 +81,9 @@
 	<section id="practice-only" tabindex="-1" aria-labelledby="practice-only-h">
 		<h2 id="practice-only-h">Practice, not a promise</h2>
 		<p>
-			The questions are for practice. Some come from a hand-checked question bank; others may be
-			written by an AI model and checked by a second AI model. No exam's organisers have checked or
-			approved them, and they may contain mistakes, including wrong answer keys or explanations.
+			The questions are for practice. Some come from a checked question bank; others may be written
+			by an AI model and checked by a second AI model. No exam's organisers have checked or approved
+			them, and they may contain mistakes, including wrong answer keys or explanations.
 		</p>
 		<p>
 			Your mock scores show how you did on these practice questions only. They do not predict or
@@ -84,8 +91,8 @@
 			will get you into any school.
 		</p>
 		<p>
-			If you spot a wrong question or answer, use <strong>Report a problem</strong> on that question
-			in your answer review, or email <a href="mailto:{EMAIL}">{EMAIL}</a>.
+			If you spot a wrong question or answer, report it on that question, during the exam or in your
+			answer review, or email <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a>.
 		</p>
 	</section>
 
@@ -96,6 +103,7 @@
 			<li>Keep your password to yourself. You are responsible for what happens in your account.</li>
 			<li>
 				You can delete your account at any time in <a href={resolve('app/settings')}>Settings</a>.
+				To delete a study account, email <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a>.
 			</li>
 		</ul>
 	</section>
@@ -104,8 +112,9 @@
 		<h2 id="fair-use-h">Fair use</h2>
 		<p>
 			To keep the app fast and fair for everyone, it has limits: a daily cap on how many questions
-			you can start (currently 1,200, counted by Philippine day), one exam in progress at a time,
-			limits on how fast requests can come in, and a bot check before each exam.
+			you can start (currently 1,200, counted by Philippine day; retrying questions you got wrong
+			does not count), one exam or practice session in progress at a time, limits on how fast
+			requests can come in, and a bot check before each one.
 		</p>
 		<p>Please do not:</p>
 		<ul>
@@ -126,7 +135,11 @@
 		<p>
 			The questions, passages, pictures and explanations come from several sources, and some remain
 			the work of their original authors. We do not have the right to let anyone else copy or
-			republish them.
+			republish them. <a
+				href="#sources"
+				onclick={() => document.getElementById('sources')?.focus({ preventScroll: true })}
+				>See where the questions come from</a
+			>.
 		</p>
 		<p>
 			You may use them to study inside Oplan Aral. You may not copy, collect, republish, share, sell
@@ -136,6 +149,30 @@
 		<p>
 			Your answers and results are yours. How we handle them is set out in the
 			<a href={resolve('privacy')}>privacy policy</a>.
+		</p>
+	</section>
+
+	<!-- Some explanations in the bank are the reviewers' own, so this must not say that all of them
+	     were written for Oplan Aral. -->
+	<section id="sources" tabindex="-1" aria-labelledby="sources-h">
+		<h2 id="sources-h">Where the questions come from</h2>
+		<p>
+			The questions, passages and pictures in our question bank come from the reviewers below, and
+			so do some of the explanations. The other explanations were written for Oplan Aral. Your
+			answer review shows the source under each question that came from a reviewer.
+		</p>
+		{#each LEVEL_ORDER as level (level)}
+			<h3>{levelName(level)}</h3>
+			<ul>
+				{#each SOURCES.filter((s) => s.level === level) as source (source.credit)}
+					<li>{source.credit}</li>
+				{/each}
+			</ul>
+		{/each}
+		<p>
+			If you own the rights to any of this content and want it credited differently or taken out,
+			email <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a> with the book or page it comes from.
+			We take those questions out of new exams while we check, and reply within 14 days.
 		</p>
 	</section>
 
@@ -191,7 +228,7 @@
 	<section id="contact" tabindex="-1" aria-labelledby="contact-h">
 		<h2 id="contact-h">Contact us</h2>
 		<p>
-			Email <a href="mailto:{EMAIL}">{EMAIL}</a> with questions about these terms.
+			Email <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a> with questions about these terms.
 		</p>
 	</section>
 </LegalDocument>

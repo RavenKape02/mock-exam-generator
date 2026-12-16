@@ -12,20 +12,60 @@ declare global {
 // Both scripts come from the app's Clerk domain at pinned versions (see clerk-scripts.ts).
 
 /**
+ * How long to wait for a script, and then for Clerk's first load (its first /v1/client call), before
+ * showing the page's error state and its Try again button, instead of a skeleton forever.
+ */
+const SCRIPT_TIMEOUT_MS = 15_000;
+const LOAD_TIMEOUT_MS = 20_000;
+
+/** A load that is still going but took too long. The page adds "Check your connection…". */
+class TooSlowError extends Error {
+	constructor() {
+		super('Logging in is taking too long.');
+	}
+}
+
+/** Settles like `promise`, or rejects with TooSlowError after `ms`. `promise` itself goes on. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const tooSlow = new Promise<never>((_, fail) => {
+		timer = setTimeout(() => fail(new TooSlowError()), ms);
+	});
+	return Promise.race([promise, tooSlow]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Scripts added and not yet failed, by URL. A retry after a timeout waits on the same `<script>`
+ * element (it may still arrive, and then the retry succeeds at once) instead of adding another.
+ */
+const scripts = new Map<string, Promise<void>>();
+
+/**
  * Add a script from the app's Clerk domain; resolves once it has run. It is CORS-anonymous, as
  * the API's preload of it is, so the browser reuses the preloaded copy.
  */
-function loadScript(src: string, attributes: Record<string, string> = {}) {
-	return new Promise<void>((done, fail) => {
+function addScript(src: string, attributes: Record<string, string>) {
+	const added = new Promise<void>((done, fail) => {
 		const script = document.createElement('script');
 		script.src = src;
 		script.async = true;
 		script.crossOrigin = 'anonymous';
 		for (const [name, value] of Object.entries(attributes)) script.setAttribute(name, value);
 		script.onload = () => done();
-		script.onerror = () => fail(new Error('Could not load the log-in service.'));
+		script.onerror = () => {
+			// Failed for good: forget it, so a retry adds a fresh element.
+			scripts.delete(src);
+			script.remove();
+			fail(new Error('Could not load the log-in service.'));
+		};
 		document.head.appendChild(script);
 	});
+	scripts.set(src, added);
+	return added;
+}
+
+function loadScript(src: string, attributes: Record<string, string> = {}) {
+	return withTimeout(scripts.get(src) ?? addScript(src, attributes), SCRIPT_TIMEOUT_MS);
 }
 
 /**
@@ -52,10 +92,50 @@ function token(name: string, fallback: string) {
 /** Clerk's prebuilt screens ship as a separate bundle served from the app's Clerk domain. */
 function loadUiBundle(domain: string) {
 	if (window.__internal_ClerkUICtor) return Promise.resolve();
-	return loadScript(`https://${domain}${CLERK_UI_PATH}`).catch(() => {
-		throw new Error('Could not load the sign-in screen.');
+	return loadScript(`https://${domain}${CLERK_UI_PATH}`).catch((error: unknown) => {
+		throw error instanceof TooSlowError ? error : new Error('Could not load the sign-in screen.');
 	});
 }
+
+/**
+ * The app's colour tokens themselves, not their values at load, for Clerk's screens behind log-in:
+ * the account menu can switch the theme while one is open.
+ */
+export const LIVE_COLORS = {
+	colorPrimary: 'var(--primary)',
+	colorPrimaryForeground: 'var(--primary-foreground)',
+	colorForeground: 'var(--foreground)',
+	colorMutedForeground: 'var(--muted-foreground)',
+	colorMuted: 'var(--muted)',
+	colorNeutral: 'var(--foreground)',
+	colorBackground: 'var(--card)',
+	colorInput: 'var(--card)',
+	colorInputForeground: 'var(--foreground)',
+	colorDanger: 'var(--destructive)',
+	colorBorder: 'var(--input)',
+	colorRing: 'var(--ring)'
+};
+
+/**
+ * Clerk's "verify it's you" dialog, which opens over Email and password when a change needs a fresh
+ * check. It takes its look from here only, not from the mounted screen, and the log-in form's
+ * see-through card would leave its text on top of the page behind.
+ */
+const userVerification = {
+	variables: LIVE_COLORS,
+	elements: {
+		cardBox: {
+			width: '25rem',
+			maxWidth: 'calc(100vw - 2rem)',
+			background: 'var(--card)',
+			border: '1px solid var(--border)',
+			borderRadius: 'var(--radius-card)',
+			boxShadow: 'var(--shadow-lift)'
+		},
+		card: { padding: '2.5rem clamp(1.25rem, 6vw, 2rem) 1.5rem' },
+		modalCloseButton: { minHeight: '2.75rem', minWidth: '2.75rem' }
+	}
+};
 
 function appearance() {
 	return {
@@ -165,7 +245,8 @@ function appearance() {
 				textDecoration: 'underline',
 				textUnderlineOffset: '4px'
 			}
-		}
+		},
+		userVerification
 	};
 }
 
@@ -182,14 +263,32 @@ async function start(withUi: boolean): Promise<Clerk> {
 		loadClerkJs(domain, publishableKey),
 		withUi ? loadUiBundle(domain) : undefined
 	]);
-	await clerk.load({
-		...(withUi && { ui: { ClerkUI: window.__internal_ClerkUICtor }, appearance: appearance() }),
-		signInUrl: resolve('login'),
-		signUpUrl: resolve('signup'),
-		signInFallbackRedirectUrl: resolve('app'),
-		signUpFallbackRedirectUrl: resolve('app')
-	} as Parameters<Clerk['load']>[0]);
+	await withTimeout(firstLoad(clerk, withUi), LOAD_TIMEOUT_MS);
 	return clerk;
+}
+
+/**
+ * Clerk's own load, started once per page visit and shared like the scripts: a retry after a
+ * timeout waits on the same call instead of starting a second one. Forgotten if it fails.
+ */
+let clerkLoad: { done: Promise<void>; withUi: boolean } | undefined;
+
+function firstLoad(clerk: Clerk, withUi: boolean): Promise<void> {
+	if (clerkLoad) return clerkLoad.done;
+	const done = clerk
+		.load({
+			...(withUi && { ui: { ClerkUI: window.__internal_ClerkUICtor }, appearance: appearance() }),
+			signInUrl: resolve('login'),
+			signUpUrl: resolve('signup'),
+			signInFallbackRedirectUrl: resolve('app'),
+			signUpFallbackRedirectUrl: resolve('app')
+		} as Parameters<Clerk['load']>[0])
+		.catch((error: unknown) => {
+			clerkLoad = undefined;
+			throw error;
+		});
+	clerkLoad = { done, withUi };
+	return done;
 }
 
 /** The one Clerk instance of this page visit, and whether it has the sign-in screens. */
@@ -204,22 +303,31 @@ function load(withUi: boolean): Promise<Clerk> {
 	return loading;
 }
 
+/** The one page behind log-in that shows a Clerk screen: Email and password (Settings). */
+const onAccountPage = () => location.pathname === resolve('app/settings/account');
+
 /**
- * Clerk without its prebuilt screens: the session and its tokens only. For app and admin
- * pages, which never show a sign-in form. Later callers share the same instance.
+ * Clerk for app and admin pages: the session and its tokens, without Clerk's prebuilt screens.
+ * Later callers share the same instance.
+ *
+ * Opened on Email and password, it loads with the screens. AuthGate and the API calls start
+ * Clerk before the page does, and without this the page's getClerkUI would find Clerk loaded
+ * without screens on every visit and reload without end. A load already under way keeps what it
+ * started with.
  */
 export function getClerk(): Promise<Clerk> {
-	return instance?.loading ?? load(false);
+	return instance?.loading ?? load(clerkLoad?.withUi ?? onAccountPage());
 }
 
 /**
- * Clerk with its prebuilt sign-in and sign-up screens, for the log-in and sign-up pages.
+ * Clerk with its prebuilt screens: the log-in and sign-up pages, and Email and password.
  *
  * Clerk takes its screens only when it first loads. If this page visit already loaded it
- * without them (an in-app link to log in), a full reload starts again with them.
+ * without them (an in-app link to one of these pages), a full reload starts again with them. That
+ * includes a load without them that timed out but may still finish.
  */
 export function getClerkUI(): Promise<Clerk> {
-	if (instance && !instance.withUi) {
+	if ((instance && !instance.withUi) || (clerkLoad && !clerkLoad.withUi)) {
 		location.reload();
 		return new Promise<never>(() => {});
 	}

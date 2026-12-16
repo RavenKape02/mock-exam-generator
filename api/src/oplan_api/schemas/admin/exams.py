@@ -10,13 +10,17 @@ from oplan_api.schemas.exams import SubjectSlug
 
 
 class AdminExamItem(ApiModel):
-    """One numbered question. ``topic`` is the topic slug saved when the exam was built."""
+    """One numbered question. ``topic`` is the topic slug saved when the exam was built.
+
+    ``snippet`` is the question's stem on one line, up to about 160 characters.
+    """
 
     n: int
     question_id: str
     subject: SubjectSlug
     topic: str
     is_repeat: bool
+    snippet: str
 
 
 class AdminExam(ApiModel):

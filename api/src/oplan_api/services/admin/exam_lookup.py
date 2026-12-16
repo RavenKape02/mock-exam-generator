@@ -7,23 +7,40 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from oplan_api.models import Exam, ExamItem, Subject, Topic
+from oplan_api.models import Exam, ExamItem, Question, Subject, Topic
 from oplan_api.schemas.admin.exams import AdminExam, AdminExamItem
 from oplan_api.services.exam_access import ExamNotFoundError, parse_exam_id
 from oplan_api.services.records import WIRE_STATUS, exam_record
+from oplan_api.services.text import snippet
 
 
 def exam_items(session: Session, exam: Exam) -> list[AdminExamItem]:
+    """The exam's questions by number, each with its stem on one line."""
     rows = session.execute(
-        select(ExamItem.number, ExamItem.question_id, Subject.slug, Topic.slug, ExamItem.is_repeat)
+        select(
+            ExamItem.number,
+            ExamItem.question_id,
+            Subject.slug,
+            Topic.slug,
+            ExamItem.is_repeat,
+            Question.stem,
+        )
         .join(Subject, Subject.id == ExamItem.subject_id)
         .join(Topic, Topic.id == ExamItem.topic_id)
+        .join(Question, Question.id == ExamItem.question_id)
         .where(ExamItem.exam_id == exam.id)
         .order_by(ExamItem.number)
     )
     return [
-        AdminExamItem(n=n, question_id=question_id, subject=subject, topic=topic, is_repeat=repeat)
-        for n, question_id, subject, topic, repeat in rows
+        AdminExamItem(
+            n=n,
+            question_id=question_id,
+            subject=subject,
+            topic=topic,
+            is_repeat=repeat,
+            snippet=snippet(stem),
+        )
+        for n, question_id, subject, topic, repeat, stem in rows
     ]
 
 

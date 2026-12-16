@@ -14,6 +14,8 @@ from oplan_api.loader.shapes import BankFile, BankQuestion
 from oplan_api.loader.sqlupsert import WriteCounts, table, upsert
 from oplan_api.loader.upsert_catalog import CatalogIds
 from oplan_api.loader.upsert_figures import FigurePlan, figure_alt_override
+from oplan_api.services.regrade import RegradeResult, regrade_question
+from oplan_api.services.timeutil import utc_now
 
 # What an admin can edit (PATCH /api/admin/questions/{id}). The loader keeps
 # these as edited unless --force-edited is given. key_source goes with key:
@@ -27,7 +29,19 @@ KEPT_STATUSES = ("removed", "flagged")
 class QuestionResult:
     counts: WriteCounts
     kept_edited: list[str] = field(default_factory=list)
+    # Kept edits whose empty explanation was filled from the bank (a subset of kept_edited).
+    explanation_filled: list[str] = field(default_factory=list)
     overwritten_edited: list[str] = field(default_factory=list)
+    # Questions whose key the load changed and whose past answers it re-graded,
+    # by id. A changed key nobody has answered is not listed.
+    regraded: dict[str, RegradeResult] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class _Stored:
+    key: str
+    edited: bool
+    no_explanation: bool
 
 
 def parents_first(files: Sequence[BankFile]) -> list[tuple[BankFile, BankQuestion]]:
@@ -80,6 +94,7 @@ def question_row(
         "key": question.key,
         "key_source": question.key_source,
         "explanation": question.explanation,
+        "language": question.language,
         "topic_hint": question.topic_hint,
         "stimulus_note": question.stimulus_note,
         "flags": question.flags,
@@ -104,20 +119,65 @@ def _update_values(columns: Sequence[str], *, force_edited: bool) -> dict[str, C
         not_edited = questions.c.edited_at.is_(None)
         for name in EDITABLE:
             values[name] = case((not_edited, excluded[name]), else_=questions.c[name])
+        # An edited question with no explanation still takes the bank's; an
+        # explanation an admin wrote is never overwritten.
+        values["explanation"] = case(
+            (or_(not_edited, questions.c.explanation.is_(None)), excluded["explanation"]),
+            else_=questions.c.explanation,
+        )
     return values
 
 
-def _edited_ids(conn: Connection, ids: list[str]) -> list[str]:
+def _stored(conn: Connection, ids: list[str]) -> dict[str, _Stored]:
+    """The stored key of every question already in the database, and whether an admin
+    edited it (and left it without an explanation). Read in batches of 1000 ids.
+
+    The rows are locked FOR UPDATE, in id order, until the load commits. An
+    admin edit (``locked_question``) that lands after this read waits, so the
+    key and ``edited_at`` read here are the ones the upsert's CASE sees, and
+    ``_regrade_changed_keys`` re-grades to the key the upsert really stored.
+    """
     questions = table("questions")
-    found: list[str] = []
-    for start in range(0, len(ids), 1000):
-        found += conn.scalars(
-            select(questions.c.id).where(
-                questions.c.id.in_(ids[start : start + 1000]),
+    ordered = sorted(ids)
+    found: dict[str, _Stored] = {}
+    for start in range(0, len(ordered), 1000):
+        rows = conn.execute(
+            select(
+                questions.c.id,
+                questions.c.key,
                 questions.c.edited_at.is_not(None),
+                questions.c.explanation.is_(None),
             )
+            .where(questions.c.id.in_(ordered[start : start + 1000]))
+            .order_by(questions.c.id)
+            .with_for_update()
         ).all()
-    return sorted(found)
+        found.update(
+            (qid, _Stored(key, bool(edited), bool(empty))) for qid, key, edited, empty in rows
+        )
+    return found
+
+
+def _regrade_changed_keys(
+    conn: Connection, rows: Sequence[dict[str, Any]], stored: dict[str, _Stored], *, force: bool
+) -> dict[str, RegradeResult]:
+    """Re-grade past answers to every question whose key this load changed.
+
+    An edited question keeps its key (EDITABLE) unless ``force``. ``_stored``
+    locked every stored question row before the upsert, so ``stored`` is still
+    what the upsert's CASE saw, and a submit grading one of them waits for this
+    transaction (``grading.load_item_keys`` reads keys FOR SHARE).
+    """
+    now = utc_now()
+    regraded: dict[str, RegradeResult] = {}
+    for row in sorted(rows, key=lambda r: r["id"]):
+        before = stored.get(row["id"])
+        if before is None or before.key == row["key"] or (before.edited and not force):
+            continue
+        result = regrade_question(conn, row["id"], row["key"], now)
+        if result.answers:
+            regraded[row["id"]] = result
+    return regraded
 
 
 def upsert_questions(
@@ -131,7 +191,8 @@ def upsert_questions(
     rows = [question_row(f, q, ids, figures) for f, q in parents_first(files)]
     if not rows:
         return QuestionResult(WriteCounts())
-    edited = _edited_ids(conn, [row["id"] for row in rows])
+    stored = _stored(conn, [row["id"] for row in rows])
+    edited = {qid: q.no_explanation for qid, q in stored.items() if q.edited}
     counts = upsert(
         conn,
         table("questions"),
@@ -140,6 +201,13 @@ def upsert_questions(
         update=_update_values(list(rows[0]), force_edited=force_edited),
         touch={"updated_at": func.now()},
     )
+    regraded = _regrade_changed_keys(conn, rows, stored, force=force_edited)
     if force_edited:
-        return QuestionResult(counts, overwritten_edited=edited)
-    return QuestionResult(counts, kept_edited=edited)
+        return QuestionResult(counts, overwritten_edited=sorted(edited), regraded=regraded)
+    # _update_values lets the bank's explanation into an edited question that has none.
+    filled = sorted(
+        row["id"] for row in rows if edited.get(row["id"]) and row["explanation"] is not None
+    )
+    return QuestionResult(
+        counts, kept_edited=sorted(edited), explanation_filled=filled, regraded=regraded
+    )

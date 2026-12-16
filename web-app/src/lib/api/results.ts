@@ -1,6 +1,6 @@
 // A graded exam: its results and, for the review page, its answers.
 
-import type { ExamRecord, Passage, Question, SubjectSlug } from '#lib/types.js';
+import type { ExamRecord, Passage, ReviewQuestion, SubjectSlug } from '#lib/types.js';
 import type { ScorePoint } from './insights.js';
 import type { MyReport } from './reports.js';
 import { api } from './client.js';
@@ -23,11 +23,25 @@ export interface ReviewItem {
 	/** Number in the whole exam, from 1 (index + 1) */
 	n: number;
 	subject: SubjectSlug;
-	question: Question;
+	question: ReviewQuestion;
 	/** The label chosen; null when left blank */
 	chosen: string | null;
 	correct: boolean;
-	/** Your open report on this question (from this exam or another), or null */
+	/** The student had flagged this question when the exam was submitted */
+	flagged: boolean;
+	/** The question is in your saved questions (saved from this exam or another) */
+	saved: boolean;
+	/**
+	 * The key this answer was first graded with, set when the key was corrected after the exam.
+	 * `question.key` and `correct` then use the corrected key.
+	 */
+	originalKey: string | null;
+	/** The question was edited after the exam (and its key not corrected): it may look different */
+	editedAfter: boolean;
+	/**
+	 * Your latest report on this question (from this exam or another; an open one first), with
+	 * what happened to it, or null
+	 */
 	report: MyReport | null;
 }
 

@@ -550,7 +550,7 @@
 		border-radius: 8px;
 		background: var(--board-scrim, #0f241d);
 		color: var(--chalk, #edf2ef);
-		font-size: 13px;
+		font-size: 0.8125rem;
 		font-weight: 500;
 		line-height: 1.2;
 		white-space: nowrap;

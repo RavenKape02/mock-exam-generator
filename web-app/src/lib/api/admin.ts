@@ -3,6 +3,7 @@
 
 import type {
 	ExamLevel,
+	ExamRecord,
 	Passage,
 	Question,
 	QuestionKind,
@@ -10,6 +11,7 @@ import type {
 	SubjectSlug
 } from '#lib/types.js';
 import { api } from './client.js';
+import type { ExamPage } from './exams.js';
 
 /** Questions per subject, per level; every subject of every level is listed, 0 when empty. */
 export type LevelCounts = Record<ExamLevel, Partial<Record<SubjectSlug, number>>>;
@@ -53,6 +55,8 @@ export interface Overview {
 	bankCounts: LevelCounts;
 	/** The ready pool: active generated questions plus bank fallbacks */
 	poolCounts: LevelCounts;
+	/** Active bank questions that have an explanation, in the same shape as `bankCounts` */
+	explainedCounts: LevelCounts;
 	studentStats: StudentStats;
 	runsPlanned: number;
 	/** Finished runs that count for the experiment */
@@ -66,7 +70,62 @@ export function getOverview(signal?: AbortSignal): Promise<Overview> {
 	return api<Overview>('admin/overview', { signal });
 }
 
+/** "students": accounts that are neither admins nor test accounts. "test": test accounts only. */
+export type StudyAccounts = 'students' | 'test';
+
+/** Totals for one Manila week (Monday to Sunday). Mock and practice exams both count. */
+export interface StudyWeek {
+	/** The week's Monday, YYYY-MM-DD */
+	weekStart: string;
+	/** Accounts in the group created that week */
+	signUps: number;
+	/** Exams created that week, discarded ones included */
+	examsStarted: number;
+	/** Exams submitted that week */
+	examsDone: number;
+	/** Distinct accounts that started an exam that week */
+	activeStudents: number;
+}
+
+/** `students` have at least one done exam (either mode); `repeaters` at least two. */
+export interface RepeatRate {
+	students: number;
+	repeaters: number;
+	/** null when no student has finished an exam */
+	percent: number | null;
+}
+
+/** First to latest full mock exam at one level (practice is left out). */
+export interface ScoreChange {
+	level: ExamLevel;
+	/** Accounts with at least two done full mock exams at the level */
+	students: number;
+	/** Mean change in percentage points, one decimal; null below five students */
+	averageChange: number | null;
+	improved: number;
+}
+
+/** Study numbers for one group of accounts. Admins are never counted. */
+export interface Study {
+	accounts: StudyAccounts;
+	/** The last 12 Manila weeks, oldest first, the current week last */
+	weeks: StudyWeek[];
+	repeat: RepeatRate;
+	/** One entry per level, in level order */
+	scoreChange: ScoreChange[];
+}
+
+export function getStudy(accounts: StudyAccounts, signal?: AbortSignal): Promise<Study> {
+	return api<Study>('admin/study', { query: { accounts }, signal });
+}
+
 export type QuestionStatus = 'active' | 'inactive' | 'flagged' | 'removed';
+export const QUESTION_STATUSES: readonly QuestionStatus[] = [
+	'active',
+	'inactive',
+	'flagged',
+	'removed'
+];
 export type Outcome = 'agreed' | 'replaced';
 export type HumanLabel =
 	'key_wrong_llm2_right' | 'key_wrong_llm2_wrong' | 'question_faulty' | 'false_alarm';
@@ -113,11 +172,15 @@ export interface AdminQuestionQuery {
 	status?: QuestionStatus;
 	figure?: boolean;
 	passage?: boolean;
+	/** true: has an explanation; false: still missing one */
+	explanation?: boolean;
 	/** Words in the stem, or part of the id */
 	q?: string;
 	/** 1 to 100, default 50 */
 	limit?: number;
 	cursor?: string | null;
+	/** A question id to start after (the edit page's queue). Not together with `cursor`. */
+	after?: string;
 }
 
 /** Bank or pool questions matching the filters, ordered by id, a page at a time. */
@@ -153,12 +216,29 @@ export interface AuditEntry {
 	createdAt: string;
 }
 
+/**
+ * How students answered a question in submitted exams (mock and practice; admins left out).
+ * `right` compares each pick with today's key. `regraded` counts answers whose key was
+ * corrected after they were marked. `options` lists every option in order, plus any label
+ * picked from an option an edit has since removed.
+ */
+export interface AnswerStats {
+	total: number;
+	blank: number;
+	right: number;
+	/** null when total is 0 */
+	percentRight: number | null;
+	options: { label: string; count: number }[];
+	regraded: number;
+}
+
 export interface AdminQuestionDetail extends AdminQuestion {
 	passage: Passage | null;
 	usedInExams: number;
 	/** Pool questions only */
 	check: LlmCheck | null;
 	auditLog: AuditEntry[];
+	answerStats: AnswerStats;
 }
 
 /** A full edit of a question's content. `key` must be one of the option labels. */
@@ -237,4 +317,95 @@ export function listRuns(signal?: AbortSignal): Promise<RunList> {
 
 export function getRun(id: string, signal?: AbortSignal): Promise<RunDetail> {
 	return api<RunDetail>(`admin/runs/${encodeURIComponent(id)}`, { signal });
+}
+
+/** One account: Clerk ids only, never names or emails. */
+export interface AdminUserRow {
+	clerkId: string;
+	createdAt: string;
+	lastActiveAt: string;
+	/** A study (RQ3 test) account the researcher gave out */
+	isTestAccount: boolean;
+	/** The id is in ADMIN_CLERK_IDS */
+	isAdmin: boolean;
+	/** Submitted exams, mock and practice */
+	examCount: number;
+}
+
+export interface AdminUserPage {
+	/** Newest sign-ups first */
+	items: AdminUserRow[];
+	/** Every match, not just this page */
+	total: number;
+	/** null on the last page */
+	nextCursor: string | null;
+}
+
+export interface AdminUserQuery {
+	/** true: study accounts only; false: only the others */
+	test?: boolean;
+	/** Part of a Clerk id, any case (up to 64 characters) */
+	q?: string;
+	/** 1 to 100, default 50 */
+	limit?: number;
+	cursor?: string | null;
+}
+
+/** Accounts, newest first, a page at a time. Admin accounts are listed too, marked `isAdmin`. */
+export function listUsers(query: AdminUserQuery, signal?: AbortSignal): Promise<AdminUserPage> {
+	return api<AdminUserPage>('admin/users', { query: { ...query }, signal });
+}
+
+/** One account as the list shows it. 404 when there is none. */
+export function getUser(id: string, signal?: AbortSignal): Promise<AdminUserRow> {
+	return api<AdminUserRow>(`admin/users/${encodeURIComponent(id)}`, { signal });
+}
+
+/**
+ * One account's exams, newest first, 20 at a time, as the student's history shows them:
+ * in-progress and done, both modes. Abandoned exams are never listed. 404 for no such account.
+ */
+export function listUserExams(
+	id: string,
+	cursor?: string | null,
+	signal?: AbortSignal
+): Promise<ExamPage> {
+	return api<ExamPage>(`admin/users/${encodeURIComponent(id)}/exams`, {
+		query: { cursor },
+		signal
+	});
+}
+
+/** Mark or unmark a study (RQ3 test) account, and log it. Returns the updated row. */
+export function setTestAccount(id: string, value: boolean): Promise<AdminUserRow> {
+	return api<AdminUserRow>(`admin/users/${encodeURIComponent(id)}`, {
+		method: 'PATCH',
+		body: { isTestAccount: value }
+	});
+}
+
+/** One numbered question of an exam. */
+export interface AdminExamItem {
+	n: number;
+	questionId: string;
+	subject: SubjectSlug;
+	/** The topic slug saved when the exam was built */
+	topic: string;
+	/** The student had seen it in an earlier exam */
+	isRepeat: boolean;
+	/** The stem on one line, up to about 160 characters (clean it with `snippetText`) */
+	snippet: string;
+}
+
+/** Any account's exam. `record` is null for a discarded (abandoned) exam, which has no record. */
+export interface AdminExam {
+	record: ExamRecord | null;
+	status: 'in-progress' | 'done' | 'abandoned';
+	userId: string;
+	items: AdminExamItem[];
+}
+
+/** Any account's exam with its numbered questions. 404 for an unknown or malformed id. */
+export function getAdminExam(id: string, signal?: AbortSignal): Promise<AdminExam> {
+	return api<AdminExam>(`admin/exams/${encodeURIComponent(id)}`, { signal });
 }

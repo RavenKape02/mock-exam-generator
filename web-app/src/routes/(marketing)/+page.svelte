@@ -8,6 +8,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Logo from '#lib/components/brand/Logo.svelte';
+	import SocialMeta from '#lib/components/common/SocialMeta.svelte';
 	import ClosingCta from '#lib/components/marketing/landing/ClosingCta.svelte';
 	import { CTA } from '#lib/components/marketing/landing/content.js';
 	import EnvironmentLayer from '#lib/components/marketing/landing/EnvironmentLayer.svelte';
@@ -20,6 +21,9 @@
 	import WhatsInside from '#lib/components/marketing/landing/WhatsInside.svelte';
 	import WhyDifferent from '#lib/components/marketing/landing/WhyDifferent.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
+
+	const DESCRIPTION =
+		"Free college and high school entrance mock exams for Filipino students. Each exam starts with questions you haven't seen, and the next one gives you more of your weak topics.";
 
 	const BOARD = '#18382D';
 
@@ -99,12 +103,11 @@
 
 <svelte:head>
 	<title>Oplan Aral · Free college and high school entrance mock exams</title>
-	<meta
-		name="description"
-		content="Free college and high school entrance mock exams for Filipino students. Each exam uses questions you haven't seen, and the next one gives you more of your weak topics."
-	/>
+	<meta name="description" content={DESCRIPTION} />
 	<meta name="theme-color" content={BOARD} />
 </svelte:head>
+
+<SocialMeta title="Oplan Aral: free entrance mock exams" description={DESCRIPTION} path="/" />
 
 <div class={['landing isolate min-h-dvh bg-background text-foreground', DARK_GROUND]}>
 	<EnvironmentLayer />

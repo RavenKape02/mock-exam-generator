@@ -54,9 +54,13 @@ def question_filter(
     status: QuestionStatus | None = None,
     figure: bool | None = None,
     passage: bool | None = None,
+    explanation: bool | None = None,
     q: Annotated[str | None, Query(max_length=200)] = None,
 ) -> QuestionFilter:
-    """The list's query parameters. ``kind`` and ``outcome`` only match pool rows."""
+    """The list's query parameters. ``kind`` and ``outcome`` only match pool rows.
+
+    ``explanation`` is true for questions that have one and false for those still missing one.
+    """
     return QuestionFilter(
         source=source,
         level=level,
@@ -67,6 +71,7 @@ def question_filter(
         status=status,
         figure=figure,
         passage=passage,
+        explanation=explanation,
         q=q,
     )
 
@@ -77,14 +82,21 @@ def read_questions(
     settings: AppSettings,
     filters: Annotated[QuestionFilter, Depends(question_filter)],
     cursor: Annotated[str | None, Query(max_length=400)] = None,
+    after: Annotated[str | None, Query(max_length=100)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ) -> AdminQuestionPage:
-    """Bank or pool questions matching the filters, ordered by id, one page at a time."""
+    """Bank or pool questions matching the filters, ordered by id, one page at a time.
+
+    ``cursor`` is the opaque link to the next page; ``after`` is a plain question id to start
+    after (the edit page's "Save and next" queue). Only one of the two may be sent.
+    """
+    if cursor is not None and after is not None:
+        raise AppError(422, "validation", "Send a cursor or an id to start after, not both.")
     try:
-        after = decode_cursor(cursor) if cursor is not None else None
+        start = decode_cursor(cursor) if cursor is not None else after
     except CursorError:
         raise AppError(422, "validation", "That page link is not valid.") from None
-    return list_questions(db, filters, limit, settings.figures_base_url, after)
+    return list_questions(db, filters, limit, settings.figures_base_url, start)
 
 
 def question_not_found() -> AppError:
@@ -93,8 +105,11 @@ def question_not_found() -> AppError:
 
 @router.get("/questions/{question_id}")
 def read_question(question_id: str, db: DbSession, settings: AppSettings) -> AdminQuestionDetail:
-    """One question with its passage, exam use and batch check (flagged and removed included)."""
-    detail = load_question_detail(db, question_id, settings.figures_base_url)
+    """One question with its passage, exam use, batch check and how students answered it
+    (flagged and removed included)."""
+    detail = load_question_detail(
+        db, question_id, settings.figures_base_url, settings.admin_clerk_ids
+    )
     if detail is None:
         raise question_not_found()
     return detail

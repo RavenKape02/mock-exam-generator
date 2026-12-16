@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
 
 from oplan_api.models import SeenQuestion
-from oplan_api.services.pool import load_pools
+from oplan_api.services.pool import in_progress_question_ids, load_pools
 from oplan_api.services.timeutil import utc_now
 from tests.factories import (
     add_item,
@@ -91,6 +91,33 @@ def test_pool_knows_what_the_user_saw_and_what_is_in_progress(db_session: Sessio
     assert by_id[held.id].blocked is True
     assert by_id[seen_by_other.id].last_seen_at is None
     assert by_id[seen_by_other.id].blocked is False
+
+
+def test_pool_blocked_set_matches_in_progress_items(db_session: Session) -> None:
+    user = make_user(db_session)
+    math = seeded_subject(db_session, slug="math")
+    science = seeded_subject(db_session, slug="science")
+    math_topic = make_topic(db_session, math)
+    science_topic = make_topic(db_session, science)
+    held_math = make_question(db_session, math_topic)
+    held_science = make_question(db_session, science_topic)
+    done_before = make_question(db_session, math_topic)
+    free = make_question(db_session, science_topic)
+    finished = make_exam(db_session, user, status="done", submitted_at=utc_now())
+    add_section(db_session, finished, math)
+    add_item(db_session, finished, done_before, 0)
+    exam = make_exam(db_session, user)
+    add_section(db_session, exam, math)
+    add_section(db_session, exam, science, position=1)
+    add_item(db_session, exam, held_math, 0)
+    add_item(db_session, exam, held_science, 1, section_position=1)
+
+    assert in_progress_question_ids(db_session, user.clerk_id) == {held_math.id, held_science.id}
+    pools = load_pools(db_session, user.clerk_id, [math, science])
+
+    blocked = {q.id for pool in pools for q in pool.questions if q.blocked}
+    assert blocked == {held_math.id, held_science.id}
+    assert {q.id for pool in pools for q in pool.questions} >= {done_before.id, free.id}
 
 
 def test_pools_follow_the_subjects_order(db_session: Session) -> None:

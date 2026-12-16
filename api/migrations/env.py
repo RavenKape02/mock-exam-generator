@@ -6,6 +6,9 @@ In order of preference, migrations run on
 3. ``DATABASE_URL`` from the app's settings, normalized exactly as the app does it
    (so Heroku's ``postgres://`` works in the release phase).
 
+On the last two (the release phase), the one transaction runs with
+``db.set_migration_timeouts``. A connection passed in is left as it is.
+
 ``target_metadata`` is the models' metadata. Migrations are written by hand;
 it is there so ``alembic check`` can confirm the models and migrations agree.
 """
@@ -19,7 +22,7 @@ from sqlalchemy import Connection, create_engine, pool
 from sqlalchemy.engine import URL
 
 from oplan_api.config import get_settings
-from oplan_api.db import database_url, normalize_database_url
+from oplan_api.db import database_url, normalize_database_url, set_migration_timeouts
 from oplan_api.models import Base
 
 config = context.config
@@ -70,10 +73,13 @@ def run_migrations_online() -> None:
             context.run_migrations()
         return
 
+    # The release phase: a lock the migrations can't get within a few seconds
+    # fails the release instead of queueing live requests behind it.
     engine = create_engine(_url(), poolclass=pool.NullPool)
     with engine.connect() as conn:
         _configure(conn)
         with context.begin_transaction():
+            set_migration_timeouts(conn)
             context.run_migrations()
     engine.dispose()
 

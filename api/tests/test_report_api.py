@@ -1,4 +1,7 @@
-"""POST /api/exams/{id}/items/{index}/report: a student reports a question of their own exam."""
+"""POST /api/exams/{id}/items/{index}/report: a student reports a question of their own exam.
+
+From the review of a submitted exam, or during a mock or practice session.
+"""
 
 from __future__ import annotations
 
@@ -11,10 +14,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from oplan_api.models import QuestionReport, Subject, User
+from oplan_api.models import Answer, QuestionReport, Subject, User
 from oplan_api.models.reports import REPORT_REASONS, REPORT_STATUSES
 from oplan_api.rate_limit import Limit, RateLimiter
-from oplan_api.schemas.reports import ReportReason, ReportStatus
+from oplan_api.schemas.reports import ReportExamStatus, ReportReason, ReportStatus
+from oplan_api.services.reports import REPORT_EXAM_STATUS
 from oplan_api.services.timeutil import utc_now
 from tests.factories import add_item, make_user
 from tests.papers import PaperExam, paper_exam
@@ -64,6 +68,7 @@ def open_reports(db_session: Session, user_id: str = USER) -> list[QuestionRepor
 def test_the_wire_values_match_the_database() -> None:
     assert set(typing.get_args(ReportReason)) == set(REPORT_REASONS)
     assert set(typing.get_args(ReportStatus)) == set(REPORT_STATUSES)
+    assert set(typing.get_args(ReportExamStatus)) == set(REPORT_EXAM_STATUS.values())
 
 
 def test_a_report_is_saved_against_the_items_question(
@@ -81,7 +86,21 @@ def test_a_report_is_saved_against_the_items_question(
     body = response.json()
     assert body["reason"] == "answer_key_wrong"
     assert body["note"] == "The answer should be C."
-    assert set(body) == {"reason", "note", "reportedAt"}
+    assert set(body) == {
+        "reason",
+        "note",
+        "reportedAt",
+        "status",
+        "fixed",
+        "closedAt",
+        "resolutionNote",
+    }
+    assert (body["status"], body["fixed"], body["closedAt"], body["resolutionNote"]) == (
+        "open",
+        False,
+        None,
+        None,
+    )
     [saved] = open_reports(db_session)
     assert saved.question_id == paper.ids[1]
     assert (saved.exam_id, saved.position) == (paper.exam.id, 1)
@@ -214,16 +233,132 @@ def test_a_malformed_position_is_422(
     assert response.status_code == 422
 
 
-def test_an_exam_in_progress_cannot_be_reported_from(
+def practice_paper(db_session: Session, user: User, **fields: object) -> PaperExam:
+    """The five-question paper as a practice session, in progress unless told."""
+    return paper_exam(db_session, user, mode="practice", source="fresh", timed=False, **fields)
+
+
+def check(client: TestClient, tokens: TokenFactory, exam_id: object, index: int) -> None:
+    checked = client.post(
+        f"/api/exams/{exam_id}/items/{index}/check",
+        json={"chosen": "A"},
+        headers=tokens.headers(USER),
+    )
+    assert checked.status_code == 200, checked.json()
+
+
+def test_a_question_can_be_reported_during_a_mock(
     auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
 ) -> None:
     running = paper_exam(db_session, user)
 
-    response = report(auth_client, tokens, running.exam.id)
+    response = report(
+        auth_client, tokens, running.exam.id, index=2, body={"reason": "unclear", "note": "Typo"}
+    )
 
-    assert response.status_code == 409
-    assert response.json()["code"] == "exam_not_done"
+    assert response.status_code == 200, response.json()
+    body = response.json()
+    assert (body["reason"], body["note"], body["status"]) == ("unclear", "Typo", "open")
+    # The answer to a report carries nothing about the key.
+    assert not set(body) & {"key", "chosen", "correct", "explanation"}
+    [saved] = open_reports(db_session)
+    assert saved.question_id == running.ids[2]
+    assert (saved.exam_id, saved.position) == (running.exam.id, 2)
+
+
+def test_your_reports_say_when_the_exam_has_no_review_to_link_to(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    """A report made mid-mock keeps its exam, which may still be running or be discarded."""
+    running = paper_exam(db_session, user)
+    assert (
+        report(auth_client, tokens, running.exam.id, body={"reason": "unclear"}).status_code == 200
+    )
+
+    def listed_status() -> str:
+        response = auth_client.get("/api/me/reports", headers=tokens.headers(USER))
+        assert response.status_code == 200
+        [row] = response.json()["items"]
+        assert row["examId"] == str(running.exam.id)
+        return row["examStatus"]
+
+    assert listed_status() == "in-progress"
+    discarded = auth_client.delete(f"/api/exams/{running.exam.id}", headers=tokens.headers(USER))
+    assert discarded.status_code == 204
+    assert listed_status() == "abandoned"
+    # The review the row would link to is refused, which is why the row says so.
+    review = auth_client.get(f"/api/exams/{running.exam.id}/review", headers=tokens.headers(USER))
+    assert review.status_code == 409
+
+
+def test_the_answer_key_cannot_be_reported_during_a_mock(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    running = paper_exam(db_session, user)
+    # Even an answer row with checked_at (a mock never has one) does not open the key reason.
+    db_session.add(
+        Answer(
+            exam_id=running.exam.id,
+            position=0,
+            question_id=running.ids[0],
+            chosen="B",
+            key="B",
+            is_correct=True,
+            checked_at=utc_now(),
+        )
+    )
+    db_session.flush()
+
+    response = report(auth_client, tokens, running.exam.id, index=0)
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation"
+    assert response.json()["message"] == "You can report the answer key once you've seen it."
     assert open_reports(db_session) == []
+
+
+def test_the_answer_key_can_be_reported_on_a_checked_practice_question(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    practice = practice_paper(db_session, user)
+    check(auth_client, tokens, practice.exam.id, 3)
+
+    response = report(auth_client, tokens, practice.exam.id, index=3)
+
+    assert response.status_code == 200, response.json()
+    assert response.json()["reason"] == "answer_key_wrong"
+    [saved] = open_reports(db_session)
+    assert (saved.question_id, saved.reason) == (practice.ids[3], "answer_key_wrong")
+
+
+def test_the_answer_key_cannot_be_reported_on_an_unchecked_practice_question(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    practice = practice_paper(db_session, user)
+    check(auth_client, tokens, practice.exam.id, 3)
+
+    unchecked = report(auth_client, tokens, practice.exam.id, index=1)
+    other_reason = report(auth_client, tokens, practice.exam.id, index=1, body={"reason": "other"})
+
+    assert unchecked.status_code == 422
+    assert unchecked.json()["code"] == "validation"
+    assert other_reason.status_code == 200
+    [saved] = open_reports(db_session)
+    assert (saved.position, saved.reason) == (1, "other")
+
+
+def test_the_answer_key_can_be_reported_from_any_submitted_exam(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    # Once submitted, the review shows every key, checked or not.
+    finished = practice_paper(
+        db_session, user, status="done", submitted_at=utc_now(), submit_reason="submit"
+    )
+
+    response = report(auth_client, tokens, finished.exam.id, index=1)
+
+    assert response.status_code == 200, response.json()
+    assert open_reports(db_session)[0].reason == "answer_key_wrong"
 
 
 def test_an_abandoned_exam_cannot_be_reported_from(
@@ -232,9 +367,13 @@ def test_an_abandoned_exam_cannot_be_reported_from(
     dropped = paper_exam(db_session, user, status="abandoned", abandoned_at=utc_now())
 
     response = report(auth_client, tokens, dropped.exam.id)
+    unclear = report(auth_client, tokens, dropped.exam.id, body={"reason": "unclear"})
 
     assert response.status_code == 409
     assert response.json()["code"] == "exam_abandoned"
+    assert unclear.status_code == 409
+    assert unclear.json()["code"] == "exam_abandoned"
+    assert open_reports(db_session) == []
 
 
 @pytest.mark.parametrize(

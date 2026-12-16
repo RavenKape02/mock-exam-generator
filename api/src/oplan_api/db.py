@@ -16,7 +16,7 @@ from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, Request
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Connection, Engine, create_engine, text
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
 from sqlalchemy.orm import Session, sessionmaker
@@ -90,6 +90,23 @@ def create_db_engine(url: str | URL, *, pool_size: int = 3, max_overflow: int = 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:
     """Sessions whose objects stay readable after a commit (handy when building responses)."""
     return sessionmaker(bind=engine, expire_on_commit=False)
+
+
+# Limits for the release-phase migrations. A lock the release can't get within
+# MIGRATION_LOCK_TIMEOUT fails the release instead of queueing every request
+# behind it; Heroku then keeps the old release serving and the owner re-runs it.
+MIGRATION_LOCK_TIMEOUT = "5s"
+MIGRATION_STATEMENT_TIMEOUT = "120s"
+
+
+def set_migration_timeouts(connection: Connection) -> None:
+    """Set the lock and statement timeouts for the current transaction only.
+
+    ``SET LOCAL`` ends with the transaction, so call this inside one (Alembic's
+    ``begin_transaction()``); outside a transaction Postgres ignores it.
+    """
+    connection.execute(text(f"SET LOCAL lock_timeout = '{MIGRATION_LOCK_TIMEOUT}'"))
+    connection.execute(text(f"SET LOCAL statement_timeout = '{MIGRATION_STATEMENT_TIMEOUT}'"))
 
 
 def init_db(app: FastAPI, settings: Settings) -> None:

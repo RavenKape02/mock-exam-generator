@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from oplan_api.models import Question, Topic
-from tests.factories import make_question, make_topic, seeded_subject
+from tests.factories import make_figure, make_question, make_topic, seeded_subject
 
 
 @pytest.fixture
@@ -62,3 +62,17 @@ def test_a_removed_question_keeps_its_row(db_session: Session, topic: Topic) -> 
     db_session.flush()
 
     assert db_session.get(Question, question.id) is not None
+
+
+def test_a_figure_starts_with_no_copies(db_session: Session) -> None:
+    figure = make_figure(db_session, seeded_subject(db_session))
+    db_session.refresh(figure)
+    assert figure.variant_widths == []
+
+
+@pytest.mark.parametrize("widths", [[480, 960, 1200, 1300, 1400], [0], [480, -1]])
+def test_bad_copy_widths_are_rejected(db_session: Session, widths: list[int]) -> None:
+    figure = make_figure(db_session, seeded_subject(db_session))
+    figure.variant_widths = widths
+    with pytest.raises(IntegrityError, match="figures_variant_widths_check"):
+        db_session.flush()

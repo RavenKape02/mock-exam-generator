@@ -1,4 +1,4 @@
-"""The signed-in user's own account: profile, settings and deletion."""
+"""The signed-in user's own account: profile, settings, data download and deletion."""
 
 from __future__ import annotations
 
@@ -18,7 +18,10 @@ from oplan_api.http_client import HttpClient
 from oplan_api.models import DeletedUser, Exam, User
 from oplan_api.rate_limit import WriteRateLimit
 from oplan_api.schemas.me import DeleteAccount, Me, SettingsPatch, UserSettings
+from oplan_api.schemas.my_data import MyData
 from oplan_api.services.clerk_admin import ClerkAdminError, delete_clerk_user
+from oplan_api.services.my_data import build_my_data
+from oplan_api.services.timeutil import local_day, utc_now
 from oplan_api.services.usage import usage_for
 
 logger = logging.getLogger(__name__)
@@ -27,6 +30,11 @@ router = APIRouter(tags=["me"])
 # Session tokens last about a minute, so a deleted account's tombstone only
 # needs to outlive them; older ones are dropped on the next deletion.
 TOMBSTONE_TTL = timedelta(days=1)
+
+STUDY_ACCOUNT_MESSAGE = (
+    "Study accounts can't be deleted here. "
+    "Email privacy@oplanaral.tech to leave the study and delete it."
+)
 
 
 def settings_of(user: User) -> UserSettings:
@@ -68,7 +76,28 @@ def update_settings(changes: SettingsPatch, user: CurrentUser, db: DbSession) ->
     return settings_of(user)
 
 
-@router.delete("/me", status_code=204, responses={502: {"description": "Clerk failed"}})
+@router.get("/me/export")
+def export_me(
+    response: Response, user: CurrentUser, db: DbSession, settings: AppSettings
+) -> MyData:
+    """What the server stores about you, as a JSON file to keep ("Download my data").
+
+    Only your own rows, and no question text or right answers: questions are named
+    by id, and an exam's answers appear once it is submitted. The file name carries
+    the Philippine date. It is personal data, so nothing may cache it.
+    """
+    now = utc_now()
+    filename = f"oplan-aral-my-data-{local_day(now, settings.tz).isoformat()}.json"
+    response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response.headers["Cache-Control"] = "no-store"
+    return build_my_data(db, user, settings.tz, now)
+
+
+@router.delete(
+    "/me",
+    status_code=204,
+    responses={403: {"description": "Study account"}, 502: {"description": "Clerk failed"}},
+)
 def delete_me(
     _confirm: DeleteAccount,
     user: CurrentUser,
@@ -78,6 +107,11 @@ def delete_me(
 ) -> Response:
     """Delete the account: every row of this user here, then the user at Clerk.
 
+    A study account is refused (403 ``study_account``) before anything is written, so a
+    participant cannot wipe their study data by mistake. They ask by email instead; an admin
+    unmarks the account and the student then deletes it here. The mark is read again with the
+    row locked, as the admin route does, so one set at the same moment still counts.
+
     The rows go first (cascading to exams, answers, results, seen questions,
     usage and question reports) but are only committed once Clerk confirms. If Clerk fails,
     nothing is deleted and the answer is 502 ``clerk_failed``. A tombstone
@@ -85,6 +119,10 @@ def delete_me(
     tokens from re-creating the user (``current_user``).
     """
     user_id = user.clerk_id
+    locked = db.get(User, user_id, with_for_update=True, populate_existing=True)
+    # No row: another request just deleted it, and deleting again does no harm.
+    if locked is not None and locked.is_test_account:
+        raise AppError(403, "study_account", STUDY_ACCOUNT_MESSAGE)
     db.execute(delete(User).where(User.clerk_id == user_id))
     db.execute(delete(DeletedUser).where(DeletedUser.deleted_at < func.now() - TOMBSTONE_TTL))
     db.execute(insert(DeletedUser).values(clerk_id=user_id).on_conflict_do_nothing())

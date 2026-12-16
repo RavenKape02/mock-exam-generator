@@ -1,4 +1,8 @@
-"""Admin edits to a question's content, each one written to the audit log."""
+"""Admin edits to a question's content, each one written to the audit log.
+
+A changed key re-grades every past answer to the question in the same
+transaction, logged as ``question.regrade`` when any answer changed.
+"""
 
 from __future__ import annotations
 
@@ -10,6 +14,7 @@ from sqlalchemy.orm import Session
 from oplan_api.models import Question, Topic
 from oplan_api.schemas.admin.questions import QuestionEdit
 from oplan_api.services.admin.audit import write_audit
+from oplan_api.services.regrade import regrade_question
 from oplan_api.services.timeutil import utc_now
 
 
@@ -52,8 +57,9 @@ def content_state(question: Question, topic_slug: str) -> dict[str, Any]:
 def edit_question(session: Session, question: Question, edit: QuestionEdit, actor_id: str) -> bool:
     """Apply ``edit`` to a locked question. Returns False when nothing changed.
 
-    A changed key marks the key as ``fixed`` (no longer the printed one).
-    ``edited_at`` is set, so the bank loader leaves the edit alone.
+    A changed key marks the key as ``fixed`` (no longer the printed one) and
+    re-grades the past answers to the question. ``edited_at`` is set, so the
+    bank loader leaves the edit alone.
     """
     topic = _topic_for(session, question, edit.topic)
     current_slug = session.scalar(select(Topic.slug).where(Topic.id == question.topic_id)) or ""
@@ -67,14 +73,16 @@ def edit_question(session: Session, question: Question, edit: QuestionEdit, acto
         question.explanation,
     ):
         return False
-    if edit.key != question.key:
+    old_key = question.key
+    if edit.key != old_key:
         question.key_source = "fixed"
     question.topic_id = topic.id
     question.stem = edit.stem
     question.options = options
     question.key = edit.key
     question.explanation = edit.explanation
-    question.edited_at = question.updated_at = utc_now()
+    now = utc_now()
+    question.edited_at = question.updated_at = now
     session.flush()
     write_audit(
         session,
@@ -85,4 +93,21 @@ def edit_question(session: Session, question: Question, edit: QuestionEdit, acto
         before=before,
         after=content_state(question, topic.slug),
     )
+    if edit.key != old_key:
+        result = regrade_question(session.connection(), question.id, edit.key, now)
+        if result.answers:
+            write_audit(
+                session,
+                actor_id=actor_id,
+                action="question.regrade",
+                target_type="question",
+                target_id=question.id,
+                before={"key": old_key},
+                after={
+                    "key": edit.key,
+                    "answers": result.answers,
+                    "exams": result.exams,
+                    "scoreChanges": result.score_changes,
+                },
+            )
     return True

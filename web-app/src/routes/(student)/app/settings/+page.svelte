@@ -1,8 +1,15 @@
 <script lang="ts">
 	// S8 Settings and D4 Delete account. Settings save to the API as soon as they change, so New
-	// exam (S2) picks up the default count and timer. Delete removes the account, logs out and
-	// goes to the landing page.
+	// exam (S2) picks up the default count and timer. "Your reports" lists the questions the
+	// student reported. Help and legal has the feedback email and the privacy and terms pages.
+	// Account links to Email and password (Clerk's own screen) and downloads the
+	// student's data as a file. Delete removes the account, logs out and goes to the landing page; a study
+	// account can't be deleted here, so it gets an email address to write to instead.
 	import { resolve } from '$app/paths';
+	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import Download from '@lucide/svelte/icons/download';
+	import KeyRound from '@lucide/svelte/icons/key-round';
+	import Mail from '@lucide/svelte/icons/mail';
 	import Trash from '@lucide/svelte/icons/trash-2';
 	import LoadError from '#lib/components/common/LoadError.svelte';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
@@ -13,15 +20,19 @@
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
 	import Panel from '#lib/components/student/Panel.svelte';
+	import { isoDay } from '#lib/components/student/format.js';
 	import { pill } from '#lib/components/student/styles.js';
 	import { getClerk } from '#lib/auth/clerk.js';
 	import { ApiError } from '#lib/api/client.js';
-	import { deleteAccount, updateSettings, type UserSettings } from '#lib/api/me.js';
+	import { deleteAccount, exportMyData, updateSettings, type UserSettings } from '#lib/api/me.js';
 	import { resource } from '#lib/api/resource.svelte.js';
+	import { CONTACT_EMAIL, feedbackHref } from '#lib/data/contact.js';
 	import { QUESTION_COUNTS } from '#lib/data/subjects.js';
 	import { account, forgetAdmin, loadMe, setMe } from '#lib/state/account.svelte.js';
+	import { clearAllBackups } from '#lib/state/exam-backup.js';
 	import { theme } from '#lib/state/theme.svelte.js';
 	import { cn } from '#lib/utils.js';
+	import MyReports from './MyReports.svelte';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
@@ -31,6 +42,7 @@
 	const me = resource(() => loadMe());
 	const settings = $derived(account.me?.settings);
 	const examCount = $derived(account.me?.examCount);
+	const studyAccount = $derived(account.me?.isTestAccount ?? false);
 
 	// The settings' words, shared with their loading skeleton so it wraps the same way.
 	const COUNT_LABEL = 'Questions per subject';
@@ -38,6 +50,15 @@
 	const TIMER_LABEL = 'Timer on by default';
 	const TIMER_HELP =
 		'New exams start timed. You can turn the timer off when you set up an exam or during it.';
+
+	/** The terms' list of sources. */
+	const SOURCES_HREF = `${resolve('terms')}#sources`;
+
+	// Help and legal: rows with lines between them on phones. From 640px the page links share a row
+	// under the feedback link, or beside it when the card is wide enough for all four.
+	const helpRow = 'py-1 first:pt-0 last:pb-0 sm:py-0';
+	const helpLink =
+		'flex min-h-11 items-center justify-between gap-2 text-sm font-medium underline-offset-4 hover:underline sm:w-fit sm:justify-start [&_svg]:size-4 [&_svg]:flex-none [&_svg]:text-muted-foreground';
 
 	const failure = (error: unknown) =>
 		error instanceof ApiError
@@ -75,6 +96,38 @@
 		}
 	}
 
+	// ---- Download my data: the API's answer, saved as a file from the browser ----
+	let download = $state<'idle' | 'preparing' | 'done' | 'error'>('idle');
+	let downloadedFile = $state('');
+	let downloadError = $state('');
+
+	async function downloadMyData() {
+		if (download === 'preparing') return;
+		download = 'preparing';
+		try {
+			const mine = await exportMyData();
+			const name = `oplan-aral-my-data-${isoDay(mine.exportedAt)}.json`;
+			const file = new Blob([JSON.stringify(mine, null, 2)], { type: 'application/json' });
+			const url = URL.createObjectURL(file);
+			const link = document.createElement('a');
+			link.href = url;
+			link.download = name;
+			document.body.append(link);
+			link.click();
+			link.remove();
+			// Some phone browsers read the file only after the click, so it is kept a little longer.
+			setTimeout(() => URL.revokeObjectURL(url), 60_000);
+			downloadedFile = name;
+			download = 'done';
+		} catch (error) {
+			downloadError =
+				error instanceof ApiError
+					? error.message
+					: 'We could not prepare your file. Check your connection, then try again.';
+			download = 'error';
+		}
+	}
+
 	// ---- Delete account ----
 	let deleteOpen = $state(false);
 	let confirmText = $state('');
@@ -96,9 +149,15 @@
 		} catch (error) {
 			deleting = false;
 			deleteError = failure(error);
+			// Marked as a study account since this page loaded: trying again can't work.
+			if (error instanceof ApiError && error.code === 'study_account' && account.me) {
+				setMe({ ...account.me, isTestAccount: true });
+			}
 			return;
 		}
 		forgetAdmin();
+		// The account's exams are gone, so the copies of their answers on this device go too.
+		clearAllBackups();
 		try {
 			// The Clerk user is gone already; this clears the session in this browser.
 			await (await getClerk()).signOut();
@@ -112,6 +171,9 @@
 		examCount === undefined
 			? 'all your exams'
 			: `your ${examCount} exam${examCount === 1 ? '' : 's'}`
+	);
+	const deleteText = $derived(
+		`This removes your account, ${examsText} and every score. It can't be undone.`
 	);
 </script>
 
@@ -157,7 +219,7 @@
 							>
 								{#each QUESTION_COUNTS as n (n)}
 									<span
-										class="invisible min-h-11 flex-1 px-3.5 text-[13px] font-medium pointer-fine:min-h-9"
+										class="invisible min-h-11 flex-1 px-1.5 text-xs font-medium pointer-fine:min-h-9"
 										>{n}</span
 									>
 								{/each}
@@ -229,8 +291,56 @@
 		</Field.Set>
 	</Panel>
 
+	<!-- Your reports (the questions this student reported, and what happened to each), then Help and
+	     legal. Both before the account row, so Delete account stays the last thing on the page. -->
+	<MyReports i={3} class="md:col-span-2 lg:col-span-12" />
+
+	<Panel
+		title="Help and legal"
+		titleId="help-legal-title"
+		i={4}
+		class="md:col-span-2 lg:col-span-12"
+	>
+		<ul
+			class="-mt-2 flex flex-col divide-y divide-border sm:flex-row sm:flex-wrap sm:gap-x-6 sm:gap-y-1 sm:divide-y-0"
+			aria-labelledby="help-legal-title"
+		>
+			<li class={cn(helpRow, 'sm:basis-full @min-[62rem]:mr-auto @min-[62rem]:basis-auto')}>
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a mailto: link -->
+				<a href={feedbackHref('Settings')} class={helpLink} aria-describedby="help-email">
+					Send feedback or ask for help
+					<Mail aria-hidden="true" />
+				</a>
+				<!-- The address is written out: many phones have no mail app set up, so a student can copy it -->
+				<p id="help-email" class="pb-2 text-sm text-muted-foreground sm:pb-0">
+					Email <span class="wrap-anywhere text-foreground select-all">{CONTACT_EMAIL}</span>. Say
+					what happened and on which page.
+				</p>
+			</li>
+			<li class={helpRow}>
+				<a href={resolve('privacy')} class={helpLink}>
+					Privacy policy
+					<ArrowRight aria-hidden="true" />
+				</a>
+			</li>
+			<li class={helpRow}>
+				<a href={resolve('terms')} class={helpLink}>
+					Terms of use
+					<ArrowRight aria-hidden="true" />
+				</a>
+			</li>
+			<li class={helpRow}>
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() plus a hash -->
+				<a href={SOURCES_HREF} class={helpLink}>
+					Where the questions come from
+					<ArrowRight aria-hidden="true" />
+				</a>
+			</li>
+		</ul>
+	</Panel>
+
 	<!-- Account -->
-	<Panel title="Account" i={3} class="lg:col-span-7">
+	<Panel title="Account" i={5} class="lg:col-span-7">
 		<Field.Field>
 			<Field.Label for="email">Email</Field.Label>
 			{#if account.email}
@@ -238,19 +348,78 @@
 			{:else}
 				<div class="h-11 rounded-lg bg-muted motion-safe:animate-pulse" aria-busy="true"></div>
 			{/if}
-			<Field.Description>You log in with this email.</Field.Description>
+			<Field.Description>
+				You log in with this email. Change it or your password under Email and password.
+			</Field.Description>
 		</Field.Field>
+		<div class="mt-4 flex flex-wrap gap-2">
+			<!-- A full page load: Clerk takes its screens only as it starts, so an in-app visit would
+			     open the page and then reload it (getClerkUI). -->
+			<Button
+				variant="secondary"
+				class={pill}
+				href={resolve('app/settings/account')}
+				data-sveltekit-reload
+			>
+				<KeyRound data-icon="inline-start" />
+				Email and password
+			</Button>
+			<!-- aria-disabled, not disabled, while preparing: a disabled button drops keyboard focus -->
+			<Button
+				variant="secondary"
+				class={cn(pill, 'aria-disabled:opacity-50')}
+				aria-disabled={download === 'preparing' || undefined}
+				aria-describedby="download-help"
+				onclick={downloadMyData}
+			>
+				<Download data-icon="inline-start" />
+				{download === 'preparing'
+					? 'Preparing…'
+					: download === 'error'
+						? 'Try again'
+						: 'Download my data'}
+			</Button>
+		</div>
+		<p id="download-help" class="mt-3 text-sm text-muted-foreground">
+			Download a file with your exams, answers, scores and daily use.
+		</p>
+		<p class="text-sm wrap-anywhere text-foreground" role="status">
+			{#if download === 'preparing'}
+				<!-- Heard, not shown: the button says it, but screen readers may skip its new name -->
+				<span class="sr-only">Preparing your file…</span>
+			{:else if download === 'done'}
+				<span class="mt-2 block">Downloaded {downloadedFile}.</span>
+			{/if}
+		</p>
+		{#if download === 'error'}
+			<p class="mt-2 text-sm text-destructive" role="alert">{downloadError}</p>
+		{/if}
 	</Panel>
 
 	<!-- Delete account -->
-	<Panel title="Delete account" i={4} class="md:col-span-2 lg:col-span-5">
-		<p class="text-sm leading-relaxed text-muted-foreground">
-			This removes your account, {examsText} and every score. It can't be undone.
-		</p>
-		<Button variant="destructive" class={cn(pill, 'mt-4 self-start')} onclick={askToDelete}>
-			<Trash data-icon="inline-start" />
-			Delete account
-		</Button>
+	<Panel title="Delete account" i={6} class="md:col-span-2 lg:col-span-5">
+		{#if studyAccount}
+			<p class="text-sm leading-relaxed text-muted-foreground">
+				This is a study account, so it can't be deleted here. To leave the study and delete it,
+				email <a
+					href="mailto:{CONTACT_EMAIL}"
+					class="font-medium text-foreground underline underline-offset-4">{CONTACT_EMAIL}</a
+				>.
+			</p>
+		{:else if !account.me && !me.error}
+			<!-- Until the account loads, no button: it may be a study account. (If loading fails, the
+			     button shows; the API checks again.) -->
+			<div aria-busy="true">
+				<p class="text-sm leading-relaxed" aria-hidden="true">{@render grey(deleteText)}</p>
+				<div class="mt-4 h-11 w-40 rounded-full bg-muted motion-safe:animate-pulse"></div>
+			</div>
+		{:else}
+			<p class="text-sm leading-relaxed text-muted-foreground">{deleteText}</p>
+			<Button variant="destructive" class={cn(pill, 'mt-4 self-start')} onclick={askToDelete}>
+				<Trash data-icon="inline-start" />
+				Delete account
+			</Button>
+		{/if}
 	</Panel>
 </div>
 
@@ -259,34 +428,40 @@
 	bind:open={deleteOpen}
 	dismissable={!deleting}
 	title="Delete your account?"
-	description="Your account, {examsText} and every score will be deleted for good. You can't undo this."
+	description={studyAccount
+		? undefined
+		: `Your account, ${examsText} and every score will be deleted for good. You can't undo this.`}
 >
-	<Field.Field>
-		<Field.Label for="confirm-delete">Type {CONFIRM_WORD} to confirm</Field.Label>
-		<Input
-			id="confirm-delete"
-			bind:value={confirmText}
-			autocomplete="off"
-			autocapitalize="characters"
-			spellcheck={false}
-			class="h-11"
-			disabled={deleting}
-		/>
-	</Field.Field>
+	{#if !studyAccount}
+		<Field.Field>
+			<Field.Label for="confirm-delete">Type {CONFIRM_WORD} to confirm</Field.Label>
+			<Input
+				id="confirm-delete"
+				bind:value={confirmText}
+				autocomplete="off"
+				autocapitalize="characters"
+				spellcheck={false}
+				class="h-11"
+				disabled={deleting}
+			/>
+		</Field.Field>
+	{/if}
 	{#if deleteError}
 		<p class="text-sm text-destructive" role="alert">{deleteError}</p>
 	{/if}
 	{#snippet actions()}
 		<Button variant="outline" class={pill} onclick={() => (deleteOpen = false)} disabled={deleting}>
-			Cancel
+			{studyAccount ? 'Close' : 'Cancel'}
 		</Button>
-		<Button
-			variant="destructive"
-			class={pill}
-			disabled={!confirmed || deleting}
-			onclick={removeAccount}
-		>
-			{deleting ? 'Deleting…' : deleteError ? 'Try again' : 'Delete account'}
-		</Button>
+		{#if !studyAccount}
+			<Button
+				variant="destructive"
+				class={pill}
+				disabled={!confirmed || deleting}
+				onclick={removeAccount}
+			>
+				{deleting ? 'Deleting…' : deleteError ? 'Try again' : 'Delete account'}
+			</Button>
+		{/if}
 	{/snippet}
 </Modal>

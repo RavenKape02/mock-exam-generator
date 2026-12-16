@@ -7,6 +7,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -34,7 +35,14 @@ _STATUSES_SQL = ", ".join(f"'{status}'" for status in REPORT_STATUSES)
 
 
 class QuestionReport(Base):
-    """One student's report on a question of their own submitted exam.
+    """One student's report on a question of their own exam.
+
+    A report is made from the review of a submitted exam, or during a mock or
+    practice session still being taken (never from a discarded one). While the
+    exam is being taken, ``answer_key_wrong`` is accepted only for a practice
+    item already locked with Check, since only then has the student seen the
+    key. A report made during an exam that is later discarded keeps its item
+    link, as exams are not deleted on discard.
 
     ``exam_id`` and ``position`` name the exam item it came from; the report is
     about that item's ``question_id``. A student has at most one open report
@@ -42,6 +50,16 @@ class QuestionReport(Base):
     reason and note. Deleting the account deletes its reports (``reporter_id``
     cascades), and so does deleting the exam. Resolving or dismissing a report
     never changes the question; an admin edits it separately.
+
+    The reporter sees their latest report on each question, open or closed,
+    on the review and in "Your reports". The exam paper shows only their open
+    report, as reason, note and date (``PaperReport``). ``resolution_note`` is shown to them
+    only when ``note_shown`` is true (set when an admin closes the report with
+    a note; older notes were written for admins only) and the report's own exam
+    is done, so a note never reaches an exam still being taken. ``fixed`` says
+    the report was resolved because the question was fixed; reports resolved
+    before it existed may have been resolved with nothing wrong, so they stay
+    false and the student reads "checked" rather than "fixed".
     """
 
     __tablename__ = "question_reports"
@@ -60,6 +78,7 @@ class QuestionReport(Base):
         CheckConstraint(
             "(status = 'open') = (resolved_at IS NULL AND resolved_by IS NULL)", name="resolved"
         ),
+        CheckConstraint("NOT fixed OR status = 'resolved'", name="fixed"),
         # The admin queue: one status, newest first, paged by id (ids rise with created_at).
         Index("question_reports_queue_idx", "status", text("id DESC")),
         Index("question_reports_question_idx", "question_id", "status"),
@@ -88,3 +107,7 @@ class QuestionReport(Base):
     # The admin's Clerk id, with no foreign key (like audit_log.actor_id).
     resolved_by: Mapped[str | None] = mapped_column(Text)
     resolution_note: Mapped[str | None] = mapped_column(Text)
+    # Whether the reporter may read resolution_note (see the class docstring).
+    note_shown: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    # Resolved because the question was fixed (see the class docstring).
+    fixed: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))

@@ -14,7 +14,7 @@ from oplan_api.config import Settings
 from oplan_api.models import Exam, ExamItem, ExamSection
 from oplan_api.services.builder import PlannedItem, SubjectBuild, lay_out, section_minutes
 from oplan_api.services.exam_plan import build_for
-from oplan_api.services.scope import ExamScope
+from oplan_api.services.scope import ExamSpec
 from oplan_api.services.timeutil import local_day, utc_now
 from oplan_api.services.usage import charge_questions, questions_used
 
@@ -59,40 +59,50 @@ def in_progress_exam_id(session: Session, user_id: str) -> uuid.UUID | None:
 def start_exam(
     session: Session,
     user_id: str,
-    scope: ExamScope,
-    per_subject: int,
-    timed: bool,
+    spec: ExamSpec,
     seed: int,
     settings: Settings,
     now: datetime | None = None,
 ) -> StartedExam:
     """Build and save a new exam for ``user_id``, and charge its questions to today.
 
+    A mock and a fresh practice are charged; a mistakes practice is not
+    (``spec.charges_limit``), so it skips both limit checks and the charge.
     Nothing is committed here: the caller commits on success. On any error
     the work done so far is rolled back before the error is raised.
     """
     if (current := in_progress_exam_id(session, user_id)) is not None:
         raise ExamInProgressError(current)
 
+    scope = spec.scope
     day = local_day(now or utc_now(), settings.tz)
     used = questions_used(session, user_id, day)
-    if used + per_subject * len(scope.subjects) > settings.daily_limit:
-        raise DailyLimitError(used, max(settings.daily_limit - used, 0))
+    # Cheap refusal before building: nothing is left today.
+    if spec.charges_limit and used >= settings.daily_limit:
+        raise DailyLimitError(used, 0)
 
-    builds = build_for(session, user_id, scope, per_subject, seed)
+    builds = build_for(session, user_id, spec, seed)
     items = lay_out(builds)
     if not items:
         raise NoQuestionsError
+    # Check what was built, not what was asked for: a short subject may fit.
+    # This runs before the insert, so there is nothing to roll back.
+    if spec.charges_limit and used + len(items) > settings.daily_limit:
+        raise DailyLimitError(used, max(settings.daily_limit - used, 0))
 
     exam = Exam(
         user_id=user_id,
         level_id=scope.level.id,
         type=scope.type,
         subject_id=scope.subject.id if scope.subject else None,
-        per_subject=per_subject,
-        timed=timed,
+        per_subject=spec.per_subject,
+        timed=spec.timed,
         question_count=len(items),
         seed=seed,
+        mode=spec.mode,
+        source=spec.source,
+        topic_id=spec.topic.id if spec.topic is not None else None,
+        from_exam_id=spec.from_exam.id if spec.from_exam is not None else None,
     )
     session.add(exam)
     try:
@@ -107,7 +117,10 @@ def start_exam(
 
     _save_layout(session, exam, builds, items, settings.minutes_per_question)
 
-    if charge_questions(session, user_id, day, len(items), settings.daily_limit) is None:
+    if (
+        spec.charges_limit
+        and charge_questions(session, user_id, day, len(items), settings.daily_limit) is None
+    ):
         session.rollback()
         used = questions_used(session, user_id, day)
         raise DailyLimitError(used, max(settings.daily_limit - used, 0))

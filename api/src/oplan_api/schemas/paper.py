@@ -1,7 +1,8 @@
 """The exam paper a student answers, and the progress saved while they work.
 
-Nothing here carries a question's key or explanation: those only leave the
-server in the review, after the exam is submitted.
+Nothing here carries a key or explanation, except ``checks``: the practice
+answers the student has already locked with Check. Otherwise keys and
+explanations only leave the server in the review, after the exam is submitted.
 """
 
 from __future__ import annotations
@@ -11,11 +12,14 @@ from typing import Annotated, Literal
 from pydantic import Field, StrictBool, StrictInt, StringConstraints
 
 from oplan_api.schemas.base import ApiModel
-from oplan_api.schemas.common import FigureRef
+from oplan_api.schemas.check import CheckResult
+from oplan_api.schemas.common import FigureRef, OptionLabel
 from oplan_api.schemas.exam_record import ExamRecord
 from oplan_api.schemas.exams import SubjectSlug
+from oplan_api.schemas.reports import PaperReport
 
-OptionLabel = Literal["A", "B", "C", "D", "E"]
+# The language of a question's stem and options; the web app sets ``lang`` from it.
+QuestionLanguage = Literal["en", "fil"]
 # More than any exam can hold (six subjects of 60), so oversized bodies fail early.
 MAX_ITEMS = 400
 # A question id as a client sends it back (real ids are about 30 characters).
@@ -34,7 +38,10 @@ class PassageOut(ApiModel):
 
 
 class PaperQuestion(ApiModel):
-    """A question as the student sees it before grading: no key, no explanation."""
+    """A question as the student sees it before grading: no key, no explanation.
+
+    ``language`` is the language of the stem and options (``fil`` for Filipino).
+    """
 
     id: str
     topic: str
@@ -43,15 +50,21 @@ class PaperQuestion(ApiModel):
     figure: FigureRef | None
     options: list[OptionOut]
     depends_on: str | None
+    language: QuestionLanguage
 
 
 class PaperItem(ApiModel):
-    """One numbered question. ``index`` is its 0-based position, ``n`` the number shown."""
+    """One numbered question. ``index`` is its 0-based position, ``n`` the number shown.
+
+    ``report`` is the student's open report on the question (made from this
+    exam or an earlier one), else null. A closed report is never sent here.
+    """
 
     index: int
     n: int
     subject: SubjectSlug
     question: PaperQuestion
+    report: PaperReport | None
 
 
 class PaperSection(ApiModel):
@@ -99,7 +112,13 @@ class Paper(ApiModel):
     """Everything the take-exam page needs. Passages are sent once and referenced by id.
 
     ``progressRev`` counts the progress saves so far; the page sends it back as
-    ``baseRev`` (see ``ProgressSave``).
+    ``baseRev`` (see ``ProgressSave``). ``progressTab`` is the ``tab`` of the page
+    that made the last applied save (null before any save), so a page can tell
+    whether its on-device backup is at least as new as the server copy.
+
+    ``checks`` are the practice answers already locked with Check, in exam
+    order, with their keys and explanations. They come from the server, so
+    they win over any saved or on-device answer. A mock's is always empty.
     """
 
     record: ExamRecord
@@ -107,3 +126,5 @@ class Paper(ApiModel):
     passages: dict[str, PassageOut]
     progress: Progress
     progress_rev: int
+    progress_tab: str | None
+    checks: list[CheckResult]

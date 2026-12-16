@@ -1,6 +1,8 @@
 <script lang="ts">
-	// Ring timer in the exam header. Its menu (a native popover, no menu library) turns the timer off
-	// (no countdown, no time limit).
+	// Ring timer in the exam header. Its menu (a native popover, no menu library) turns the time
+	// limit off (no countdown, and the exam won't submit by itself). The clock turns amber with five
+	// minutes left and gets a wash in the last minute; colour is never the only signal, because the
+	// exam's status strip says "5 minutes left." and "1 minute left." in words.
 	import TimerOff from '@lucide/svelte/icons/timer-off';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import ScoreRing from '#lib/components/data-viz/ScoreRing.svelte';
@@ -17,6 +19,7 @@
 
 	const id = $props.id();
 
+	const fiveMinutes = $derived(on && secondsLeft <= 300);
 	const lastMinute = $derived(on && secondsLeft <= 60);
 	const clock = $derived(formatClock(secondsLeft));
 </script>
@@ -27,9 +30,10 @@
 	class={cn(
 		'flex h-11 flex-none items-center gap-2 rounded-full pr-2.5 pl-1.5 text-sm font-semibold tabular transition-colors duration-150',
 		lastMinute ? 'bg-warning-soft text-warning' : 'bg-secondary hover:bg-muted',
+		fiveMinutes && !lastMinute && 'text-warning',
 		!on && 'pl-3 font-medium text-muted-foreground'
 	)}
-	aria-label={on ? `Time left ${clock}. Timer options` : 'Timer is off. Timer options'}
+	aria-label={on ? `Time left ${clock}. Time limit options` : 'No time limit. Time limit options'}
 >
 	{#if on}
 		<span aria-hidden="true">
@@ -38,14 +42,14 @@
 				max={totalSeconds}
 				size={30}
 				stroke={4}
-				color={lastMinute ? 'var(--warning)' : 'var(--brand)'}
+				color={fiveMinutes ? 'var(--warning)' : 'var(--brand)'}
 				label="Time left"
 			/>
 		</span>
 		<span aria-hidden="true">{clock}</span>
 	{:else}
 		<TimerOff class="size-4" aria-hidden="true" />
-		<span class="hidden sm:inline">No timer</span>
+		<span class="hidden sm:inline">No time limit</span>
 	{/if}
 	<ChevronDown class="size-3.5 opacity-60" aria-hidden="true" />
 </button>
@@ -66,7 +70,7 @@
 		onclick={() => (on = !on)}
 		class="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 text-sm transition-colors hover:bg-accent"
 	>
-		Show timer
+		Time limit
 		<span
 			class={cn(
 				'relative h-5 w-9 flex-none rounded-full transition-colors duration-150',
@@ -84,7 +88,7 @@
 	</button>
 	<p class="px-3 pb-2 text-xs text-muted-foreground">
 		{on
-			? 'Turn it off to practise with no time limit.'
-			: 'No time limit. Turn it on to practise under exam time.'}
+			? 'The clock counts down, and the exam submits itself at 0:00. Turn it off to practise with no time limit.'
+			: "No time limit, and the exam won't submit by itself. Turn it on to practise under exam time."}
 	</p>
 </div>

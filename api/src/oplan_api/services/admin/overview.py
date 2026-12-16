@@ -78,6 +78,9 @@ def student_stats(
 def load_overview(session: Session, settings: Settings) -> Overview:
     return Overview(
         bank_counts=level_subject_counts(session, bank_where()),
+        explained_counts=level_subject_counts(
+            session, bank_where() & Question.explanation.is_not(None)
+        ),
         pool_counts=level_subject_counts(session, pool_where()),
         student_stats=student_stats(session, settings.admin_clerk_ids, settings.tz),
         runs_planned=settings.runs_planned,

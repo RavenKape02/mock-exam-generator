@@ -1,4 +1,10 @@
-"""Marking questions as seen. Only a submit does this; an abandoned exam does not.
+"""Marking questions as seen: at submit, at a practice Check, and at a discard.
+
+A submit marks every question of the exam. A practice Check marks the checked
+item. A discard marks only what the student saw: the questions answered or
+flagged in the saved progress and the one open at ``current``, minus any the
+exam already has an answer row for (those were marked at Check), so a
+discard never counts a question twice.
 
 The builder prefers questions a user has never seen, then the least recently
 seen ones, so ``last_seen_at`` moves forward on every submit.

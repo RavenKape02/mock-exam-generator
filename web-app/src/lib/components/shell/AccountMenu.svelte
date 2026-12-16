@@ -2,13 +2,17 @@
 	// Account menu built on the browser's popover API: light dismiss, Escape to close and focus
 	// return come for free, so no menu library ships on every app page.
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import Moon from '@lucide/svelte/icons/moon';
+	import MessageCircle from '@lucide/svelte/icons/message-circle';
 	import Sun from '@lucide/svelte/icons/sun';
 	import Settings from '@lucide/svelte/icons/settings';
 	import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import { getClerk } from '#lib/auth/clerk.js';
+	import { feedbackHref } from '#lib/data/contact.js';
 	import { account, forgetAdmin, initialsOf } from '#lib/state/account.svelte.js';
+	import { clearAllBackups } from '#lib/state/exam-backup.js';
 	import { theme } from '#lib/state/theme.svelte.js';
 	import type { ShellVariant } from './nav.js';
 	import { cn } from '#lib/utils.js';
@@ -31,10 +35,12 @@
 	let signingOut = $state(false);
 
 	// Sign out of Clerk, then a full page load of the landing page, which also drops everything
-	// this visit kept in memory (the user's /me, their exams).
+	// this visit kept in memory (the user's /me, their exams). The copies of exam answers kept on
+	// this device go too, in case it is a shared phone.
 	async function signOut() {
 		signingOut = true;
 		forgetAdmin();
+		clearAllBackups();
 		try {
 			const clerk = await getClerk();
 			await clerk.signOut();
@@ -71,8 +77,8 @@
 		'm-0 w-64 rounded-2xl border bg-popover p-1.5 text-popover-foreground shadow-lift',
 		'fixed inset-auto',
 		placement === 'rail'
-			? 'bottom-4 left-[5.75rem] origin-bottom-left'
-			: 'top-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)] right-4 origin-top-right',
+			? 'bottom-4 left-[5.75rem] max-h-[calc(100dvh-2rem)] origin-bottom-left'
+			: 'top-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)] right-4 max-h-[calc(100dvh-max(0.75rem,env(safe-area-inset-top))-4rem)] origin-top-right',
 		'transition-[opacity,scale,display,overlay] transition-discrete duration-150 ease-enter',
 		'scale-95 opacity-0 open:scale-100 open:opacity-100 starting:open:scale-95 starting:open:opacity-0'
 	)}
@@ -104,6 +110,10 @@
 				<a href={resolve('app/settings')} class={item} onclick={close}><Settings /> Settings</a>
 			</li>
 		{/if}
+		<li>
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- a mailto: link -->
+			<a href={feedbackHref(page.url.pathname)} class={item}><MessageCircle /> Send feedback</a>
+		</li>
 		{#if canSwitch}
 			<li>
 				<a href={resolve(variant === 'admin' ? 'app' : 'admin')} class={item} onclick={close}>

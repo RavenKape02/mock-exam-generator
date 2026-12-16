@@ -5,6 +5,12 @@ time. As soon as one is in R2 its ``figures`` row gets the new key, size,
 sha256 and ``uploaded_at``, in its own small transaction. A failed upload
 stops the run: figures already done stay recorded, the failed one keeps
 ``uploaded_at`` NULL, and a re-run picks up where it stopped.
+
+Figures wider than the phone sizes also get smaller copies (480 and 960 pixels
+wide, see ``services.figures``), uploaded **before** the main object. So a main
+object in R2 always has its copies next to it, and a re-run that finds the main
+object still uploads any copy that is missing. That is how figures uploaded
+before the copies existed get theirs: run ``--upload-figures`` again.
 """
 
 from __future__ import annotations
@@ -21,6 +27,7 @@ from oplan_api.loader.images import FigureError, ResizedImage, resize_image
 from oplan_api.loader.r2 import figure_key, public_url
 from oplan_api.loader.sqlupsert import table
 from oplan_api.loader.upsert_figures import FigurePlan
+from oplan_api.services.figures import variant_key, variant_widths_for
 
 UPLOAD_WORKERS = 4
 
@@ -39,6 +46,10 @@ class FigureDone:
     key: str
     image: ResizedImage
     uploaded: bool
+    # The copies now in R2 next to the main object, smallest first.
+    variant_widths: tuple[int, ...] = ()
+    # How many of those copies this run uploaded (or would upload, on a dry run).
+    copies_uploaded: int = 0
 
 
 @dataclass(slots=True)
@@ -47,6 +58,7 @@ class UploadReport:
     already_there: list[str] = field(default_factory=list)
     failed: dict[str, str] = field(default_factory=dict)
     not_started: list[str] = field(default_factory=list)
+    copies_uploaded: int = 0
     dry_run: bool = False
 
     @property
@@ -66,14 +78,29 @@ def process_figure(
     exists: ExistsCheck = never_there,
     dry_run: bool = False,
 ) -> FigureDone:
-    """Resize one figure and upload it unless its key is already in R2."""
+    """Resize one figure and upload it, and its smaller copies, unless they are in R2.
+
+    The copies go first, each resized from the original file for quality, so
+    the main object is only ever in R2 with its copies. A failed copy raises
+    before the main object goes up, and the figure is not recorded.
+    """
     image = resize_image(plan.path)
     key = figure_key(plan.level, plan.source, plan.id, image)
+    widths = variant_widths_for(image.width)
+    copies = 0
+    for width in widths:
+        copy_key = variant_key(key, width)
+        if exists(public_url(base_url, copy_key)):
+            continue
+        copies += 1
+        if not dry_run:
+            copy = resize_image(plan.path, width)
+            uploader.put(copy_key, copy.data, copy.content_type)
     if exists(public_url(base_url, key)):
-        return FigureDone(plan.id, key, image, uploaded=False)
+        return FigureDone(plan.id, key, image, False, widths, copies)
     if not dry_run:
         uploader.put(key, image.data, image.content_type)
-    return FigureDone(plan.id, key, image, uploaded=True)
+    return FigureDone(plan.id, key, image, True, widths, copies)
 
 
 def upload_figures(
@@ -119,6 +146,7 @@ def upload_figures(
                     other.cancel()
                 continue
             (report.uploaded if done.uploaded else report.already_there).append(done.id)
+            report.copies_uploaded += done.copies_uploaded
             if record is not None and not dry_run:
                 record(done)
     finally:
@@ -131,7 +159,7 @@ def upload_figures(
 
 
 def mark_uploaded(conn: Connection, done: FigureDone) -> None:
-    """Point the figure's row at its R2 object.
+    """Point the figure's row at its R2 object and the copies next to it.
 
     ``uploaded_at`` keeps its first value while the key stays the same, so a
     re-run that finds every object in place changes nothing.
@@ -147,6 +175,7 @@ def mark_uploaded(conn: Connection, done: FigureDone) -> None:
             width=bindparam("new_width"),
             height=bindparam("new_height"),
             bytes=bindparam("new_bytes"),
+            variant_widths=bindparam("new_variant_widths"),
             uploaded_at=case(
                 (
                     figures.c.uploaded_at.is_(None)
@@ -167,6 +196,7 @@ def mark_uploaded(conn: Connection, done: FigureDone) -> None:
             "new_width": done.image.width,
             "new_height": done.image.height,
             "new_bytes": done.image.nbytes,
+            "new_variant_widths": list(done.variant_widths),
         },
     )
 
@@ -199,6 +229,8 @@ def format_upload_report(report: UploadReport) -> str:
         "Figures:",
         f"  {verb}: {len(report.uploaded)}",
         f"  already in R2: {len(report.already_there)}",
+        f"  {'copies to upload' if report.dry_run else 'copies uploaded'}: "
+        f"{report.copies_uploaded}",
     ]
     if report.failed:
         lines.append(f"  failed: {len(report.failed)}")

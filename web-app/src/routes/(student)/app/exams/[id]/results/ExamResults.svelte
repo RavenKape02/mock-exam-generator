@@ -6,16 +6,19 @@
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import ListChecks from '@lucide/svelte/icons/list-checks';
 	import Printer from '@lucide/svelte/icons/printer';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import CountUp from '#lib/components/common/CountUp.svelte';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import BarList from '#lib/components/data-viz/BarList.svelte';
 	import ScoreRing from '#lib/components/data-viz/ScoreRing.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import Panel from '#lib/components/student/Panel.svelte';
-	import { longDate, percent, shortDate } from '#lib/components/student/format.js';
+	import WeakTopicList from '#lib/components/student/WeakTopicList.svelte';
+	import { longDate, percent, shortDate, timeUsed } from '#lib/components/student/format.js';
 	import { cardLink, pill } from '#lib/components/student/styles.js';
 	import type { ExamDetail } from '#lib/api/results.js';
-	import { examScore, examTitle, weakTopics } from '#lib/data/exams.js';
+	import { examScore, examTitle, mistakesPracticeHref, weakTopics } from '#lib/data/exams.js';
 	import { SUBJECTS } from '#lib/data/subjects.js';
 	import { topicName } from '#lib/data/topics.js';
 	import { cn } from '#lib/utils.js';
@@ -33,6 +36,8 @@
 	const answered = $derived(Math.max(exam.answered ?? score.total, score.correct));
 	const wrong = $derived(answered - score.correct);
 	const blank = $derived(Math.max(score.total - answered, 0));
+	/** Wrong and blank together: what "Retry mistakes" practises again */
+	const mistakes = $derived(score.total - score.correct);
 
 	/** The exam of the same kind just before this one, to show the change. */
 	const previous = $derived(exam.previous);
@@ -68,7 +73,26 @@
 	// The next exam gives extra questions to the topics missed most in the last one.
 	const focus = $derived(weakTopics(exam, 3));
 
+	const practice = $derived(exam.mode === 'practice');
+
+	// "Finished October 29, 2026 · 60 questions per subject · Used 52 of 60 min". A practice has no
+	// timer and counts its own questions: "Finished October 29, 2026 · 20 questions · Practice".
+	const description = $derived(
+		(practice
+			? [`Finished ${longDate(exam.date)}`, `${exam.questionCount} questions`, 'Practice']
+			: [
+					`Finished ${longDate(exam.date)}`,
+					`${exam.perSubject} questions${exam.type === 'full' ? ' per subject' : ''}`,
+					timeUsed(exam)
+				]
+		)
+			.filter(Boolean)
+			.join(' · ')
+	);
+
 	const changeText = $derived.by(() => {
+		// The score trend follows mock exams only, so a practice is never compared.
+		if (practice) return "Practice doesn't change your score trend.";
 		if (change === null || !previous)
 			return 'Your first exam of this kind. Later ones compare here.';
 		const kind = exam.type === 'full' ? 'full exam' : `${SUBJECTS[exam.subject!].name} exam`;
@@ -77,12 +101,7 @@
 	});
 </script>
 
-<PageHeader
-	title={examTitle(exam)}
-	description="Finished {longDate(exam.date)} · {exam.perSubject} questions{exam.type === 'full'
-		? ' per subject'
-		: ''} · {exam.timed ? 'Timed' : 'Untimed'}"
->
+<PageHeader title={examTitle(exam)} {description} descriptionClass="tabular">
 	{#snippet actions()}
 		<Button
 			variant="outline"
@@ -99,6 +118,16 @@
 		</Button>
 	{/snippet}
 </PageHeader>
+
+{#if exam.regraded}
+	<!-- Plain muted text, no box: it explains the score without competing with it. -->
+	<p
+		class="reveal mx-1 -mt-2 mb-4 flex max-w-[60ch] items-start gap-2 text-xs text-muted-foreground md:-mt-3 md:mb-5"
+	>
+		<RefreshCw class="mt-px size-3.5 flex-none" aria-hidden="true" />
+		An answer key in this exam was corrected after you finished. Your score uses the corrected key.
+	</p>
+{/if}
 
 <div class="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-12 print:block">
 	<!-- Score -->
@@ -198,29 +227,37 @@
 		i={4}
 		class="md:col-span-2 lg:col-span-5 lg:self-start"
 	>
-		<ol class="flex flex-col gap-2">
-			{#each focus as t (t.subject + t.topic)}
-				<li class="flex items-center gap-3 rounded-[14px] bg-muted px-3 py-2.5">
-					<span class="size-2 flex-none rounded-full" style:background={SUBJECTS[t.subject].color}
-					></span>
-					<span class="flex min-w-0 flex-1 flex-col">
-						<span class="truncate text-sm font-medium">{t.name}</span>
-						<span class="text-xs text-muted-foreground tabular">
-							{t.correct} of {t.total} right in {SUBJECTS[t.subject].name}
-						</span>
-					</span>
-					<span class="text-sm font-semibold tabular">{t.percent}%</span>
-				</li>
-			{/each}
-		</ol>
-		<p class="mt-3 text-xs leading-relaxed text-muted-foreground">
-			These topics get extra questions next time, so you practice them more.
-		</p>
+		{#if focus.length}
+			<WeakTopicList topics={focus} level={exam.level} />
+			<p class="mt-3 text-xs leading-relaxed text-muted-foreground">
+				Tap a topic to practice it now. Your next exam also gives these topics more questions.
+			</p>
+		{:else}
+			{#if exam.topics.length}
+				<p class="text-sm">No weak topics in this exam. You got every topic right.</p>
+			{/if}
+			<p
+				class={cn(
+					'text-xs leading-relaxed text-muted-foreground',
+					exam.topics.length > 0 && 'mt-2'
+				)}
+			>
+				Your next exam still gives extra questions to topics you missed in earlier exams, if any.
+			</p>
+		{/if}
 		<div class="mt-4 flex flex-wrap items-center gap-2 print:hidden">
 			<Button href={resolve('app/exams/new')} class={pill}>
 				New exam
 				<ArrowRight data-icon="inline-end" />
 			</Button>
+			{#if mistakes > 0}
+				<!-- A practice of this exam's wrong and blank answers; it doesn't use the daily limit -->
+				<Button href={mistakesPracticeHref(exam.level, id)} variant="secondary" class={pill}>
+					<RotateCcw data-icon="inline-start" />
+					Retry {mistakes}
+					{mistakes === 1 ? 'mistake' : 'mistakes'}
+				</Button>
+			{/if}
 			<a href={resolve('app/progress')} class={cn(cardLink, 'mr-0 px-3')}>See progress</a>
 			<a href={resolve('app')} class={cn(cardLink, 'mr-0 px-3')}>Dashboard</a>
 		</div>

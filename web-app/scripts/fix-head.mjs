@@ -9,6 +9,8 @@
 //    has no route of its own, so it only preloads the root layout. A small inline script now
 //    preloads the code of the route the address points to, instead of SvelteKit finding out
 //    after the root layout has run.
+// 4. The pages behind log-in are built without their content, so they have no title for a link
+//    preview to show (public pages get theirs from SocialMeta.svelte). They get the app's.
 //
 // Running it twice changes nothing. check-build.mjs checks the result.
 
@@ -27,6 +29,8 @@ import {
 
 const STYLESHEET = /^([ \t]*)<link\b[^>]*\brel="stylesheet"[^>]*>[ \t]*\r?\n/gm;
 const MODULEPRELOAD = /^([ \t]*)<link\b[^>]*\brel="modulepreload"[^>]*>[ \t]*\r?\n/gm;
+const CARD = /^([ \t]*)<meta name="twitter:card"[^>]*>[ \t]*\r?\n/gm;
+const SHELL_TITLE = '<meta property="og:title" content="Oplan Aral: free entrance mock exams" />';
 const START = /<link href="([^"]*)_app\/immutable\/entry\/start\.[^"]+\.js" rel="modulepreload">/;
 
 const manifest = readManifest();
@@ -90,6 +94,11 @@ function routePreloadScript(/** @type {string} */ html, /** @type {string} */ pr
 	return insertAfterLast(html, MODULEPRELOAD, [script]);
 }
 
+/** 4. A link preview title, where the page has none of its own. */
+function previewTitle(/** @type {string} */ html) {
+	return html.includes('property="og:title"') ? html : insertAfterLast(html, CARD, [SHELL_TITLE]);
+}
+
 /** `tags` on their own lines, just before the first line `pattern` matches. */
 function insertBefore(
 	/** @type {string} */ html,
@@ -120,7 +129,7 @@ for (const page of htmlPages()) {
 	const before = readFileSync(path, 'utf8');
 	const prefix = before.match(START)?.[1];
 	if (prefix === undefined) continue; // not a SvelteKit page
-	let html = preloadErrorNode(stylesheetsFirst(before), prefix);
+	let html = previewTitle(preloadErrorNode(stylesheetsFirst(before), prefix));
 	if (page === FALLBACK) html = routePreloadScript(html, prefix);
 	if (html !== before) {
 		writeFileSync(path, html);

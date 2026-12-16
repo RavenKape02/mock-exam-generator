@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 
 from oplan_api.models import Exam, ExamSubjectScore, Level, Subject
 from oplan_api.schemas.insights import ProgressReport, SubjectTrend, TrendPoint
+from oplan_api.services.mistakes import mistake_count
+from oplan_api.services.saved import saved_count
 from oplan_api.services.scoring import percent
 from oplan_api.services.timeutil import local_day
 from oplan_api.services.topic_totals import topic_totals, weakest
@@ -27,8 +29,9 @@ def subject_trends(
 ) -> list[SubjectTrend]:
     """One trend per subject of the level, in subject order, each oldest exam first.
 
-    A subject's trend has a point for every done exam that had the subject,
-    one-subject exams included. A subject with no exams yet has an empty trend.
+    A subject's trend has a point for every done mock that had the subject,
+    one-subject mocks included. Practice stays out of the trend (its topic
+    results still count elsewhere). A subject with no exams yet has an empty trend.
     """
     subjects = session.execute(
         select(Subject.id, Subject.slug)
@@ -45,7 +48,12 @@ def subject_trends(
             ExamSubjectScore.total,
         )
         .join(Exam, Exam.id == ExamSubjectScore.exam_id)
-        .where(Exam.user_id == user_id, Exam.status == "done", Exam.level_id == level_id)
+        .where(
+            Exam.user_id == user_id,
+            Exam.status == "done",
+            Exam.level_id == level_id,
+            Exam.mode == "mock",
+        )
         .order_by(Exam.submitted_at, Exam.id)
     ).all()
     points: dict[int, list[TrendPoint]] = defaultdict(list)
@@ -61,11 +69,18 @@ def subject_trends(
 
 
 def progress_report(session: Session, user_id: str, level: str, tz: ZoneInfo) -> ProgressReport:
-    """Trends, topic totals and the weakest topics over every done exam of ``level``."""
+    """Trends, topic totals and the weakest topics over every done exam of ``level``.
+
+    ``mistakes`` is how many of the level's mistakes can be retried now
+    (``services/mistakes.py``), for the Progress page's retry button, and
+    ``saved`` how many of its questions are saved, for the saved questions link.
+    """
     level_id = level_id_of(session, level)
     totals = topic_totals(session, user_id, level_id)
     return ProgressReport(
         subjects=subject_trends(session, user_id, level_id, tz),
         topics=[t.score() for t in totals],
         weakest=weakest(totals, WEAKEST_COUNT),
+        mistakes=mistake_count(session, user_id, level_id),
+        saved=saved_count(session, user_id, level_id),
     )

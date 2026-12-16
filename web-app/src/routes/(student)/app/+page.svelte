@@ -27,7 +27,7 @@
 	import LoadError from '#lib/components/common/LoadError.svelte';
 	import { getDashboard } from '#lib/api/insights.js';
 	import { resource } from '#lib/api/resource.svelte.js';
-	import { examScore, examTitle } from '#lib/data/exams.js';
+	import { examScore, examTitle, topicPracticeHref } from '#lib/data/exams.js';
 	import { SUBJECTS } from '#lib/data/subjects.js';
 	import { LEVELS } from '#lib/data/levels.js';
 	import { studyLevel } from '#lib/state/level.svelte.js';
@@ -65,13 +65,17 @@
 			}))
 		}
 	]);
+	// The weak topics come from `last`, so its level is theirs; each row starts a topic practice.
 	const weak = $derived(
-		(data?.weakTopics ?? []).map((t) => ({
-			label: t.name,
-			percent: t.percent,
-			detail: `${t.correct}/${t.total}`,
-			color: SUBJECTS[t.subject].color
-		}))
+		last
+			? (data?.weakTopics ?? []).map((t) => ({
+					label: t.name,
+					percent: t.percent,
+					detail: `${t.correct}/${t.total}`,
+					color: SUBJECTS[t.subject].color,
+					href: topicPracticeHref(last.level, t.subject, t.topic)
+				}))
+			: []
 	);
 
 	const heading =
@@ -150,12 +154,17 @@
 			<div class="relative z-10 flex max-w-[25rem] flex-col items-start gap-2.5">
 				{#if saved}
 					<h1 id="hero-title" class={heading}>
-						Continue your {LEVELS[saved.level].short.toLowerCase()} mock exam
+						Continue your {LEVELS[saved.level].short.toLowerCase()}
+						{saved.mode === 'practice' ? 'practice' : 'mock exam'}
 					</h1>
 					<p class="text-sm leading-normal text-foreground/75">
-						{examTypeLabel(saved)}, {saved.perSubject} questions{saved.type === 'full'
-							? ' per subject'
-							: ''}. Your answers and time left are saved.
+						{#if saved.mode === 'practice'}
+							{examTypeLabel(saved)}, {saved.questionCount} questions. Your answers are saved.
+						{:else}
+							{examTypeLabel(saved)}, {saved.perSubject} questions{saved.type === 'full'
+								? ' per subject'
+								: ''}. Your answers and time left are saved.
+						{/if}
 					</p>
 					<div class="mt-1 flex w-full max-w-72 flex-col gap-1.5">
 						<div class="flex justify-between text-xs text-foreground/75 tabular">
@@ -173,7 +182,7 @@
 					</div>
 					<div class="mt-2 flex flex-wrap items-center gap-2">
 						<Button href={resolve(`app/exams/${saved.id}`)} class={pill}>
-							Continue exam
+							{saved.mode === 'practice' ? 'Continue practice' : 'Continue exam'}
 							<ArrowRight data-icon="inline-end" />
 						</Button>
 						<Button href={resolve('app/exams/new')} variant="ghost" class={cn(pill, 'px-4')}>
@@ -221,7 +230,9 @@
 			</p>
 		</Panel>
 
-		{#if !last || !lastScore}
+		<!-- Practice is listed in Recent exams but never scored here: with only practice done, the
+		     score panels say so and the rest of the dashboard still shows. -->
+		{#if recent.length === 0 && !last}
 			<Panel i={2} class="md:col-span-2 lg:col-span-12">
 				<Empty.Root class="py-8">
 					<Empty.Header>
@@ -245,49 +256,66 @@
 			</Panel>
 		{:else}
 			<!-- Last score -->
-			<Panel title="Last score" i={2} class="lg:col-span-4">
-				{#snippet action()}
-					<a href={resolve(`app/exams/${last.id}/results`)} class={cardLink}>See results</a>
-				{/snippet}
-				<div class="flex items-center gap-5 @max-[18rem]:flex-col @max-[18rem]:items-start">
-					<ScoreRing
-						value={lastScore.correct}
-						max={lastScore.total}
-						size={120}
-						stroke={11}
-						label="Last score: {lastScore.percent}%"
-					>
-						<CountUp
-							value={lastScore.percent}
-							suffix="%"
-							class="text-[1.625rem] leading-none font-semibold tracking-[-0.03em]"
-						/>
-						<span class="mt-1 text-xs text-muted-foreground tabular">
-							{lastScore.correct} of {lastScore.total}
-						</span>
-					</ScoreRing>
-					<div class="flex w-full min-w-0 flex-1 flex-col gap-2">
-						<p class="text-xs text-muted-foreground">{examTitle(last)}, {shortDate(last.date)}</p>
-						<ul class="flex flex-col gap-1.5">
-							{#each last.subjects as s (s.slug)}
-								<li class="flex items-center gap-2 text-sm">
-									<span class="size-2 rounded-full" style:background={SUBJECTS[s.slug].color}
-									></span>
-									<span class="flex-1 truncate">{SHORT_SUBJECT[s.slug]}</span>
-									<span class="font-medium tabular">{percent(s.correct, s.total)}%</span>
-								</li>
-							{/each}
-						</ul>
+			{#if !last || !lastScore}
+				<Panel title="Last score" i={2} class="lg:col-span-4">
+					<p class="text-sm leading-relaxed text-muted-foreground">
+						No mock exam yet. Practice isn't scored here, so your score shows up after your first
+						mock exam.
+					</p>
+				</Panel>
+			{:else}
+				<Panel title="Last score" i={2} class="lg:col-span-4">
+					{#snippet action()}
+						<a href={resolve(`app/exams/${last.id}/results`)} class={cardLink}>See results</a>
+					{/snippet}
+					<div class="flex items-center gap-5 @max-[18rem]:flex-col @max-[18rem]:items-start">
+						<ScoreRing
+							value={lastScore.correct}
+							max={lastScore.total}
+							size={120}
+							stroke={11}
+							label="Last score: {lastScore.percent}%"
+						>
+							<CountUp
+								value={lastScore.percent}
+								suffix="%"
+								class="text-[1.625rem] leading-none font-semibold tracking-[-0.03em]"
+							/>
+							<span class="mt-1 text-xs text-muted-foreground tabular">
+								{lastScore.correct} of {lastScore.total}
+							</span>
+						</ScoreRing>
+						<div class="flex w-full min-w-0 flex-1 flex-col gap-2">
+							<p class="text-xs text-muted-foreground">{examTitle(last)}, {shortDate(last.date)}</p>
+							<ul class="flex flex-col gap-1.5">
+								{#each last.subjects as s (s.slug)}
+									<li class="flex items-center gap-2 text-sm">
+										<span class="size-2 rounded-full" style:background={SUBJECTS[s.slug].color}
+										></span>
+										<span class="flex-1 truncate">{SHORT_SUBJECT[s.slug]}</span>
+										<span class="font-medium tabular">{percent(s.correct, s.total)}%</span>
+									</li>
+								{/each}
+							</ul>
+						</div>
 					</div>
-				</div>
-			</Panel>
+				</Panel>
+			{/if}
 
 			<!-- Weak topics -->
 			<Panel title="Topics to work on" i={3} class="lg:col-span-4">
-				<BarList rows={weak} />
-				<p class="mt-4 text-xs leading-relaxed text-muted-foreground">
-					Your next exam gives these topics more questions.
-				</p>
+				{#if weak.length}
+					<BarList rows={weak} />
+					<p class="mt-4 text-xs leading-relaxed text-muted-foreground">
+						Tap a topic to practice it now. Your next exam also gives these topics more questions.
+					</p>
+				{:else if last}
+					<p class="text-sm text-muted-foreground">No weak topics in your last exam.</p>
+				{:else}
+					<p class="text-sm leading-relaxed text-muted-foreground">
+						Your weak topics show up here after your first mock exam.
+					</p>
+				{/if}
 			</Panel>
 
 			<!-- Score trend: overall score of each full exam on a 0–100 plot; points open Results -->

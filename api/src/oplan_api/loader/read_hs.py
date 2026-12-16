@@ -2,7 +2,8 @@
 
 High-school files carry ``level``, the book's ``source`` details, section
 ``directions``, and every question key (null when empty). A figure is
-``{"file": "figures/x.webp", "alt": "..."}``, relative to the file.
+``{"file": "figures/x.webp", "alt": "..."}``, relative to the file. A question
+may also carry an optional ``language`` (not in ``QUESTION_KEYS``).
 """
 
 from __future__ import annotations
@@ -15,6 +16,8 @@ from oplan_api.loader.jsonfields import (
     load_json_object,
     opt_int,
     opt_str,
+    opt_str_list,
+    read_figure,
     read_options,
     req_list,
     req_object,
@@ -22,13 +25,7 @@ from oplan_api.loader.jsonfields import (
     require_keys,
 )
 from oplan_api.loader.read_college import read_topics
-from oplan_api.loader.shapes import (
-    BankFile,
-    BankPassage,
-    BankQuestion,
-    FigureUse,
-    SourceMeta,
-)
+from oplan_api.loader.shapes import BankFile, BankPassage, BankQuestion, SourceMeta
 
 LEVEL = "high_school"
 FILE_KEYS = ("level", "subject", "source", "directions", "topics", "passages", "questions")
@@ -106,21 +103,6 @@ def _passage(raw: Any, rel_path: str) -> BankPassage:
     )
 
 
-def _figure(raw: Any, base: Path, where: str) -> FigureUse | None:
-    if raw is None:
-        return None
-    record = req_object(raw, f"{where} figure")
-    path = (base / req_str(record, "file", where)).resolve()
-    return FigureUse(path, opt_str(record, "alt", where))
-
-
-def _flags(record: dict[str, Any], where: str) -> list[str]:
-    flags = req_list(record, "flags", where)
-    if not all(isinstance(flag, str) for flag in flags):
-        raise BankFormatError(f"{where}: every flag must be a string")
-    return list(flags)
-
-
 def _question(raw: Any, index: int, base: Path, rel_path: str) -> BankQuestion:
     record = req_object(raw, f"{rel_path} question {index + 1}")
     where = f"{rel_path} question {record.get('id', index + 1)!r}"
@@ -136,13 +118,14 @@ def _question(raw: Any, index: int, base: Path, rel_path: str) -> BankQuestion:
         explanation=opt_str(record, "explanation", where),
         passage_id=opt_str(record, "passage_id", where),
         depends_on=opt_str(record, "depends_on", where),
-        figure=_figure(record["figure"], base, where),
+        figure=read_figure(record["figure"], base, where),
         section=req_str(record, "section", where),
         subsection=opt_str(record, "subsection", where),
         printed_number=opt_int(record, "printed_number", where),
         page=opt_int(record, "page", where),
         topic_hint=opt_str(record, "topic_hint", where),
         stimulus_note=opt_str(record, "stimulus_note", where),
-        flags=_flags(record, where),
+        flags=opt_str_list(record, "flags", where),
         subject=req_str(record, "subject", where),
+        language=opt_str(record, "language", where),
     )

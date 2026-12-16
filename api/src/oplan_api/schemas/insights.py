@@ -37,20 +37,28 @@ class SubjectTrend(ApiModel):
 
 
 class ProgressReport(ApiModel):
-    """Every done exam of one level: a trend per subject, totals per topic, the weakest four."""
+    """Every done exam of one level: a trend per subject, totals per topic, the weakest four.
+
+    ``mistakes`` counts the questions whose latest answer in a done exam of the level
+    was wrong or blank and that can be retried now (servable, in no in-progress exam).
+    ``saved`` is how many of the level's questions the student has saved.
+    """
 
     subjects: list[SubjectTrend]
     topics: list[TopicScore]
     weakest: list[WeakTopic]
+    mistakes: int
+    saved: int
 
 
 class Dashboard(ApiModel):
     """The student home page for one level.
 
     ``inProgress`` is the user's in-progress exam whatever its level (there is
-    at most one). ``recent`` is the latest done exams, newest first;
-    ``fullTrend`` the latest full exams' scores, oldest first; ``weakTopics``
-    the weakest topics of ``latestDone``.
+    at most one). ``recent`` is the latest done exams of either mode, newest
+    first. ``latestDone`` is the latest done mock (practice never counts as a
+    score), ``fullTrend`` the latest full mocks' scores, oldest first, and
+    ``weakTopics`` the weakest topics of ``latestDone``.
     """
 
     in_progress: ExamRecord | None

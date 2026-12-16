@@ -1,13 +1,16 @@
 <script lang="ts">
 	// S4 History: every finished exam, newest first, a page at a time. A table from 768px up,
-	// stacked rows on phones. Rows go to Results (S5); New exam goes to S2.
+	// stacked rows on phones. Rows go to Results (S5); New exam goes to S2. The filter picks full or
+	// one-subject mock exams, or practice; a practice row carries a "Practice" badge.
 	import { resolve } from '$app/paths';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import Bookmark from '@lucide/svelte/icons/bookmark';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Plus from '@lucide/svelte/icons/plus';
 	import LoadError from '#lib/components/common/LoadError.svelte';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import Segmented from '#lib/components/common/Segmented.svelte';
+	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Empty from '#lib/components/ui/empty/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
@@ -22,7 +25,7 @@
 	} from '#lib/components/student/format.js';
 	import { pill } from '#lib/components/student/styles.js';
 	import { ApiError } from '#lib/api/client.js';
-	import { listExams, type ExamPage } from '#lib/api/exams.js';
+	import { listExams, type ExamPage, type ExamQuery } from '#lib/api/exams.js';
 	import { resource } from '#lib/api/resource.svelte.js';
 	import { LEVELS } from '#lib/data/levels.js';
 	import { examScore, examTitle } from '#lib/data/exams.js';
@@ -33,7 +36,7 @@
 
 	let { data }: PageProps = $props();
 
-	type Filter = 'all' | ExamType;
+	type Filter = 'all' | ExamType | 'practice';
 
 	const PAGE_SIZE = 20;
 
@@ -41,15 +44,23 @@
 	const FILTERS: { value: Filter; label: string }[] = [
 		{ value: 'all', label: 'All' },
 		{ value: 'full', label: 'Full' },
-		{ value: 'subject', label: 'One subject' }
+		{ value: 'subject', label: 'One subject' },
+		{ value: 'practice', label: 'Practice' }
 	];
+
+	// The filter's buttons, narrowed while the list card is under 19rem wide (a 320px phone)
+	const filterFit = '[&>button]:px-2 @[19rem]:[&>button]:px-3.5';
+
+	/** "Full" and "One subject" list mock exams only; "Practice" lists practice of any kind. */
+	function filterQuery(f: Filter): Pick<ExamQuery, 'type' | 'mode'> {
+		if (f === 'all') return {};
+		if (f === 'practice') return { mode: 'practice' };
+		return { type: f, mode: 'mock' };
+	}
 
 	// The first page reloads when the filter changes; "Show more" adds the pages after it.
 	const history = resource((signal) =>
-		listExams(
-			{ status: 'done', type: filter === 'all' ? undefined : filter, limit: PAGE_SIZE },
-			signal
-		)
+		listExams({ status: 'done', ...filterQuery(filter), limit: PAGE_SIZE }, signal)
 	);
 	// An unfinished exam gets a banner. It is a nicety, so a failed load just leaves it out.
 	const running = resource((signal) => listExams({ status: 'in-progress', limit: 1 }, signal));
@@ -80,7 +91,7 @@
 		try {
 			const page: ExamPage = await listExams({
 				status: 'done',
-				type: filter === 'all' ? undefined : filter,
+				...filterQuery(filter),
 				limit: PAGE_SIZE,
 				cursor: base.nextCursor
 			});
@@ -103,7 +114,9 @@
 			? 'No full exams yet'
 			: filter === 'subject'
 				? 'No one-subject exams yet'
-				: 'No exams yet'
+				: filter === 'practice'
+					? 'No practice yet'
+					: 'No exams yet'
 	);
 </script>
 
@@ -113,6 +126,11 @@
 
 <PageHeader title={data.head.title} description={data.head.description}>
 	{#snippet actions()}
+		<!-- No count here: this list has every level, and saved questions are counted per level -->
+		<Button href={resolve('app/saved')} variant="ghost" class={pill}>
+			<Bookmark data-icon="inline-start" />
+			Saved questions
+		</Button>
 		<Button href={resolve('app/exams/new')} class={pill}>
 			<Plus data-icon="inline-start" />
 			New exam
@@ -145,7 +163,7 @@
 					variant="secondary"
 					class={cn(pill, 'h-10')}
 				>
-					Continue exam
+					{saved.mode === 'practice' ? 'Continue practice' : 'Continue exam'}
 					<ArrowRight data-icon="inline-end" />
 				</Button>
 			</div>
@@ -222,9 +240,12 @@
 										<Table.Cell class="py-3.5 font-medium">
 											<a
 												href={resolve(`app/exams/${e.id}/results`)}
-												class="rounded-sm after:absolute after:inset-0 after:content-['']"
+												class="inline-flex items-center gap-2 rounded-sm after:absolute after:inset-0 after:content-['']"
 											>
 												{LEVELS[e.level].name}
+												{#if e.mode === 'practice'}
+													<Badge variant="secondary">Practice</Badge>
+												{/if}
 												<span class="sr-only"
 													>, {examTypeLabel(e)}, {shortDate(e.date)}. See results</span
 												>
@@ -305,21 +326,25 @@
 				></span>
 			{/if}
 		</h2>
-		{#if live}
-			<Segmented label="Show" bind:value={filter} options={FILTERS} />
-		{:else}
-			<div
-				class="inline-flex flex-none rounded-full bg-muted p-[3px] motion-safe:animate-pulse"
-				aria-hidden="true"
-			>
-				{#each FILTERS as option (option.value)}
-					<span
-						class="invisible grid min-h-11 place-items-center px-3.5 text-[13px] font-medium whitespace-nowrap pointer-fine:min-h-9"
-						>{option.label}</span
-					>
-				{/each}
-			</div>
-		{/if}
+		<!-- With large text the row scrolls, never the page -->
+		<div class="-m-1 max-w-[calc(100%+0.5rem)] overflow-x-auto p-1">
+			{#if live}
+				<!-- Four options: on a 320px phone they only fit with tighter padding -->
+				<Segmented label="Show" bind:value={filter} options={FILTERS} class={filterFit} />
+			{:else}
+				<div
+					class="inline-flex flex-none rounded-full bg-muted p-[3px] motion-safe:animate-pulse"
+					aria-hidden="true"
+				>
+					{#each FILTERS as option (option.value)}
+						<span
+							class="invisible grid min-h-11 place-items-center px-2 text-[0.8125rem] font-medium whitespace-nowrap @[19rem]:px-3.5 pointer-fine:min-h-9"
+							>{option.label}</span
+						>
+					{/each}
+				</div>
+			{/if}
+		</div>
 	</div>
 {/snippet}
 

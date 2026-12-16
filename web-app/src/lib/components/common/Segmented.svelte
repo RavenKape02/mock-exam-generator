@@ -89,8 +89,9 @@
 			data-value={option.value}
 			onclick={() => select(option.value)}
 			class={cn(
-				'relative z-10 min-h-11 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors duration-150 pointer-fine:min-h-9',
-				stretch && 'flex-1',
+				'relative z-10 min-h-11 rounded-full px-3.5 text-xs font-medium whitespace-nowrap transition-colors duration-150 pointer-fine:min-h-9',
+				// Split evenly, so the padding is only a minimum: small, to leave room for large text
+				stretch && 'flex-1 px-1.5',
 				option.value === value ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'
 			)}
 		>

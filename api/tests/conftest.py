@@ -159,6 +159,10 @@ def db_app(app: FastAPI, db_session: Session) -> Iterator[FastAPI]:
     """The app with ``get_db`` handing out the test's session."""
 
     def _test_db() -> Iterator[Session]:
+        # Each request starts on its own savepoint, as a real request starts its own
+        # transaction. A rollback in a route then undoes only that request's writes,
+        # never the rows the test set up (a fresh user's request does not commit).
+        db_session.commit()
         yield db_session
 
     app.dependency_overrides[get_db] = _test_db

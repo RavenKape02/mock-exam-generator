@@ -304,6 +304,50 @@
 	html:has(dialog[open]:modal) {
 		overflow: hidden;
 	}
+
+	/* Sticky and fixed bars must never hide the focused item (WCAG 2.4.11, technique C43): focus,
+	   find-in-page and scrollIntoView keep this far from the edges. Only where the document scrolls
+	   under the bars: the shell below md, Take exam below lg. Each number is a bar's height, noted
+	   in a comment by that bar (AppShell, TakeExam, ExamStatus); change them together. */
+	@media (width < 48rem) {
+		html:has([data-bars='shell']) {
+			/* Top bar: max(0.75rem, safe area) + 2.75rem account button + pb-3. Tab bar: min-h-14 +
+			   hairline. */
+			scroll-padding-top: calc(max(0.75rem, env(safe-area-inset-top, 0px)) + 3.5rem + 0.5rem);
+			scroll-padding-bottom: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px) + 0.5rem);
+		}
+	}
+	@media (width < 64rem) {
+		html:has([data-bars^='exam']) {
+			/* Header: safe area + h-16, plus any strips (below). Footer: py-2.5 + h-12 + hairline. */
+			--bars-top: calc(4rem + env(safe-area-inset-top, 0px));
+			scroll-padding-top: calc(var(--bars-top) + var(--bars-status, 0rem) + 0.5rem);
+			scroll-padding-bottom: calc(4.25rem + 1px + env(safe-area-inset-bottom, 0px) + 0.5rem);
+		}
+	}
+	@media (width < 48rem) {
+		/* Below md the subject switcher is its own strip: p-[3px] + min-h-11 + pb-2.5. */
+		html:has([data-bars='exam-multi']) {
+			--bars-top: calc(7.75rem + env(safe-area-inset-top, 0px));
+		}
+	}
+	/* The status strip (ExamStatus): min-h-9 + pb-2, and room for its text on two lines on phones.
+	   The log-in notice on a phone puts its button on a second row. */
+	html:has([data-bars^='exam'] .exam-status) {
+		--bars-status: 3.5rem;
+	}
+	@media (width < 40rem) {
+		html:has([data-bars^='exam'] .exam-status[data-kind='signed-out']) {
+			--bars-status: 6.25rem;
+		}
+	}
+	/* Short screens (a phone held sideways, a laptop at 200% zoom): the exam's top bar scrolls away
+	   (TakeExam's <style>, same media query) and only the status strip, when there is one, stays. */
+	@media (max-height: 30rem) and (max-width: 63.999rem) {
+		html:has([data-bars^='exam']) {
+			scroll-padding-top: calc(var(--bars-status, 0rem) + 0.5rem);
+		}
+	}
 }
 
 @layer components {

@@ -9,6 +9,20 @@
 		<meta name="robots" content="noindex, nofollow" />
 		<meta name="theme-color" content="#e8edea" media="(prefers-color-scheme: light)" />
 		<meta name="theme-color" content="#101714" media="(prefers-color-scheme: dark)" />
+		<!-- The card shown when a link is shared (Facebook, Messenger, X), the same on every page;
+		     SocialMeta.svelte adds each public page's title, description and address. The picture needs
+		     a full address (SITE_URL in lib/data/contact.ts) and is drawn by design/assets/og-image.html. -->
+		<meta property="og:site_name" content="Oplan Aral" />
+		<meta property="og:type" content="website" />
+		<meta property="og:locale" content="en_PH" />
+		<meta property="og:image" content="https://oplanaral.tech/og-image.png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta
+			property="og:image:alt"
+			content="Oplan Aral: free college and high school entrance mock exams"
+		/>
+		<meta name="twitter:card" content="summary_large_image" />
 		<script>
 			// Set light or dark before the first paint so the page never flashes.
 			try {

@@ -272,7 +272,7 @@
 		border-radius: 999px;
 		background: color-mix(in srgb, var(--scrim) 58%, transparent);
 		backdrop-filter: blur(10px);
-		font-size: 13px;
+		font-size: 0.8125rem;
 		font-weight: 500;
 		font-variant-numeric: tabular-nums;
 		line-height: 1.3;

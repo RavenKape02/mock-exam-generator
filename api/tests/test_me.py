@@ -6,18 +6,21 @@ import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from oplan_api.config import Settings
+from oplan_api.http_client import TIMEOUT_SECONDS
 from oplan_api.models import (
     Answer,
+    DeletedUser,
     Exam,
     ExamItem,
     ExamSection,
     ExamSubjectScore,
     ExamTopicResult,
     QuestionReport,
+    SavedQuestion,
     SeenQuestion,
     UsageDay,
     User,
@@ -188,7 +191,8 @@ def clerk_calls(auth_app: FastAPI) -> Iterator[Callable[[Handler], list[httpx.Re
             seen.append(request)
             return handler(request)
 
-        client = httpx.Client(transport=httpx.MockTransport(record))
+        # The same default timeout as the app's shared client.
+        client = httpx.Client(transport=httpx.MockTransport(record), timeout=TIMEOUT_SECONDS)
         clients.append(client)
         auth_app.state.http_client = client
         return seen
@@ -235,6 +239,17 @@ def test_delete_me_removes_every_row_and_the_clerk_user(
     assert request.method == "DELETE"
     assert str(request.url) == "https://api.clerk.com/v1/users/user_doomed1"
     assert request.headers["authorization"] == f"Bearer {FAKE_SECRET}"
+
+
+def test_clerk_call_uses_a_short_timeout(
+    auth_client: TestClient, tokens: TokenFactory, doomed: User, clerk_calls
+) -> None:
+    seen = clerk_calls(lambda _request: httpx.Response(200, json={"deleted": True}))
+
+    assert delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"}).status_code == 204
+
+    [request] = seen
+    assert request.extensions["timeout"] == {"connect": 5.0, "read": 5.0, "write": 5.0, "pool": 5.0}
 
 
 def test_a_deleted_accounts_unexpired_token_cannot_recreate_it(
@@ -326,6 +341,64 @@ def test_delete_me_needs_the_confirm_word(
     assert response.status_code == 422
     assert seen == []
     assert rows_for(db_session, doomed.clerk_id) == (1, 1, 1)
+
+
+def test_delete_me_refuses_a_study_account_and_deletes_nothing(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, doomed: User, clerk_calls
+) -> None:
+    doomed.is_test_account = True
+    db_session.flush()
+    seen = clerk_calls(lambda _request: httpx.Response(200))
+
+    response = delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"})
+
+    assert response.status_code == 403
+    assert response.json()["code"] == "study_account"
+    assert "privacy@oplanaral.tech" in response.json()["message"]
+    assert seen == []
+    assert rows_for(db_session, doomed.clerk_id) == (1, 1, 1)
+    # No tombstone either: the account still works.
+    assert db_session.get(DeletedUser, doomed.clerk_id) is None
+    assert auth_client.get("/api/me", headers=tokens.headers(doomed.clerk_id)).status_code == 200
+
+
+def test_delete_me_refuses_an_account_marked_after_the_request_began(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, doomed: User, clerk_calls
+) -> None:
+    """An admin's mark can land between reading the user and deleting: the row itself decides."""
+    seen = clerk_calls(lambda _request: httpx.Response(200))
+    # Another request's write: the row changes, the object the request already holds does not.
+    db_session.execute(
+        update(User)
+        .where(User.clerk_id == doomed.clerk_id)
+        .values(is_test_account=True)
+        .execution_options(synchronize_session=False)
+    )
+    assert doomed.is_test_account is False
+
+    response = delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"})
+
+    assert response.status_code == 403
+    assert response.json()["code"] == "study_account"
+    assert seen == []
+    assert rows_for(db_session, doomed.clerk_id) == (1, 1, 1)
+    assert db_session.get(DeletedUser, doomed.clerk_id) is None
+
+
+def test_unmarked_study_account_can_delete(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, doomed: User, clerk_calls
+) -> None:
+    seen = clerk_calls(lambda _request: httpx.Response(200, json={"deleted": True}))
+    doomed.is_test_account = True
+    db_session.flush()
+    assert delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"}).status_code == 403
+
+    doomed.is_test_account = False
+    db_session.flush()
+
+    assert delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"}).status_code == 204
+    assert len(seen) == 1
+    assert rows_for(db_session, doomed.clerk_id) == (0, 0, 0)
 
 
 def test_delete_me_needs_a_token(auth_client: TestClient, clerk_calls) -> None:
@@ -461,4 +534,32 @@ def test_delete_me_removes_the_students_question_reports(
     assert response.status_code == 204
     db_session.expunge_all()
     left = db_session.scalars(select(QuestionReport.reporter_id)).all()
+    assert left == [other.clerk_id]
+
+
+def test_delete_me_removes_the_students_saved_questions(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, doomed: User, clerk_calls
+) -> None:
+    subject = seeded_subject(db_session)
+    question = make_question(db_session, make_topic(db_session, subject))
+    other = make_user(db_session, clerk_id="user_bystander3")
+    for user in (doomed, other):
+        exam = make_exam(
+            db_session, user, status="done", submitted_at=func.now(), submit_reason="submit"
+        )
+        add_section(db_session, exam, subject)
+        add_item(db_session, exam, question, 0)
+        db_session.add(
+            SavedQuestion(
+                user_id=user.clerk_id, question_id=question.id, exam_id=exam.id, position=0
+            )
+        )
+    db_session.flush()
+    clerk_calls(lambda _request: httpx.Response(200))
+
+    response = delete_me(auth_client, tokens, doomed.clerk_id, {"confirm": "DELETE"})
+
+    assert response.status_code == 204
+    db_session.expunge_all()
+    left = db_session.scalars(select(SavedQuestion.user_id)).all()
     assert left == [other.clerk_id]

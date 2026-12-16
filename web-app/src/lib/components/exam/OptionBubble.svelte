@@ -21,6 +21,8 @@
 		shortcut?: string;
 		/** Review only */
 		review?: ReviewState;
+		/** The question's language when it is not the page's (`fil`) */
+		lang?: string;
 	}
 
 	let {
@@ -31,7 +33,8 @@
 		onselect,
 		disabled = false,
 		shortcut,
-		review = 'idle'
+		review = 'idle',
+		lang
 	}: Props = $props();
 
 	const shaded = $derived(name ? checked : review === 'correct' || review === 'wrong');
@@ -47,7 +50,7 @@
 {#snippet body()}
 	<span
 		class={cn(
-			'relative grid size-8 flex-none place-items-center rounded-full border-2 text-[13px] font-semibold transition-colors duration-100',
+			'relative grid size-8 flex-none place-items-center rounded-full border-2 text-xs font-semibold transition-colors duration-100',
 			review === 'key'
 				? 'border-success text-success'
 				: shaded
@@ -75,7 +78,7 @@
 		{/if}
 		<span class={cn('relative', shaded && 'text-background')}>{letter}</span>
 	</span>
-	<RichText {text} inline class="min-w-0 flex-1 text-[15px] leading-snug" />
+	<RichText {text} {lang} inline class="min-w-0 flex-1 text-[0.9375rem] leading-snug" />
 	{#if tag}
 		<span
 			class={cn(

@@ -75,10 +75,11 @@ def weakest(totals: Iterable[TopicTotal], limit: int) -> list[WeakTopic]:
     """The ``limit`` topics with the lowest share right.
 
     Ties go to the topic with more answers (a surer reading), then subject and
-    topic order. Topics with no answers are left out.
+    topic order. Topics with no answers are left out, and topics answered all
+    right are not weak.
     """
     ranked = sorted(
-        (t for t in totals if t.total > 0),
+        (t for t in totals if t.total > 0 and t.correct < t.total),
         key=lambda t: (Fraction(t.correct, t.total), -t.total, t.subject_order, t.topic_order),
     )
     return [

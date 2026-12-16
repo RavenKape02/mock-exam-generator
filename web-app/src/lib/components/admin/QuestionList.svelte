@@ -1,7 +1,11 @@
 <script lang="ts">
 	// Filterable question list for A2 (bank) and A3 (ready pool). The server filters and pages
 	// it (50 at a time, "Show more" for the next). A table from 768px; stacked rows on phones.
+	// The level, subject, status, explanation and search filters start from the URL (?level=…
+	// &subject=…&status=…&explanation=missing|present&q=…), so a link can open the list
+	// pre-filtered.
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { onDestroy } from 'svelte';
 	import SearchIcon from '@lucide/svelte/icons/search';
 	import SearchX from '@lucide/svelte/icons/search-x';
@@ -9,6 +13,8 @@
 	import FileText from '@lucide/svelte/icons/file-text';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Library from '@lucide/svelte/icons/library';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import PenLine from '@lucide/svelte/icons/pen-line';
 	import LoadError from '#lib/components/common/LoadError.svelte';
 	import NativeSelect from '#lib/components/common/NativeSelect.svelte';
 	import * as Table from '#lib/components/ui/table/index.js';
@@ -19,6 +25,7 @@
 	import { ApiError } from '#lib/api/client.js';
 	import {
 		listQuestions,
+		QUESTION_STATUSES,
 		type AdminQuestion,
 		type AdminQuestionQuery,
 		type QuestionStatus
@@ -41,14 +48,46 @@
 	const ALL = 'all';
 	const PAGE_SIZE = 50;
 
-	let level = $state<ExamLevel>('college');
-	let subject = $state<SubjectSlug | typeof ALL>(ALL);
+	type ExplanationFilter = 'missing' | 'present' | typeof ALL;
+
+	/** The first filters, read once from the URL; values that do not fit are ignored. */
+	function fromUrl(params: Pick<URLSearchParams, 'get'>): {
+		level: ExamLevel;
+		subject: SubjectSlug | typeof ALL;
+		status: QuestionStatus | typeof ALL;
+		explanation: ExplanationFilter;
+		q: string;
+	} {
+		const rawLevel = params.get('level');
+		const urlLevel = LEVEL_ORDER.find((l) => l === rawLevel) ?? 'college';
+		const rawSubject = params.get('subject');
+		const urlSubject = LEVEL_SUBJECTS[urlLevel].find((s) => s === rawSubject) ?? ALL;
+		const rawExplanation = params.get('explanation');
+		const urlExplanation: ExplanationFilter =
+			rawExplanation === 'missing' || rawExplanation === 'present' ? rawExplanation : ALL;
+		const rawStatus = params.get('status');
+		const urlStatus = QUESTION_STATUSES.find((s) => s === rawStatus) ?? ALL;
+		// The API takes up to 200 characters of search.
+		const urlQ = (params.get('q') ?? '').trim().slice(0, 200);
+		return {
+			level: urlLevel,
+			subject: urlSubject,
+			status: urlStatus,
+			explanation: urlExplanation,
+			q: urlQ
+		};
+	}
+	const initial = fromUrl(page.url.searchParams);
+
+	let level = $state<ExamLevel>(initial.level);
+	let subject = $state<SubjectSlug | typeof ALL>(initial.subject);
 	let topic = $state<string>(ALL);
 	let kind = $state<QuestionKind | typeof ALL>(ALL);
-	let status = $state<QuestionStatus | typeof ALL>(ALL);
-	let query = $state('');
+	let status = $state<QuestionStatus | typeof ALL>(initial.status);
+	let explanation = $state<ExplanationFilter>(initial.explanation);
+	let query = $state(initial.q);
 	/** The search sent to the server: the box's text once typing pauses */
-	let search = $state('');
+	let search = $state(initial.q);
 
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 	function oninput() {
@@ -68,6 +107,7 @@
 		topic: topic === ALL ? undefined : topic,
 		kind: isPool && kind !== ALL ? kind : undefined,
 		status: status === ALL ? undefined : status,
+		explanation: explanation === ALL ? undefined : explanation === 'present',
 		q: search || undefined,
 		limit: PAGE_SIZE
 	});
@@ -78,8 +118,31 @@
 	const total = $derived(list.current?.total ?? 0);
 
 	const filtered = $derived(
-		subject !== ALL || topic !== ALL || kind !== ALL || status !== ALL || search !== ''
+		subject !== ALL ||
+			topic !== ALL ||
+			kind !== ALL ||
+			status !== ALL ||
+			explanation !== ALL ||
+			search !== ''
 	);
+
+	// "Write explanations" opens the first missing one in the edit page's queue, which walks the
+	// rest of this list in id order: the same level, subject, topic, status and search.
+	const queueHref = $derived.by(() => {
+		const first = shown[0];
+		if (!first) return null;
+		const params: [string, string][] = [
+			['queue', 'missing'],
+			['level', level]
+		];
+		if (subject !== ALL) params.push(['subject', subject]);
+		if (topic !== ALL) params.push(['topic', topic]);
+		if (status !== ALL) params.push(['status', status]);
+		if (search) params.push(['q', search]);
+		const qs = params.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+		return `${resolve(`admin/questions/${first.id}/edit`)}?${qs}`;
+	});
+	const showQueue = $derived(!isPool && explanation === 'missing' && total > 0);
 
 	let loadingMore = $state(false);
 	let moreError = $state('');
@@ -121,6 +184,7 @@
 		topic = ALL;
 		kind = ALL;
 		status = ALL;
+		explanation = ALL;
 		query = '';
 		search = '';
 		clearTimeout(searchTimer);
@@ -156,6 +220,11 @@
 			value,
 			label: STATUS_LABELS[value]
 		}))
+	];
+	const explanationOptions: { value: ExplanationFilter; label: string }[] = [
+		{ value: ALL, label: 'Any' },
+		{ value: 'present', label: 'Has one' },
+		{ value: 'missing', label: 'Missing' }
 	];
 	const filter = 'w-full md:w-auto md:min-w-40';
 </script>
@@ -218,6 +287,12 @@
 				<NativeSelect label="Kind" options={kindOptions} bind:value={kind} class={filter} />
 			{/if}
 			<NativeSelect label="Status" options={statusOptions} bind:value={status} class={filter} />
+			<NativeSelect
+				label="Explanation"
+				options={explanationOptions}
+				bind:value={explanation}
+				class={filter}
+			/>
 		</div>
 	</div>
 
@@ -270,6 +345,21 @@
 				</Button>
 			</Empty.Content>
 		</Empty.Root>
+	{:else if shown.length === 0 && explanation === 'missing'}
+		<Empty.Root class="py-14">
+			<Empty.Header>
+				<Empty.Media variant="icon"><CircleCheck /></Empty.Media>
+				<Empty.Title>No missing explanations</Empty.Title>
+				<Empty.Description>
+					Every question that matches these filters has an explanation.
+				</Empty.Description>
+			</Empty.Header>
+			<Empty.Content>
+				<Button variant="outline" class="h-11 rounded-full px-4" onclick={clearFilters}>
+					Clear filters
+				</Button>
+			</Empty.Content>
+		</Empty.Root>
 	{:else if shown.length === 0}
 		<Empty.Root class="py-14">
 			<Empty.Header>
@@ -287,7 +377,7 @@
 		</Empty.Root>
 	{:else}
 		<div
-			class="flex items-center justify-between gap-3 px-4 pt-3 pb-1 text-xs text-muted-foreground"
+			class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3 pb-1 text-xs text-muted-foreground"
 		>
 			<p aria-live="polite">
 				<span class="font-medium text-foreground tabular">{total.toLocaleString('en-US')}</span>
@@ -296,11 +386,23 @@
 					<span class="hidden sm:inline">· showing {shown.length}</span>
 				{/if}
 			</p>
-			{#if filtered}
-				<Button variant="ghost" class="-mr-2 h-11 rounded-full px-3" onclick={clearFilters}>
-					Clear filters
-				</Button>
-			{/if}
+			<div class="flex items-center gap-1">
+				{#if filtered}
+					<Button
+						variant="ghost"
+						class={cn('h-11 rounded-full px-3', !showQueue && '-mr-2')}
+						onclick={clearFilters}
+					>
+						Clear filters
+					</Button>
+				{/if}
+				{#if showQueue && queueHref}
+					<Button href={queueHref} class="h-11 rounded-full px-4">
+						<PenLine data-icon="inline-start" />
+						Write explanations
+					</Button>
+				{/if}
+			</div>
 		</div>
 
 		<!-- Dimmed while other filters load -->
@@ -339,7 +441,7 @@
 					<Table.Body>
 						{#each shown as q (q.id)}
 							<Table.Row class="relative border-border/70">
-								<Table.Cell class="px-3 py-3 text-[13px] text-muted-foreground tabular">
+								<Table.Cell class="px-3 py-3 text-xs text-muted-foreground tabular">
 									<a
 										href={href(q)}
 										class="font-medium text-foreground after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-none"
@@ -355,9 +457,7 @@
 											aria-hidden="true"
 										></span>
 										<span class="flex min-w-0 flex-col">
-											<span class="truncate text-[13px]"
-												>{topicName(q.level, q.subject, q.topic)}</span
-											>
+											<span class="truncate text-xs">{topicName(q.level, q.subject, q.topic)}</span>
 											<span class="truncate text-xs text-muted-foreground">
 												{SUBJECTS[q.subject].name}
 											</span>
@@ -366,14 +466,14 @@
 								</Table.Cell>
 								<Table.Cell class="px-3 py-3">
 									<span class="flex min-w-0 items-center gap-2">
-										<span class="block min-w-0 truncate text-[13px]">{plainText(q.stem)}</span>
+										<span class="block min-w-0 truncate text-xs">{plainText(q.stem)}</span>
 										{@render statusBadge(q)}
 									</span>
 								</Table.Cell>
 								{#if isPool}
 									<Table.Cell class="px-3 py-3">{@render kindBadge(q)}</Table.Cell>
 									<Table.Cell
-										class="hidden px-3 py-3 text-[13px] text-muted-foreground tabular xl:table-cell"
+										class="hidden px-3 py-3 text-xs text-muted-foreground tabular xl:table-cell"
 									>
 										{q.runId ? runLabel(q.runId) : ''}
 									</Table.Cell>
@@ -404,7 +504,7 @@
 						>
 							<SubjectTile subject={q.subject} class="mt-0.5" />
 							<span class="flex min-w-0 flex-1 flex-col gap-1">
-								<span class="line-clamp-2 text-[13px] leading-snug font-medium">
+								<span class="line-clamp-2 text-xs leading-snug font-medium">
 									{plainText(q.stem)}
 								</span>
 								<span class="truncate text-xs text-muted-foreground">

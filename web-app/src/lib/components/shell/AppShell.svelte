@@ -25,6 +25,8 @@
 	const items = $derived(NAV[variant]);
 	const active = $derived(activeIndex(items, page.url.pathname));
 	const home = $derived(variant === 'admin' ? 'admin' : 'app');
+	// Settings has its own button below the nav; it stays lit on its sub-pages too.
+	const onSettings = $derived(page.url.pathname.includes('/app/settings'));
 
 	onMount(() => theme.sync());
 
@@ -52,6 +54,17 @@
 		if (mainLenis) mainLenis.scrollTo(0, { immediate: true, force: true });
 		else if (mainEl) mainEl.scrollTop = 0;
 	});
+
+	// The skip link: focus and scroll move by hand, and the address keeps its hash, which Clerk's
+	// screen on Email and password uses to say which of its pages is open. The next Tab then lands
+	// on the page's first control, past the rail or top bar.
+	// Its padding is a focus: class because Tailwind's not-sr-only sets padding back to 0.
+	function skipToMain(event: MouseEvent) {
+		if (!mainEl) return;
+		event.preventDefault();
+		mainEl.focus({ preventScroll: true });
+		mainEl.scrollIntoView({ block: 'start' });
+	}
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- every href here comes pre-resolved from nav.ts or resolve() -->
@@ -59,10 +72,21 @@
 <!--
 	Phone (< 768px): top bar + page scrolls + bottom tab bar.
 	Tablet and up: the reference's dark icon rail, and the main area scrolls on its own.
+	`data-bars` tells app.css how much room the phone bars take, so a focused item is never
+	scrolled under them (scroll-padding).
 -->
 <div
+	data-bars="shell"
 	class="min-h-dvh md:flex md:h-dvh md:gap-4 md:overflow-hidden md:p-3.5 print:block print:h-auto print:overflow-visible print:p-0"
 >
+	<a
+		href="#main"
+		onclick={skipToMain}
+		class="sr-only z-50 rounded-full bg-foreground text-background focus:not-sr-only focus:fixed focus:top-[max(0.75rem,env(safe-area-inset-top))] focus:left-3 focus:inline-flex focus:min-h-11 focus:items-center focus:px-5 print:hidden"
+	>
+		Skip to content
+	</a>
+
 	<!-- Icon rail -->
 	<aside
 		class="hidden w-16 flex-none flex-col items-center gap-6 rounded-[26px] bg-sidebar py-3.5 md:flex print:hidden"
@@ -114,12 +138,12 @@
 					href={resolve('app/settings')}
 					class={cn(
 						'group relative grid size-11 place-items-center rounded-full transition-colors duration-150',
-						page.url.pathname.endsWith('/app/settings')
+						onSettings
 							? 'bg-sidebar-accent text-sidebar-accent-foreground'
 							: 'text-sidebar-foreground hover:text-sidebar-accent-foreground'
 					)}
 					aria-label="Settings"
-					aria-current={page.url.pathname.endsWith('/app/settings') ? 'page' : undefined}
+					aria-current={onSettings ? 'page' : undefined}
 				>
 					<Settings class="size-[18px]" strokeWidth={1.8} />
 					<span
@@ -133,9 +157,10 @@
 		</div>
 	</aside>
 
-	<!-- Phone top bar -->
+	<!-- Phone top bar: solid ground, no blur. Its height (max(0.75rem, safe area) + the 2.75rem
+	     account button + pb-3) is mirrored in app.css's scroll-padding rules: change both together. -->
 	<header
-		class="sticky top-0 z-30 flex items-center justify-between bg-background/85 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-md md:hidden print:hidden"
+		class="sticky top-0 z-30 flex items-center justify-between bg-background px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 md:hidden print:hidden"
 	>
 		<a href={resolve(home)} aria-label="Oplan Aral home">
 			<Logo size={32} wordmark />
@@ -145,18 +170,20 @@
 
 	<main
 		id="main"
+		tabindex="-1"
 		bind:this={mainEl}
 		{@attach smoothMain}
-		class="mx-auto w-full max-w-[1440px] px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:min-w-0 md:flex-1 md:overflow-x-hidden md:overflow-y-auto md:px-0.5 md:pt-0.5 md:pb-7 print:max-w-none print:overflow-visible print:p-0"
+		class="mx-auto w-full max-w-[1440px] px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] outline-none md:min-w-0 md:flex-1 md:overflow-x-hidden md:overflow-y-auto md:px-0.5 md:pt-0.5 md:pb-7 print:max-w-none print:overflow-visible print:p-0"
 	>
 		<!-- flow-root keeps the page's top margin inside, as AuthGate's flex skeleton does: otherwise
 		     it collapses through <main> on phones and moves it 8px when the page replaces the gate. -->
 		<div class="flow-root">{@render children()}</div>
 	</main>
 
-	<!-- Phone tab bar -->
+	<!-- Phone tab bar: solid ground, no blur. Its height (min-h-14 tabs + hairline + safe area) is
+	     mirrored in app.css's scroll-padding rules: change both together. -->
 	<nav
-		class="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden print:hidden"
+		class="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
 		aria-label="Main"
 	>
 		<ul
@@ -171,6 +198,10 @@
 						href={item.href}
 						class={cn(
 							'flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors duration-150',
+							// Six admin tabs: a 13px "Overview" is about 57px wide, more than a sixth of the bar
+							// below about 342px. Below 22rem (352px, a little room to spare) the labels drop to
+							// 11px; 360px and wider phones keep 13px.
+							items.length > 5 && 'max-[22rem]:text-[0.6875rem]',
 							i === active ? 'text-brand-strong' : 'text-muted-foreground'
 						)}
 						aria-current={i === active ? 'page' : undefined}

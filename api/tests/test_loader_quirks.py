@@ -12,6 +12,7 @@ from oplan_api.loader.inactive import LETTER_ONLY_REASON
 from oplan_api.loader.manifest import load_manifest
 from oplan_api.loader.pipeline import LoadResult, prepare_bank, write_bank
 from oplan_api.loader.reading import read_bank
+from oplan_api.loader.report import format_report
 from oplan_api.loader.retire import MISSING_REASON
 from oplan_api.loader.upsert_questions import parents_first
 from tests import bank_factory
@@ -165,9 +166,57 @@ def test_admin_edits_are_kept(db_connection: Connection, bank: Path) -> None:
 
     edit_file(bank, MATH, change)
     result = load(db_connection, bank)
-    assert result.kept_edited == ["c-math-1"]
+    assert (result.kept_edited, result.explanation_filled) == (["c-math-1"], [])
     kept = question(db_connection, "c-math-1")
     assert (kept.stem, kept.key, kept.edited_at is not None) == ("Edited by an admin", "B", True)
+
+
+def test_reload_fills_a_missing_explanation_on_an_edited_question(
+    db_connection: Connection, bank: Path
+) -> None:
+    load(db_connection, bank)
+    mark_edited(db_connection, "c-math-3", "Edited by an admin")
+    edit_file(bank, MATH, lambda d: d["questions"][2].update(explanation="Nine, from the bank."))
+
+    prepared = prepare_bank(bank, load_manifest(bank))
+    result = write_bank(db_connection, prepared)
+
+    assert (result.kept_edited, result.explanation_filled) == (["c-math-3"], ["c-math-3"])
+    kept = question(db_connection, "c-math-3")
+    assert (kept.stem, kept.explanation) == ("Edited by an admin", "Nine, from the bank.")
+    # The report says the explanation was written, not only that the edit was kept.
+    report = format_report(prepared, result, dry_run=False)
+    assert "Edited questions given the bank's explanation: 1\n  c-math-3" in report
+
+
+def test_reload_keeps_an_admin_written_explanation(db_connection: Connection, bank: Path) -> None:
+    load(db_connection, bank)
+    db_connection.execute(
+        text(
+            "UPDATE questions SET explanation = 'Written by an admin.', edited_at = now()"
+            " WHERE id = 'c-math-1'"
+        )
+    )
+    edit_file(bank, MATH, lambda d: d["questions"][0].update(explanation="Bank words."))
+
+    result = load(db_connection, bank)
+
+    assert question(db_connection, "c-math-1").explanation == "Written by an admin."
+    assert (result.kept_edited, result.explanation_filled) == (["c-math-1"], [])
+
+
+def test_the_bank_owns_the_language_even_on_an_edited_question(
+    db_connection: Connection, bank: Path
+) -> None:
+    load(db_connection, bank)
+    assert question(db_connection, "c-math-1").language == "en"
+    mark_edited(db_connection, "c-math-1", "Edited by an admin")
+    edit_file(bank, MATH, lambda d: d["questions"][0].update(language="fil"))
+
+    load(db_connection, bank)
+
+    kept = question(db_connection, "c-math-1")
+    assert (kept.stem, kept.language) == ("Edited by an admin", "fil")
 
 
 def test_an_admin_fixed_key_stays_fixed(db_connection: Connection, bank: Path) -> None:

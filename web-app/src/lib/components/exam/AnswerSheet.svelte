@@ -1,7 +1,9 @@
 <script lang="ts" generics="Q extends PaperQuestion">
 	// The signature move: the exam's shaded answer sheet. One oval per question, grouped by
 	// subject. Taking the exam it shades as you answer; in review it shows right and wrong.
+	// A wrong oval also carries an X badge, so right and wrong never differ by colour alone.
 	import Flag from '@lucide/svelte/icons/flag';
+	import X from '@lucide/svelte/icons/x';
 	import { cn } from '#lib/utils.js';
 	import type { PaperQuestion } from '#lib/types.js';
 	import type { BubbleStatus, ExamItem, ExamSection } from './exam.js';
@@ -34,6 +36,17 @@
 		wrong: 'wrong'
 	};
 
+	/** A practice in progress shows checked answers as right or wrong, so the key names those too. */
+	const checkedAny = $derived(
+		mode === 'exam' &&
+			sections.some((section) =>
+				section.items.some((i) => {
+					const s = status(i);
+					return s === 'correct' || s === 'wrong';
+				})
+			)
+	);
+
 	function label(item: ExamItem<Q>, section: ExamSection<Q>, s: BubbleStatus) {
 		const parts = [`${section.short} question ${item.n}`, STATUS_WORDS[s]];
 		if (flagged(item)) parts.push('flagged');
@@ -41,11 +54,25 @@
 	}
 </script>
 
+<!-- The X badge on a wrong oval. The arguments place and size the badge and its X. It is a
+     decoration: each oval's label already says "wrong". -->
+{#snippet wrongBadge(className: string, iconClass: string)}
+	<span
+		class={cn(
+			'absolute grid place-items-center rounded-full bg-danger text-background ring-card',
+			className
+		)}
+		aria-hidden="true"
+	>
+		<X class={iconClass} strokeWidth={3} />
+	</span>
+{/snippet}
+
 <nav aria-label="Answer sheet" class={cn('flex flex-col gap-4', className)}>
 	{#each sections as section (section.slug)}
 		{@const done = section.items.filter((i) => status(i) !== 'blank').length}
 		<section aria-label={section.name} class="flex flex-col gap-1.5">
-			<h3 class="flex items-center gap-2 px-0.5 text-[13px] font-medium">
+			<h3 class="flex items-center gap-2 px-0.5 text-xs font-medium">
 				<span class="size-2 flex-none rounded-full" style:background={section.color}></span>
 				<span class="min-w-0 flex-1 truncate">{section.name}</span>
 				<span class="text-xs text-muted-foreground tabular">
@@ -68,7 +95,7 @@
 						>
 							<span
 								class={cn(
-									'relative grid h-7.5 w-10 place-items-center rounded-[50%] border-[1.5px] text-[12.5px] font-semibold tabular transition-[border-color,box-shadow,background-color] duration-150',
+									'relative grid h-7.5 w-10 place-items-center rounded-[50%] border-[1.5px] text-[0.78125rem] font-semibold tabular transition-[border-color,box-shadow,background-color] duration-150',
 									s === 'blank'
 										? 'border-foreground/30 text-muted-foreground group-hover:border-foreground/60'
 										: // The oval itself takes the fill once the fill animation ends, so the number
@@ -95,6 +122,10 @@
 								{/if}
 								<span class={cn('relative', s !== 'blank' && 'text-background')}>{item.n}</span>
 							</span>
+							{#if s === 'wrong'}
+								<!-- Top-left, so it never meets the flag in the top-right corner -->
+								{@render wrongBadge('-top-0.5 -left-0.5 size-3.5 animate-fill ring-2', 'size-2.5')}
+							{/if}
 							{#if flagged(item)}
 								<!-- Tucked into the cell's corner, clear of the oval's edge (the list's
 								     padding leaves room for the 2px it pokes out). -->
@@ -118,6 +149,16 @@
 			<li class="flex items-center gap-1.5">
 				<span class="h-2.5 w-3.5 rounded-[50%] bg-foreground"></span>Answered
 			</li>
+			{#if checkedAny}
+				<li class="flex items-center gap-1.5">
+					<span class="h-2.5 w-3.5 rounded-[50%] bg-success"></span>Correct
+				</li>
+				<li class="flex items-center gap-1.5">
+					<span class="relative ml-1 h-2.5 w-3.5 rounded-[50%] bg-danger">
+						{@render wrongBadge('-top-1.5 -left-1.5 size-3 ring-[1.5px]', 'size-2')}
+					</span>Wrong
+				</li>
+			{/if}
 			<li class="flex items-center gap-1.5">
 				<span class="h-2.5 w-3.5 rounded-[50%] border border-foreground/40"></span>Not yet
 			</li>
@@ -129,12 +170,20 @@
 				<span class="h-2.5 w-3.5 rounded-[50%] bg-success"></span>Correct
 			</li>
 			<li class="flex items-center gap-1.5">
-				<span class="h-2.5 w-3.5 rounded-[50%] bg-danger"></span>Wrong
+				<span class="relative ml-1 h-2.5 w-3.5 rounded-[50%] bg-danger">
+					{@render wrongBadge('-top-1.5 -left-1.5 size-3 ring-[1.5px]', 'size-2')}
+				</span>Wrong
 			</li>
 			<li class="flex items-center gap-1.5">
 				<span class="h-2.5 w-3.5 rounded-[50%] border border-dashed border-foreground/40"></span>Not
 				answered
 			</li>
+			<!-- Only exams with flags show the marker (older exams never kept them) -->
+			{#if sections.some((s) => s.items.some(flagged))}
+				<li class="flex items-center gap-1.5">
+					<Flag class="size-3 fill-warning text-warning" aria-hidden="true" />Flagged
+				</li>
+			{/if}
 		{/if}
 	</ul>
 </nav>

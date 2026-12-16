@@ -31,6 +31,9 @@ class Figure(Base):
         CheckConstraint("width > 0", name="width"),
         CheckConstraint("height > 0", name="height"),
         CheckConstraint("bytes > 0", name="bytes"),
+        CheckConstraint(
+            "cardinality(variant_widths) <= 4 AND 0 < ALL(variant_widths)", name="variant_widths"
+        ),
     )
 
     # The file's basename without its extension, e.g. 'pisay1-ar-001'.
@@ -47,6 +50,11 @@ class Figure(Base):
     # The longest alt text among the questions that use the figure.
     alt: Mapped[str | None] = mapped_column(Text)
     uploaded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Widths of the smaller copies in R2, smallest first; empty until uploaded or
+    # when the figure is already narrow. Keys come from services.figures.variant_key.
+    variant_widths: Mapped[list[int]] = mapped_column(
+        ARRAY(SmallInteger), server_default=sql_text("'{}'")
+    )
 
 
 class Passage(Base):
@@ -85,6 +93,7 @@ class Question(Base):
         CheckConstraint("key ~ '^[A-E]$'", name="key"),
         CheckConstraint("key_source IN ('printed', 'fixed')", name="key_source"),
         CheckConstraint("status IN ('active', 'inactive', 'flagged', 'removed')", name="status"),
+        CheckConstraint("language IN ('en', 'fil')", name="language"),
         CheckConstraint(
             "jsonb_typeof(options) = 'array' AND jsonb_array_length(options) BETWEEN 2 AND 5",
             name="options",
@@ -136,6 +145,8 @@ class Question(Base):
     key: Mapped[str] = mapped_column(CHAR(1))
     key_source: Mapped[str] = mapped_column(Text, server_default=sql_text("'printed'"))
     explanation: Mapped[str | None] = mapped_column(Text)
+    # Language of the stem and options ('en' or 'fil'); the bank owns it.
+    language: Mapped[str] = mapped_column(Text, server_default=sql_text("'en'"))
     topic_hint: Mapped[str | None] = mapped_column(Text)
     stimulus_note: Mapped[str | None] = mapped_column(Text)
     flags: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=sql_text("'{}'"))

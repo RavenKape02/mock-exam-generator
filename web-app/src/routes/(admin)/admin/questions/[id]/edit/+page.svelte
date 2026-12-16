@@ -1,5 +1,9 @@
 <script lang="ts">
-	// A7 Edit question: loads the question, saves the edit to the API and returns to A4.
+	// A7 Edit question: loads the question, saves the edit to the API and returns to A4. The stem
+	// and the explanation show a live preview in the students' typography. With ?queue=missing
+	// (from the bank's "Write explanations") it walks the bank questions that still lack an
+	// explanation: "Save and next" and "Skip" open the next one in id order, within the same
+	// level and, when given, subject, topic, status and search (the bank list's filters).
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -13,13 +17,22 @@
 	import NativeSelect from '#lib/components/common/NativeSelect.svelte';
 	import * as RadioGroup from '#lib/components/ui/radio-group/index.js';
 	import { ApiError } from '#lib/api/client.js';
-	import { getQuestion, updateQuestion, type AdminQuestionDetail } from '#lib/api/admin.js';
+	import {
+		getQuestion,
+		listQuestions,
+		QUESTION_STATUSES,
+		updateQuestion,
+		type AdminQuestionDetail
+	} from '#lib/api/admin.js';
 	import { resource } from '#lib/api/resource.svelte.js';
-	import { SUBJECTS } from '#lib/data/subjects.js';
+	import { LEVEL_SUBJECTS, SUBJECTS } from '#lib/data/subjects.js';
 	import { topicsFor } from '#lib/data/topics.js';
-	import { LEVELS } from '#lib/data/levels.js';
+	import { LEVELS, LEVEL_ORDER } from '#lib/data/levels.js';
 	import { cn } from '#lib/utils.js';
 	import { OPTION_LABELS } from '#lib/components/admin/format.js';
+	import RichText from '#lib/components/exam/RichText.svelte';
+	import Explanation from '#lib/components/exam/Explanation.svelte';
+	import { questionLang } from '#lib/components/exam/exam.js';
 	import type { PageProps } from './$types';
 
 	let { params }: PageProps = $props();
@@ -52,6 +65,49 @@
 		q ? `${resolve(`admin/questions/${q.id}`)}${back}` : resolve('admin/bank')
 	);
 
+	// ---- Queue mode (?queue=missing&level=…[&subject=…[&topic=…]][&status=…][&q=…]) ----
+	// Values that do not fit are dropped; a missing level falls back to the question's own.
+	const queue = $derived.by(() => {
+		const params = page.url.searchParams;
+		if (params.get('queue') !== 'missing') return null;
+		const rawLevel = params.get('level');
+		const level = LEVEL_ORDER.find((l) => l === rawLevel) ?? q?.level;
+		if (!level) return null;
+		const rawSubject = params.get('subject');
+		const subject = LEVEL_SUBJECTS[level].find((s) => s === rawSubject);
+		const rawTopic = params.get('topic');
+		const topic = subject && rawTopic && rawTopic.length <= 100 ? rawTopic : undefined;
+		const rawStatus = params.get('status');
+		const status = QUESTION_STATUSES.find((s) => s === rawStatus);
+		const search = (params.get('q') ?? '').trim().slice(0, 200) || undefined;
+		return { level, subject, topic, status, search };
+	});
+	/** "k=v&k=v", built by hand: the reactivity lint rule refuses `new URLSearchParams` here. */
+	const queryOf = (pairs: [string, string | undefined][]) =>
+		pairs.flatMap(([k, v]) => (v ? [`${k}=${encodeURIComponent(v)}`] : [])).join('&');
+	const queueQuery = $derived(
+		queue
+			? queryOf([
+					['queue', 'missing'],
+					['level', queue.level],
+					['subject', queue.subject],
+					['topic', queue.topic],
+					['status', queue.status],
+					['q', queue.search]
+				])
+			: ''
+	);
+	// With none left, the bank list opens on the same filters and shows "No missing explanations".
+	const bankDoneHref = $derived(
+		`${resolve('admin/bank')}?${queryOf([
+			['explanation', 'missing'],
+			['level', queue?.level],
+			['subject', queue?.subject],
+			['status', queue?.status],
+			['q', queue?.search]
+		])}`
+	);
+
 	// ---- Checks before saving (the server checks again) ----
 	let tried = $state(false);
 	const filled = $derived(
@@ -76,16 +132,21 @@
 	});
 	const valid = $derived(!errors.stem && !errors.options && !errors.key);
 
-	let saving = $state(false);
+	/** What is running: a plain save, a save then the next question, or a skip */
+	let pending = $state<'save' | 'save-next' | 'skip' | null>(null);
 	let saveError = $state('');
+	/** The next-question lookup failed; `saved` when the edit itself went through */
+	let nextFailed = $state<{ saved: boolean } | null>(null);
+	/** The question whose heading takes focus once it loads (after Save and next or Skip) */
+	let focusFor: string | null = null;
 
-	async function save(event: SubmitEvent) {
-		event.preventDefault();
-		if (!q) return;
+	async function save(then: 'detail' | 'next') {
+		if (!q || pending) return;
 		tried = true;
 		saveError = '';
+		nextFailed = null;
 		if (!valid) return;
-		saving = true;
+		pending = then === 'next' ? 'save-next' : 'save';
 		try {
 			await updateQuestion(q.id, {
 				topic: form.topic,
@@ -96,16 +157,106 @@
 				key: form.key,
 				explanation: form.explanation.trim() ? form.explanation : null
 			});
-			// eslint-disable-next-line svelte/no-navigation-without-resolve -- detailHref is built with resolve()
-			await goto(detailHref);
 		} catch (error) {
 			saveError =
 				error instanceof ApiError
 					? error.message
 					: 'Something went wrong. Check your connection, then try again.';
-		} finally {
-			saving = false;
+			pending = null;
+			return;
 		}
+		if (then === 'next') {
+			await openNext(true);
+			return;
+		}
+		try {
+			// eslint-disable-next-line svelte/no-navigation-without-resolve -- detailHref is built with resolve()
+			await goto(detailHref);
+		} finally {
+			pending = null;
+		}
+	}
+
+	function onsubmit(event: SubmitEvent) {
+		event.preventDefault();
+		// Enter in a field lands here too: in queue mode "Save and next" is the submit button.
+		void save(queue ? 'next' : 'detail');
+	}
+
+	/**
+	 * The next bank question in the queue's set still missing an explanation after `current`,
+	 * wrapping once to the start.
+	 */
+	async function findNext(current: string): Promise<string | null> {
+		if (!queue) return null;
+		const base = {
+			source: 'bank',
+			level: queue.level,
+			subject: queue.subject,
+			topic: queue.topic,
+			status: queue.status,
+			q: queue.search,
+			explanation: false
+		} as const;
+		const after = await listQuestions({ ...base, after: current, limit: 1 });
+		if (after.items[0]) return after.items[0].id;
+		// Nothing after it: start again from the first, leaving out the current one (still missing
+		// when it was skipped).
+		const first = await listQuestions({ ...base, limit: 2 });
+		return first.items.find((item) => item.id !== current)?.id ?? null;
+	}
+
+	async function openNext(saved: boolean) {
+		if (!q) return;
+		pending = saved ? 'save-next' : 'skip';
+		nextFailed = null;
+		let next: string | null;
+		try {
+			next = await findNext(q.id);
+		} catch {
+			nextFailed = { saved };
+			pending = null;
+			return;
+		}
+		tried = false;
+		saveError = '';
+		try {
+			if (next) {
+				focusFor = next;
+				// The navigation resets scroll and focus first; the new question's heading takes focus
+				// once the question has loaded (focusHeading).
+				// eslint-disable-next-line svelte/no-navigation-without-resolve -- built with resolve()
+				await goto(`${resolve(`admin/questions/${next}/edit`)}?${queueQuery}`);
+			} else {
+				// eslint-disable-next-line svelte/no-navigation-without-resolve -- built with resolve()
+				await goto(bankDoneHref);
+			}
+		} finally {
+			pending = null;
+		}
+	}
+
+	function skip() {
+		if (pending) return;
+		saveError = '';
+		void openNext(false);
+	}
+
+	function retryNext() {
+		if (pending || !nextFailed) return;
+		void openNext(nextFailed.saved);
+	}
+
+	// After "Save and next" or "Skip", focus moves to the new question's page heading once it has
+	// rendered, so a screen reader starts from the top of the next question (PageHeader renders
+	// the h1).
+	function focusHeading(node: HTMLElement) {
+		if (!focusFor || q?.id !== focusFor) return;
+		focusFor = null;
+		const heading = node.querySelector('h1');
+		if (!heading) return;
+		heading.tabIndex = -1;
+		heading.focus();
 	}
 
 	const control = 'h-11 rounded-xl px-3.5 md:text-base';
@@ -160,15 +311,17 @@
 {:else}
 	<BackLink href={detailHref} label="Question {q.id}" />
 
-	<PageHeader
-		title="Edit question"
-		description="{q.id} · {SUBJECTS[q.subject].name} · {LEVELS[q.level].name} {q.source === 'pool'
-			? 'ready pool'
-			: 'bank'}"
-	/>
+	<div class="contents" {@attach focusHeading}>
+		<PageHeader
+			title="Edit question"
+			description="{q.id} · {SUBJECTS[q.subject].name} · {LEVELS[q.level].name} {q.source === 'pool'
+				? 'ready pool'
+				: 'bank'}{queue ? ' · Writing missing explanations' : ''}"
+		/>
+	</div>
 
 	<form
-		onsubmit={save}
+		{onsubmit}
 		class="card-surface reveal max-w-3xl p-[18px] md:p-6"
 		style="--i: 1"
 		aria-label="Edit question {q.id}"
@@ -201,6 +354,19 @@
 				{#if tried && errors.stem}
 					<Field.Error id="stem-error">{errors.stem}</Field.Error>
 				{/if}
+				<!-- Not a live region: reading out every keystroke is noise. Reached by its heading. -->
+				<section aria-labelledby="stem-preview" class="rounded-2xl border p-4">
+					<h2 id="stem-preview" class="mb-1.5 text-sm font-semibold">Preview</h2>
+					{#if form.stem.trim()}
+						<RichText
+							text={form.stem}
+							lang={questionLang(q)}
+							class="max-w-[68ch] text-[clamp(1rem,0.95rem+0.3vw,1.125rem)] leading-normal font-medium tracking-[-0.01em]"
+						/>
+					{:else}
+						<p class="text-sm text-muted-foreground">The question shows here as you type.</p>
+					{/if}
+				</section>
 			</Field.Field>
 
 			{#if q.figure}
@@ -227,7 +393,7 @@
 							<Field.Label
 								for="option-{label}"
 								class={cn(
-									'grid size-9 flex-none place-items-center rounded-full border-[1.5px] text-[13px] font-semibold',
+									'grid size-9 flex-none place-items-center rounded-full border-[1.5px] text-xs font-semibold',
 									form.key === label
 										? 'border-foreground bg-foreground text-background'
 										: 'border-input text-muted-foreground'
@@ -270,6 +436,16 @@
 						</Field.Label>
 					{/each}
 				</RadioGroup.Root>
+				<!-- Always present, so picking a new key reads the note out. While empty, -mt-3 takes
+				     back the set's gap; the note brings its own. -->
+				<div aria-live="polite" class="-mt-3">
+					{#if q && form.key !== q.key}
+						<Field.Description class="pt-3">
+							Changing the key re-grades every past answer to this question. Students' scores and
+							topic results update.
+						</Field.Description>
+					{/if}
+				</div>
 				{#if tried && errors.key}
 					<Field.Error>{errors.key}</Field.Error>
 				{/if}
@@ -282,6 +458,15 @@
 					bind:value={form.explanation}
 					placeholder="Why the key is correct. Students see this after the exam."
 					class={cn(area, 'min-h-28')}
+					aria-describedby="explanation-help"
+				/>
+				<Field.Description id="explanation-help"
+					>Use $…$ for math, **double stars** to underline. The preview shows the result.</Field.Description
+				>
+				<Explanation
+					text={form.explanation.trim() ? form.explanation : null}
+					title="Preview: what students see"
+					empty="Students will see “No explanation yet”."
 				/>
 			</Field.Field>
 		</Field.Group>
@@ -291,11 +476,64 @@
 				{saveError || 'Fix the marked fields, then save again.'}
 			</p>
 		{/if}
-		<div class="mt-7 flex flex-col-reverse gap-2 border-t pt-5 sm:flex-row sm:justify-end">
+		{#if nextFailed}
+			<div class="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2">
+				<p class="text-sm text-destructive" role="alert">
+					{nextFailed.saved
+						? 'Saved. We could not load the next question.'
+						: 'We could not load the next question.'}
+				</p>
+				<Button
+					type="button"
+					variant="outline"
+					class="h-11 rounded-full px-4 aria-disabled:opacity-50"
+					aria-disabled={pending ? true : undefined}
+					onclick={retryNext}
+				>
+					Try again
+				</Button>
+			</div>
+		{/if}
+		<!-- aria-disabled, not disabled, while busy: a disabled button drops keyboard focus -->
+		<div
+			class="mt-7 flex flex-col-reverse gap-2 border-t pt-5 sm:flex-row sm:flex-wrap sm:justify-end"
+		>
 			<Button variant="outline" href={detailHref} class="h-11 rounded-full px-5">Cancel</Button>
-			<Button type="submit" class="h-11 rounded-full px-6" disabled={saving}>
-				{saving ? 'Saving…' : 'Save changes'}
-			</Button>
+			{#if queue}
+				<Button
+					type="button"
+					variant="ghost"
+					class="h-11 rounded-full px-5 aria-disabled:opacity-50"
+					aria-disabled={pending ? true : undefined}
+					onclick={skip}
+				>
+					{pending === 'skip' ? 'Skipping…' : 'Skip'}
+				</Button>
+				<Button
+					type="button"
+					variant="outline"
+					class="h-11 rounded-full px-5 aria-disabled:opacity-50"
+					aria-disabled={pending ? true : undefined}
+					onclick={() => save('detail')}
+				>
+					{pending === 'save' ? 'Saving…' : 'Save changes'}
+				</Button>
+				<Button
+					type="submit"
+					class="h-11 rounded-full px-6 aria-disabled:opacity-50"
+					aria-disabled={pending ? true : undefined}
+				>
+					{pending === 'save-next' ? 'Saving…' : 'Save and next'}
+				</Button>
+			{:else}
+				<Button
+					type="submit"
+					class="h-11 rounded-full px-6 aria-disabled:opacity-50"
+					aria-disabled={pending ? true : undefined}
+				>
+					{pending === 'save' ? 'Saving…' : 'Save changes'}
+				</Button>
+			{/if}
 		</div>
 	</form>
 {/if}

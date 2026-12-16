@@ -22,9 +22,21 @@ def underline_bold(stem: str) -> str:
     return BOLD.sub(r"<u>\1</u>", stem)
 
 
+def blank_to_none(text: str | None) -> str | None:
+    """``None`` for a missing or whitespace-only string, else the string unchanged.
+
+    A blank explanation is stored as NULL, so "has an explanation" is simply
+    ``explanation IS NOT NULL`` everywhere (admin edits save blanks the same way).
+    """
+    if text is None or not text.strip():
+        return None
+    return text
+
+
 def normalize_files(files: Iterable[BankFile]) -> None:
     """Normalize every file in place."""
     for bank_file in files:
-        if bank_file.level == "college":
-            for question in bank_file.questions:
+        for question in bank_file.questions:
+            question.explanation = blank_to_none(question.explanation)
+            if bank_file.level == "college":
                 question.stem = underline_bold(question.stem)

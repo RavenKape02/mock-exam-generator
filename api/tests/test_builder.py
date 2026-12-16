@@ -198,6 +198,55 @@ def test_an_empty_subject_gets_nothing() -> None:
     assert result.targets == []
 
 
+# --- Topic practice -------------------------------------------------------------
+
+
+def test_a_topic_run_gives_its_topic_every_question() -> None:
+    result = build_subject(
+        pool(singles(1, 20) + singles(2, 20) + singles(3, 20)), 10, {}, Random(7), topic_id=2
+    )
+
+    assert result.count == 10
+    assert topic_counts(result) == {2: 10}
+    assert [(t.topic_id, t.count) for t in result.targets] == [(2, 10)]
+
+
+@pytest.mark.parametrize("seed", range(10))
+def test_a_topic_run_never_picks_other_topics_even_when_short(seed: int) -> None:
+    questions = [
+        *singles(1, 3),
+        *singles(1, 2, prefix="seen-", last_seen_at=seen(4)),
+        # A chain rooted in topic 1 with a step in topic 2, and the reverse.
+        q("root1", 1, sort_key=10),
+        q("step2", 2, sort_key=11, depends_on="root1"),
+        q("root2", 2, sort_key=12),
+        q("step1", 1, sort_key=13, depends_on="root2"),
+        # One passage shared by both topics.
+        q("pas1", 1, sort_key=20, passage_id="P"),
+        q("pas2", 2, sort_key=21, passage_id="P"),
+        *singles(2, 30),
+        *singles(2, 5, prefix="seen-", last_seen_at=seen(9)),
+    ]
+
+    result = build_subject(pool(questions), 20, {}, Random(seed), topic_id=1)
+
+    picked = {x.id for x in result.questions}
+    assert all(x.topic_id == 1 for x in result.questions)
+    # The 3 unseen singles, root1 alone, pas1, then the 2 seen ones as repeats;
+    # step1's parent is in topic 2, so it is left out with it.
+    assert picked == {"t1-00", "t1-01", "t1-02", "root1", "pas1", "seen-t1-00", "seen-t1-01"}
+    assert result.repeats == {"seen-t1-00", "seen-t1-01"}
+    assert result.short_by == 13
+    assert set(result.charged) == {1}
+
+
+def test_a_topic_with_no_servable_questions_gets_nothing() -> None:
+    result = build_subject(pool(singles(1, 10)), 10, {}, Random(7), topic_id=9)
+
+    assert result.count == 0
+    assert result.short_by == 10
+
+
 # --- Order and numbering -------------------------------------------------------
 
 

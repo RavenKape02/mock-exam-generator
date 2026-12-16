@@ -4,6 +4,14 @@ import { catalogLevel } from '#lib/api/catalog.svelte.js';
 import { SUBJECTS } from '#lib/data/subjects.js';
 import type { ExamLevel, PaperQuestion, Passage, SubjectSlug } from '#lib/types.js';
 
+/**
+ * The `lang` for a question's stem and options: `fil` for Filipino questions, else nothing, so
+ * English text keeps the page's language.
+ */
+export function questionLang(question: Pick<PaperQuestion, 'language'>): 'fil' | undefined {
+	return question.language === 'fil' ? 'fil' : undefined;
+}
+
 /** One numbered question. Take exam has paper questions; review has them with their keys. */
 export interface ExamItem<Q extends PaperQuestion = PaperQuestion> {
 	/** Position in the whole exam, from 0 */
@@ -232,6 +240,49 @@ export function parseText(raw: string): TextSegment[][] {
 			return out;
 		})
 		.filter((p) => p.length);
+}
+
+/**
+ * Bank text as one plain line, the way it reads on screen: no LaTeX, no `**` or `<u>`.
+ * Sub- and superscripts flatten into the line ("x^2" reads "x2").
+ */
+export function speechText(raw: string): string {
+	return parseText(raw)
+		.map((p) => p.map((s) => s.text).join(''))
+		.join(' ')
+		.replace(/\s+/g, ' ')
+		.trim();
+}
+
+/**
+ * A stem the API cut short (`services/text.snippet`, ending in "…") as one plain line. A cut can
+ * land inside `$…$`, so a `$` left open is closed before the LaTeX is cleaned.
+ */
+export function snippetText(raw: string): string {
+	// The "…" stays outside the cleaning, so a cut-off group can't swallow it.
+	const cut = raw.endsWith('…');
+	const body = cut ? raw.slice(0, -1) : raw;
+	const dollars = body.match(/(?<!\\)\$/g)?.length ?? 0;
+	const text = speechText(dollars % 2 ? body + '$' : body);
+	return cut ? `${text}…` : text;
+}
+
+/** Longest first sentence a fallback alt keeps before it is cut on a word. */
+const ALT_CHARS = 150;
+
+/**
+ * Alt text for a figure with none stored: the stem's first sentence names what the figure shows
+ * ("Figure: The chart below shows …"), cleaned like the visible stem.
+ */
+export function figureAlt(stem: string): string {
+	let first = speechText(stem).split(/(?<=[.?!])\s/)[0] ?? '';
+	if (!first) return 'Figure for this question';
+	if (first.length > ALT_CHARS) {
+		const cut = first.slice(0, ALT_CHARS);
+		const space = cut.lastIndexOf(' ');
+		first = `${(space > 0 ? cut.slice(0, space) : cut).trimEnd()}…`;
+	}
+	return `Figure: ${first}`;
 }
 
 /**

@@ -65,6 +65,8 @@ def first_question(change: Callable[[dict[str, Any]], Any]) -> Callable[[Any], A
             "figure file not found: missing.webp",
         ),
         (ENGLISH, lambda d: d["passages"][0].update(language="de"), "unknown language"),
+        (MATH, first_question(lambda q: q.update(language="tl")), "unknown language 'tl'"),
+        (SCIENCE, first_question(lambda q: q.update(language="EN")), "unknown language 'EN'"),
         (MATH, lambda d: d["topics"].append(d["topics"][0]), "listed twice"),
         (READING, lambda d: d["questions"][1].update(depends_on="c-rc-3"), "depends_on loop"),
         (MATH, lambda d: d["questions"][1].update(id="c-math-1"), "also in"),

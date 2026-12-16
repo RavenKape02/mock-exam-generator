@@ -29,12 +29,15 @@ class Overview(ApiModel):
 
     ``bankCounts`` counts active bank questions; ``poolCounts`` the ready pool
     (active generated questions plus active bank questions recorded as
-    fallbacks). Both list every subject of every level, with 0 when empty.
+    fallbacks). ``explainedCounts`` counts the active bank questions that have
+    an explanation. All three list every subject of every level, with 0 when
+    empty.
     ``runsDone`` counts finished runs that count for the experiment.
     ``openReports`` counts students' question reports nobody has closed yet.
     """
 
     bank_counts: LevelCounts
+    explained_counts: LevelCounts
     pool_counts: LevelCounts
     student_stats: StudentStats
     runs_planned: int

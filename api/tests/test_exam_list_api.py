@@ -145,6 +145,42 @@ def test_an_exam_with_the_timer_off_has_no_time_left(
     assert record["answered"] == 0
 
 
+def test_records_carry_time_allowed_time_used_and_whether_the_limit_held(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    math = seeded_subject(db_session, slug="math")
+    science = seeded_subject(db_session, slug="science")
+    held = done_exam(db_session, user, LATE_UTC - timedelta(days=1), ms_left=300_000)
+    switched_off = done_exam(
+        db_session, user, LATE_UTC - timedelta(days=2), ms_left=None, timer_interrupted=True
+    )
+    untimed = done_exam(db_session, user, LATE_UTC - timedelta(days=3), timed=False)
+    running = make_exam(db_session, user, created_at=LATE_UTC, ms_left=90_000)
+    for exam in (held, switched_off, untimed, running):
+        add_section(db_session, exam, math)  # 10 minutes each
+        add_section(db_session, exam, science, position=1)
+
+    items = get_exams(auth_client, tokens)["items"]
+
+    timing = [(i["minutes"], i["timed"], i["timedThroughout"], i["msUsed"]) for i in items]
+    assert timing == [
+        (20, True, True, None),  # in progress: nothing used yet
+        (20, True, True, 900_000),  # 20 minutes allowed, 5 left
+        (20, True, False, None),  # the timer was turned off part-way
+        (20, False, False, None),
+    ]
+
+
+def test_an_exam_without_sections_allows_no_minutes(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    done_exam(db_session, user, LATE_UTC, ms_left=0)
+
+    (record,) = get_exams(auth_client, tokens)["items"]
+
+    assert (record["minutes"], record["msUsed"]) == (0, 0)
+
+
 def test_filters_narrow_the_list(
     auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
 ) -> None:
@@ -164,6 +200,31 @@ def test_filters_narrow_the_list(
     assert ids(status="done", type="subject") == [str(one_subject.id)]
     assert ids(level="high_school") == [str(high_school.id)]
     assert ids(status="done", level="college", type="full") == [str(full.id)]
+
+
+def test_the_mode_filter_splits_mocks_from_practice(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User
+) -> None:
+    math = seeded_subject(db_session, slug="math")
+    mock = done_exam(db_session, user, LATE_UTC)
+    practice = done_exam(
+        db_session,
+        user,
+        LATE_UTC - timedelta(days=1),
+        type="subject",
+        subject_id=math.id,
+        mode="practice",
+        source="fresh",
+        timed=False,
+    )
+
+    def ids(**params: object) -> list[str]:
+        return [i["id"] for i in get_exams(auth_client, tokens, **params)["items"]]
+
+    assert ids() == [str(mock.id), str(practice.id)]
+    assert ids(mode="mock") == [str(mock.id)]
+    assert ids(mode="practice") == [str(practice.id)]
+    assert ids(mode="practice", type="full") == []
 
 
 def test_pages_follow_the_cursor_even_when_start_times_tie(
@@ -221,6 +282,7 @@ def test_a_cursor_round_trips(db_session: Session, user: User) -> None:
         {"status": "abandoned"},
         {"type": "mixed"},
         {"level": "upcat"},
+        {"mode": "drill"},
     ],
 )
 def test_bad_queries_are_422(

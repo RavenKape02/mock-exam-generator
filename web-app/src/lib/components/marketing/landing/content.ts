@@ -1,5 +1,6 @@
-// Every viewer-facing line on the landing page lives here, verbatim from
-// design/landing/design-package.md. Components wire these in and never paraphrase them.
+// Every viewer-facing line on the landing page lives here. Components wire these in and never
+// paraphrase them. Change a line only with the owner's approval, and only to say what the app does.
+// design/landing/design-package.md keeps the first wording, as history.
 //
 // EXAMS is the one switch for availability: to show a level as coming soon, set its `open` to
 // false. The hero label, the What's inside badges, the FAQ and the footer all follow it.
@@ -87,7 +88,7 @@ export const HERO_BANDS = [
 	{
 		range: [0.41, 0.58],
 		entrance: 'scatter',
-		title: "Every exam is new. Only questions you haven't seen yet."
+		title: "Every exam is new. Questions you haven't seen come first."
 	},
 	{
 		range: [0.62, 0.79],
@@ -106,7 +107,7 @@ export const HERO_SETTLE = {
 export const STATIC_HERO = {
 	label: EXAM_LABEL,
 	title: 'Free mock entrance exams.',
-	sub: "Nothing to buy. Nothing to ask your parents for. Every exam uses questions you haven't seen yet."
+	sub: "Nothing to buy. Nothing to ask your parents for. Each exam starts with questions you haven't seen."
 } as const;
 
 export const TRY_QUESTION = {
@@ -129,11 +130,11 @@ export const HOW_IT_WORKS = {
 		},
 		{
 			title: 'Check your mistakes.',
-			text: 'See your score for each subject and each topic. You know right away where you lost points.'
+			text: 'See your score for each subject and each topic, then retry the questions you got wrong.'
 		},
 		{
 			title: 'Take another.',
-			text: 'Your next exam gives you more questions from the topics you missed, and none you have seen before.'
+			text: 'Your next exam gives you more questions from the topics you missed, with new questions before any repeats.'
 		}
 	]
 } as const;
@@ -145,7 +146,7 @@ export const WHY_DIFFERENT = {
 	points: [
 		{
 			title: 'A new exam every time.',
-			text: "Each mock is built from questions you haven't answered yet. You can't memorise your way through it."
+			text: "Each mock uses questions you haven't answered before it repeats any. When you've done them all, it brings back the ones you saw longest ago."
 		},
 		{
 			title: 'It follows your weak topics.',
@@ -153,7 +154,7 @@ export const WHY_DIFFERENT = {
 		},
 		{
 			title: 'Checked questions.',
-			text: 'Questions come from a hand-checked bank, plus new ones that a second check has to pass first.'
+			text: 'Questions come from published reviewers, and each one was checked.'
 		},
 		{
 			title: 'Free, with no catch.',
@@ -189,7 +190,7 @@ export const FAQ = {
 		},
 		{
 			q: 'Will it teach me the lessons?',
-			a: 'No. It is the practice-test half of your review. Use it beside your books and notebooks to find what to study next.'
+			a: 'Not the lessons themselves. Practice mode shows the right answer after each question, with an explanation where we have one. Use it beside your books and notebooks to learn each topic.'
 		},
 		{
 			q: 'Do I need to download anything?',
@@ -197,7 +198,7 @@ export const FAQ = {
 		},
 		{
 			q: 'Where do the questions come from?',
-			a: 'From a question bank that people checked by hand, plus new questions that must pass a second check before you see them.'
+			a: 'From published reviewer books and free online reviewers, and each one was checked. Your answer review shows where each question comes from, and the terms of use list every source.'
 		},
 		{
 			q: 'What do you need from me?',
