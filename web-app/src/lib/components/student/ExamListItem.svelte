@@ -1,9 +1,8 @@
 <script lang="ts">
-	// One finished exam as a tappable row: score tile, title, date line, chevron. A practice gets a
-	// "Practice" badge after its title. Used for recent exams on the dashboard (S1) and as the phone
+	// One finished exam as a tappable row: score tile, title, date line, chevron. A practice says so
+	// in its title. Used for recent exams on the dashboard (S1) and as the phone
 	// layout of history (S4).
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { examScore, examTitle } from '#lib/data/exams.js';
 	import { SUBJECTS } from '#lib/data/subjects.js';
 	import type { ExamRecord } from '#lib/types.js';
@@ -33,13 +32,9 @@
 		{score.percent}%
 	</span>
 	<span class="flex min-w-0 flex-1 flex-col gap-0.5">
-		<span class="flex min-w-0 items-center gap-2">
-			<span class="truncate text-sm font-medium">{examTitle(exam)}</span>
-			{#if exam.mode === 'practice'}
-				<Badge variant="secondary" class="flex-none">Practice</Badge>
-			{/if}
-		</span>
-		<span class="truncate text-xs text-muted-foreground tabular">{examMeta(exam)}</span>
+		<!-- The subject or topic ends the title, so it wraps on a phone instead of being cut off -->
+		<span class="line-clamp-3 text-sm leading-snug font-medium">{examTitle(exam)}</span>
+		<span class="text-xs text-muted-foreground tabular">{examMeta(exam)}</span>
 		{#if showSubjects && exam.subjects.length > 1}
 			<span class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
 				{#each exam.subjects as s (s.slug)}

@@ -179,7 +179,7 @@
 				<Empty.Title>{emptyTitle}</Empty.Title>
 				<Empty.Description>
 					{status === 'open'
-						? 'When a student reports a question from their answer review, it shows up here.'
+						? 'When a student reports a question, it shows up here.'
 						: `Reports you ${status === 'resolved' ? 'resolve' : 'dismiss'} on a question's page show up here.`}
 				</Empty.Description>
 			</Empty.Header>

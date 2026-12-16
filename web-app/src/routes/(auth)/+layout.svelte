@@ -56,7 +56,7 @@
 				class="card-surface absolute inset-x-5 top-5 flex max-w-sm flex-col gap-1.5 p-5 lg:inset-x-8 lg:top-8 lg:p-6 [@media(max-height:31rem)]:hidden"
 			>
 				<p class="text-lg leading-snug font-semibold tracking-[-0.02em] text-balance lg:text-xl">
-					Practise like it's exam day.
+					Practice like it's exam day.
 				</p>
 				<p class="text-base leading-relaxed text-pretty text-muted-foreground">
 					Free college and high school entrance mock exams from a checked question bank. Each one

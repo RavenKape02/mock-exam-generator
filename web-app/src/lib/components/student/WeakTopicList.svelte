@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Weak topics as links: each row opens New exam set up to practise that one topic.
+	// Weak topics as links: each row opens New exam set up to practice that one topic.
 	// Used by the Results focus panel and the Progress "Weakest topics" panel. Put it inside a
 	// Panel (an @container): the trailing "Practice" word shows from 20rem of card width up.
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';

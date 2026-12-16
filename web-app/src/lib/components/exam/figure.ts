@@ -3,7 +3,7 @@ import type { FigureRef } from '#lib/types.js';
 
 /**
  * The tallest a figure is drawn, in rem: on phones and tablets, and on laptops. They mirror
- * QuestionStem's max-h classes: change both.
+ * the width classes of QuestionStem's picture: change both.
  */
 const MAX_HEIGHT = 24;
 const MAX_HEIGHT_LAPTOP = 20;
@@ -19,9 +19,8 @@ export function figureSrcset(figure: FigureRef): string | undefined {
  * width, its share of the tallest height, or the room in the question card (on phones the page,
  * card and figure padding take about 4.5rem; on laptops the answer sheet column too, 27rem).
  *
- * With a srcset the browser takes this as the picture's natural width, so it must never be less
- * than the drawn width: a wide strip would shrink. Nor more than the stored width: a small
- * picture would be blown up.
+ * The browser picks a copy by this, so it must never be less than the drawn width (QuestionStem
+ * sets that one): the picture would look soft.
  */
 export function figureSizes(figure: FigureRef): string | undefined {
 	if (!figure.variants.length) return undefined;

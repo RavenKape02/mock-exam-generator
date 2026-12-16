@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Rows of label + bar + percent. Bars grow one after another on load. A row with an `href`
-	// is a link to practise that topic: a hover fill, a trailing chevron and "Practice " read first.
+	// is a link to practice that topic: a hover fill, a trailing chevron and "Practice " read first.
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import { cn } from '#lib/utils.js';
 

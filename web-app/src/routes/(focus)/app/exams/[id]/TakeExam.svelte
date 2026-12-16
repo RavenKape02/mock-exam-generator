@@ -716,6 +716,9 @@
 			});
 			submitState = 'done';
 			networkFailure = false;
+			// The submit carried every answer, so "Not saved yet" no longer holds. The dialog says it
+			// went through: nothing more to announce.
+			saveState = lastSettled = 'saved';
 			// Graded: nothing is left to keep on this device (`closed` stops any further writes).
 			clearBackup(examId);
 			// The dashboard and new exam page read the usage and latest result from here.
@@ -791,7 +794,12 @@
 
 	// ---- Actions -------------------------------------------------------------------------
 	function go(index: number) {
-		if (index < 0 || index >= items.length || index === current) return;
+		if (index < 0 || index >= items.length) return;
+		if (index === current) {
+			// Picked on the answer sheet: the question is already behind it.
+			sheetOpen = false;
+			return;
+		}
 		// A move into a subject not yet started swaps the card (or the button that was pressed in
 		// it) for the subject intro. When focus was in the card or the bottom bar, or nowhere,
 		// it goes to the intro heading, so it never drops to the page and the subject is read
@@ -1150,7 +1158,7 @@
 		<div class="exam-bar mx-auto flex h-16 max-w-[1440px] items-center gap-2.5 px-4 lg:px-6">
 			<Logo size={34} />
 			<!-- With one subject there is no subject switcher in the middle, so the title fills the gap -->
-			<div class={cn('min-w-0 flex-1', sections.length > 1 && 'md:flex-none')}>
+			<div class={cn('min-w-0 flex-1', sections.length > 1 && 'md:flex-initial')}>
 				<p class="truncate text-sm font-semibold tracking-[-0.01em]">{title}</p>
 				<p class="truncate text-xs text-muted-foreground">
 					{section.name}{practice ? ' · Practice' : ''}
@@ -1296,9 +1304,13 @@
 								bind:value={view}
 							/>
 						</div>
+						<!-- In the tab order because a long passage scrolls inside this panel: Safari doesn't
+						     let the keyboard scroll it otherwise. -->
+						<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 						<section
+							tabindex="0"
 							class={cn(
-								'exam-passage card-surface p-5 sm:p-6 md:sticky md:top-20 md:max-h-[calc(100dvh-10.5rem)] md:overflow-y-auto lg:static lg:h-full lg:max-h-none',
+								'exam-passage card-surface p-5 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-6 md:sticky md:top-20 md:max-h-[calc(100dvh-10.5rem)] md:overflow-y-auto lg:static lg:h-full lg:max-h-none',
 								view !== 'passage' && 'max-md:hidden'
 							)}
 							aria-label="Reading passage"
@@ -1636,7 +1648,9 @@
 	{announcement}
 	title={practice ? 'Finish practice?' : 'Submit your exam?'}
 	description={practice
-		? `You checked ${checks.size} of ${items.length}. Answers you didn't check are graded as they are, and blanks count as not answered.`
+		? checks.size === items.length
+			? 'You checked every question.'
+			: `You checked ${checks.size} of ${items.length}. Answers you didn't check are graded as they are, and blanks count as not answered.`
 		: unanswered
 			? `You have ${unanswered} unanswered question${unanswered === 1 ? '' : 's'}. Once you submit, you can't change your answers.`
 			: "You answered every question. Once you submit, you can't change your answers."}

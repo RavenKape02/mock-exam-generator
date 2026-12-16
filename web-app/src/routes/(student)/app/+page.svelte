@@ -360,7 +360,7 @@
 				{#snippet action()}
 					<a href={resolve('app/exams')} class={cardLink}>See all</a>
 				{/snippet}
-				<ul class="-mx-2 grid gap-x-4 @3xl:grid-cols-2">
+				<ul class="-mx-2 grid grid-cols-1 gap-x-4 @3xl:grid-cols-2">
 					{#each recent as e (e.id)}
 						<li>
 							<ExamListItem exam={e} href={resolve(`app/exams/${e.id}/results`)} />

@@ -49,6 +49,8 @@
 	let { action, ontoken }: Props = $props();
 
 	let failed = $state(false);
+	/** The compact widget is 140px tall, the usual one 65px: its place is kept while it loads */
+	let tall = $state(false);
 	/** Bumped by "try again" to render the widget afresh */
 	let attempt = $state(0);
 	let current: { api: TurnstileApi; id: string } | undefined;
@@ -63,6 +65,10 @@
 		void attempt;
 		let gone = false;
 		failed = false;
+		// 'flexible' is never narrower than 300px, which runs out of the card on a 320px phone and in
+		// the narrow summary column of a small laptop. (At 360px it is 4px over, inside the padding.)
+		const compact = box.clientWidth < 290;
+		tall = compact;
 		Promise.all([loadTurnstile(), getTurnstileSiteKey()]).then(
 			([api, sitekey]) => {
 				if (gone) return;
@@ -70,7 +76,7 @@
 					sitekey,
 					action,
 					theme: theme.current,
-					size: 'flexible',
+					size: compact ? 'compact' : 'flexible',
 					language: 'en',
 					callback: (token: string) => ontoken(token),
 					'expired-callback': () => ontoken(null),
@@ -94,7 +100,7 @@
 	}
 </script>
 
-<div class="flex min-h-[65px] flex-col gap-2">
+<div class={['flex flex-col gap-2', tall ? 'min-h-[140px]' : 'min-h-[65px]']}>
 	<div {@attach widget} class="w-full"></div>
 	{#if failed}
 		<p class="text-xs leading-relaxed text-danger" role="alert">

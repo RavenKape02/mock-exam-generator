@@ -260,7 +260,7 @@
 				to build each mock exam with questions you have not seen first, and more questions on your
 				weak topics
 			</li>
-			<li>to let you practise one subject or topic, and retry questions you got wrong</li>
+			<li>to let you practice one subject or topic, and retry questions you got wrong</li>
 			<li>to save your place during an exam, grade it, and show your results and progress</li>
 			<li>to apply the daily question limit and the one-exam-at-a-time rule</li>
 			<li>

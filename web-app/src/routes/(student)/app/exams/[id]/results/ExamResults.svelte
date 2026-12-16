@@ -36,7 +36,7 @@
 	const answered = $derived(Math.max(exam.answered ?? score.total, score.correct));
 	const wrong = $derived(answered - score.correct);
 	const blank = $derived(Math.max(score.total - answered, 0));
-	/** Wrong and blank together: what "Retry mistakes" practises again */
+	/** Wrong and blank together: what "Retry mistakes" practices again */
 	const mistakes = $derived(score.total - score.correct);
 
 	/** The exam of the same kind just before this one, to show the change. */

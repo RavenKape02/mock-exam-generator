@@ -75,8 +75,10 @@
 		     phone it would hide the end of a short, wide figure. -->
 		<div class="flex w-fit max-w-full flex-wrap items-end gap-2">
 			<figure class="w-fit max-w-full overflow-hidden rounded-xl border border-border bg-white p-2">
-				<!-- Width and height are the stored pixel size, so the image keeps its space while it loads.
-				     The max-h classes are mirrored in figure.ts (MAX_HEIGHT), which sizes the srcset. -->
+				<!-- The drawn width is worked out from the stored size, never left to the file: with an auto
+				     width the picture is 0x0 until it loads, then pushes the answers down under the
+				     student's finger. It is the stored width, or less where the tallest height (50dvh or
+				     24rem; on laptops 30dvh or 20rem, as in figure.ts MAX_HEIGHT) is reached first. -->
 				<!-- Tapping the picture is a shortcut for mouse and touch: it stays an image, read as part
 				     of the question, and the button beside it does the same for everyone. -->
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
@@ -90,7 +92,8 @@
 					loading={priority ? undefined : 'lazy'}
 					fetchpriority={priority ? 'high' : undefined}
 					{alt}
-					class="h-auto max-h-[min(50dvh,24rem)] w-auto max-w-full cursor-zoom-in object-contain lg:max-h-[min(30dvh,20rem)]"
+					style="--fig-w: {figure.width}px; --fig-ratio: {figure.width / figure.height}"
+					class="h-auto w-[min(var(--fig-w),50dvh*var(--fig-ratio),24rem*var(--fig-ratio))] max-w-full cursor-zoom-in lg:w-[min(var(--fig-w),30dvh*var(--fig-ratio),20rem*var(--fig-ratio))]"
 					onclick={openZoom}
 				/>
 			</figure>

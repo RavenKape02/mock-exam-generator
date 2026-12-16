@@ -88,7 +88,7 @@
 	</button>
 	<p class="px-3 pb-2 text-xs text-muted-foreground">
 		{on
-			? 'The clock counts down, and the exam submits itself at 0:00. Turn it off to practise with no time limit.'
-			: "No time limit, and the exam won't submit by itself. Turn it on to practise under exam time."}
+			? 'The clock counts down, and the exam submits itself at 0:00. Turn it off to practice with no time limit.'
+			: "No time limit, and the exam won't submit by itself. Turn it on to practice under exam time."}
 	</p>
 </div>

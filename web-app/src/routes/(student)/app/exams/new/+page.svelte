@@ -223,7 +223,7 @@
 	);
 
 	// Practice has 10, 20 or 30 questions: a bigger count becomes 30 and comes back for a mock,
-	// unless the student picks another count while practising.
+	// unless the student picks another count while practicing.
 	function pickMode(next: ExamMode) {
 		if (next === 'practice') {
 			mockCount = count > PRACTICE_MAX ? count : null;
@@ -338,8 +338,8 @@
 			const repeating = shown.subjects.filter((s) => s.repeats > 0).map((s) => subjectName(s.slug));
 			lines.push(
 				several
-					? `You've already answered most of our ${listNames(repeating)} questions. This exam repeats ${num(shown.repeats)} of them, starting with the ones you saw longest ago.`
-					: `You've answered most of the ${topicInfo?.name ?? repeating[0]} questions we have. ${num(shown.repeats)} of these ${num(shown.total)} are repeats, starting with the ones you saw longest ago.`
+					? `You've already seen most of our ${listNames(repeating)} questions. This exam repeats ${num(shown.repeats)} of them, starting with the ones you saw longest ago.`
+					: `You've already seen most of the ${topicInfo?.name ?? repeating[0]} questions we have. ${num(shown.repeats)} of these ${num(shown.total)} are repeats, starting with the ones you saw longest ago.`
 			);
 		}
 		for (const s of shown.subjects.filter((s) => s.shortBy > 0)) {
@@ -399,6 +399,14 @@
 	let token = $state<string | null>(null);
 	let starting = $state(false);
 	let startError = $state('');
+	const CHECK_PENDING =
+		'The bot check is not done yet. If it shows a box, tick it. Then press Start again.';
+
+	function setToken(value: string | null) {
+		token = value;
+		// The check went through: stop asking for it.
+		if (value && startError === CHECK_PENDING) startError = '';
+	}
 
 	const blocker = $derived(
 		!ready
@@ -420,7 +428,7 @@
 	async function start() {
 		startError = '';
 		if (!token) {
-			startError = 'The bot check is still running. Wait for it to finish, then press Start again.';
+			startError = CHECK_PENDING;
 			return;
 		}
 		starting = true;
@@ -850,8 +858,9 @@
 					</dd>
 					<dt class="text-muted-foreground">Questions</dt>
 					<dd class="text-right font-medium tabular">
-						{num(total)}{#if mistakesRun && shown?.mistakes && total < shown.mistakes}
-							<span class="font-normal text-muted-foreground">
+						{num(total)}{#if mistakesRun && shown?.mistakes && total < shown.mistakes}&nbsp;<span
+								class="font-normal text-muted-foreground"
+							>
 								of {num(shown.mistakes)} mistakes</span
 							>{/if}
 					</dd>
@@ -984,7 +993,7 @@
 
 			<!-- Cloudflare Turnstile: the server checks its token before it builds the exam -->
 			<div class="mt-5">
-				<TurnstileCheck bind:this={check} action="start-exam" ontoken={(t) => (token = t)} />
+				<TurnstileCheck bind:this={check} action="start-exam" ontoken={setToken} />
 			</div>
 
 			<div class="mt-5 flex flex-col gap-2">

@@ -168,12 +168,14 @@
 		<AccountMenu {variant} placement="bar" />
 	</header>
 
+	<!-- relative: hidden (sr-only) text inside is absolutely positioned, and must scroll with <main>,
+	     not stretch the document -->
 	<main
 		id="main"
 		tabindex="-1"
 		bind:this={mainEl}
 		{@attach smoothMain}
-		class="mx-auto w-full max-w-[1440px] px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] outline-none md:min-w-0 md:flex-1 md:overflow-x-hidden md:overflow-y-auto md:px-0.5 md:pt-0.5 md:pb-7 print:max-w-none print:overflow-visible print:p-0"
+		class="relative mx-auto w-full max-w-[1440px] px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] outline-none md:min-w-0 md:flex-1 md:overflow-x-hidden md:overflow-y-auto md:px-0.5 md:pt-0.5 md:pb-7 print:max-w-none print:overflow-visible print:p-0"
 	>
 		<!-- flow-root keeps the page's top margin inside, as AuthGate's flex skeleton does: otherwise
 		     it collapses through <main> on phones and moves it 8px when the page replaces the gate. -->

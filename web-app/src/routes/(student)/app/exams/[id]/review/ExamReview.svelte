@@ -456,7 +456,7 @@
 				</div>
 				<Button
 					variant="secondary"
-					class="h-11 rounded-full px-4 lg:hidden"
+					class="h-11 rounded-full px-4 max-sm:w-11 max-sm:px-0! lg:hidden"
 					onclick={() => {
 						sheetOpen = true;
 						sheetUsed = true;

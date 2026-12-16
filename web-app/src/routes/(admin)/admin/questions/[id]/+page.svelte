@@ -199,7 +199,7 @@
 			<div class="h-9 w-64 max-w-[85%] rounded-lg bg-muted motion-safe:animate-pulse"></div>
 			<div class="h-4 w-80 max-w-[90%] rounded bg-muted motion-safe:animate-pulse"></div>
 		</div>
-		<div class="grid items-start gap-3.5 lg:grid-cols-12" aria-hidden="true">
+		<div class="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-12" aria-hidden="true">
 			<div class="card-surface flex flex-col gap-5 p-[18px] md:p-6 lg:col-span-8">
 				<div class="flex items-center gap-3">
 					<div class="size-9 rounded-xl bg-muted motion-safe:animate-pulse"></div>
@@ -284,7 +284,7 @@
 		</div>
 	{/if}
 
-	<div class="grid items-start gap-3.5 lg:grid-cols-12">
+	<div class="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-12">
 		<article
 			class="card-surface reveal flex flex-col gap-5 p-[18px] md:p-6 lg:col-span-8"
 			style="--i: 1"
