@@ -102,7 +102,7 @@ export interface ExportLearnAnswer {
 	/** Lesson steps only, else null */
 	lessonId: string | null;
 	stepId: string | null;
-	/** null for a lesson step */
+	/** null for a lesson step, and while the question is in the open exam */
 	chosen: string | null;
 	correct: boolean;
 	answeredAt: string;
