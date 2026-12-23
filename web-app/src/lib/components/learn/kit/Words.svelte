@@ -2,6 +2,7 @@
 	// Lesson text in one line of flow: the bank's markup, with Filipino words read as Filipino. A short
 	// formula moves to the next line as one piece, which RichText does not do.
 	import { parseText, type TextSegment } from '#lib/components/exam/exam.js';
+	import Sup from '#lib/components/exam/Sup.svelte';
 	import type { Txt } from '#lib/learn/types.js';
 	import { withFormulas } from './formulas.js';
 
@@ -24,8 +25,9 @@
 
 {#snippet written(list: TextSegment[])}
 	{#each list as seg, i (i)}
-		{#if seg.sub}<sub>{seg.text}</sub>{:else if seg.sup}<sup>{seg.text}</sup
-			>{:else if seg.underline}<u class="decoration-brand decoration-2 underline-offset-[0.22em]"
+		{#if seg.sub}<sub>{seg.text}</sub>{:else if seg.sup}<Sup
+				text={seg.text}
+			/>{:else if seg.underline}<u class="decoration-brand decoration-2 underline-offset-[0.22em]"
 				>{seg.text}</u
 			>{:else}{seg.text}{/if}
 	{/each}

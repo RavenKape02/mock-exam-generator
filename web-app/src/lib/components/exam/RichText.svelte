@@ -3,6 +3,7 @@
 	// superscripts, and tables.
 	import { cn } from '#lib/utils.js';
 	import { parseText, type TextSegment } from './exam.js';
+	import Sup from './Sup.svelte';
 
 	interface Props {
 		text: string;
@@ -26,8 +27,9 @@
 
 {#snippet segments(list: TextSegment[])}
 	{#each list as seg, i (i)}
-		{#if seg.sub}<sub>{seg.text}</sub>{:else if seg.sup}<sup>{seg.text}</sup
-			>{:else if seg.underline}<u class="decoration-brand decoration-2 underline-offset-[0.22em]"
+		{#if seg.sub}<sub>{seg.text}</sub>{:else if seg.sup}<Sup
+				text={seg.text}
+			/>{:else if seg.underline}<u class="decoration-brand decoration-2 underline-offset-[0.22em]"
 				>{seg.text}</u
 			>{:else}{seg.text}{/if}
 	{/each}
