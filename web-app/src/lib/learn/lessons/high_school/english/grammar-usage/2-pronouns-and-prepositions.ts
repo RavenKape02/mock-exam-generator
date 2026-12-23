@@ -79,7 +79,7 @@ export default {
 			type: 'card',
 			title: 'At, on, in: small to large',
 			body: [
-				'For time, think of size. Use “at” for one point on the clock, “on” for a day or a date, and “in” for a longer time, such as a month or a year.',
+				'For time, think of size. Use “at” for one point on the clock, “on” for a day or a date, and “in” for a longer time. Learn these by heart: in the morning, in the afternoon, at night.',
 				'Places are often the same. Use “at” for a point, “on” for a surface or a street, and “in” for a space, a town or a country.'
 			],
 			board: ['at 6 o’clock, at the gate', 'on Monday, on the table', 'in June, in Davao']
@@ -109,7 +109,7 @@ export default {
 				'My cousin and I go to the farm in May.',
 				'Uncle Ben meets us at the terminal.',
 				'He is proud of my cousin and I.',
-				'We go home on the last Sunday.'
+				'We go home on Sunday afternoon.'
 			],
 			answer: 2,
 			fix: 'He is proud of my cousin and me.',
