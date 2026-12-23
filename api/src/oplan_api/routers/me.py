@@ -31,6 +31,9 @@ router = APIRouter(tags=["me"])
 # needs to outlive them; older ones are dropped on the next deletion.
 TOMBSTONE_TTL = timedelta(days=1)
 
+# How far ahead an exam date can be: two years.
+MAX_EXAM_DATE = timedelta(days=730)
+
 STUDY_ACCOUNT_MESSAGE = (
     "Study accounts can't be deleted here. "
     "Email privacy@oplanaral.tech to leave the study and delete it."
@@ -39,7 +42,10 @@ STUDY_ACCOUNT_MESSAGE = (
 
 def settings_of(user: User) -> UserSettings:
     return UserSettings(
-        default_count=user.default_count, timer_on_by_default=user.timer_on_by_default
+        default_count=user.default_count,
+        timer_on_by_default=user.timer_on_by_default,
+        exam_date=user.exam_date,
+        buzz=user.buzz,
     )
 
 
@@ -68,8 +74,14 @@ def read_me(user: CurrentUser, db: DbSession, settings: AppSettings) -> Me:
 
 
 @router.patch("/me/settings", dependencies=[WriteRateLimit])
-def update_settings(changes: SettingsPatch, user: CurrentUser, db: DbSession) -> UserSettings:
-    """Change the default question count and/or whether the timer starts on."""
+def update_settings(
+    changes: SettingsPatch, user: CurrentUser, db: DbSession, settings: AppSettings
+) -> UserSettings:
+    """Change the new-exam defaults, the exam date or the vibration. Only what is sent changes."""
+    if changes.exam_date is not None:
+        today = local_day(utc_now(), settings.tz)
+        if not today <= changes.exam_date <= today + MAX_EXAM_DATE:
+            raise AppError(422, "validation", "Pick a date from today to two years from now.")
     for name in changes.model_fields_set:
         setattr(user, name, getattr(changes, name))
     db.commit()

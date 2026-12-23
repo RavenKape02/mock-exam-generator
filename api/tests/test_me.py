@@ -1,5 +1,5 @@
 from collections.abc import Callable, Iterator
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from typing import get_args
 
 import httpx
@@ -42,6 +42,12 @@ from tests.tokens import TokenFactory
 
 ADMIN_ID = "user_admin1"
 FAKE_SECRET = "made-up-clerk-secret"
+DEFAULT_SETTINGS = {
+    "defaultCount": 60,
+    "timerOnByDefault": True,
+    "examDate": None,
+    "buzz": True,
+}
 
 
 @pytest.fixture
@@ -70,7 +76,7 @@ def test_me_for_a_new_student(auth_client: TestClient, tokens: TokenFactory) -> 
     body = response.json()
     assert body["role"] == "student"
     assert body["isTestAccount"] is False
-    assert body["settings"] == {"defaultCount": 60, "timerOnByDefault": True}
+    assert body["settings"] == DEFAULT_SETTINGS
     assert body["examCount"] == 0
     usage = body["usage"]
     assert usage["usedToday"] == 0
@@ -114,39 +120,61 @@ def test_question_count_choices_match_the_database() -> None:
     assert get_args(QuestionCount) == QUESTION_COUNTS
 
 
-def test_patch_settings_changes_both_fields(
+def test_patch_settings_changes_every_field(
     auth_client: TestClient, tokens: TokenFactory, db_session: Session
 ) -> None:
+    exam_date = today() + timedelta(days=60)
+    changes = {
+        "defaultCount": 20,
+        "timerOnByDefault": False,
+        "examDate": exam_date.isoformat(),
+        "buzz": False,
+    }
+
     response = auth_client.patch(
         "/api/me/settings",
         headers=tokens.headers("user_set1"),
-        json={"defaultCount": 20, "timerOnByDefault": False},
+        json=changes,
     )
 
     assert response.status_code == 200
-    assert response.json() == {"defaultCount": 20, "timerOnByDefault": False}
+    assert response.json() == changes
     user = db_session.get(User, "user_set1", populate_existing=True)
     assert user is not None
     assert (user.default_count, user.timer_on_by_default) == (20, False)
+    assert (user.exam_date, user.buzz) == (exam_date, False)
 
 
 def test_patch_settings_leaves_unsent_fields_alone(
     auth_client: TestClient, tokens: TokenFactory, db_session: Session
 ) -> None:
-    make_user(db_session, clerk_id="user_set2", default_count=30, timer_on_by_default=False)
+    exam_date = today() + timedelta(days=60)
+    make_user(
+        db_session,
+        clerk_id="user_set2",
+        default_count=30,
+        timer_on_by_default=False,
+        exam_date=exam_date,
+        buzz=False,
+    )
 
     response = auth_client.patch(
         "/api/me/settings", headers=tokens.headers("user_set2"), json={"defaultCount": 50}
     )
 
-    assert response.json() == {"defaultCount": 50, "timerOnByDefault": False}
+    assert response.json() == {
+        "defaultCount": 50,
+        "timerOnByDefault": False,
+        "examDate": exam_date.isoformat(),
+        "buzz": False,
+    }
 
 
 def test_an_empty_patch_changes_nothing(auth_client: TestClient, tokens: TokenFactory) -> None:
     response = auth_client.patch("/api/me/settings", headers=tokens.headers("user_set3"), json={})
 
     assert response.status_code == 200
-    assert response.json() == {"defaultCount": 60, "timerOnByDefault": True}
+    assert response.json() == DEFAULT_SETTINGS
 
 
 @pytest.mark.parametrize(
@@ -158,6 +186,10 @@ def test_an_empty_patch_changes_nothing(auth_client: TestClient, tokens: TokenFa
         {"timerOnByDefault": None},
         {"timerOnByDefault": "yes"},
         {"timerOnByDefault": 1},
+        {"buzz": None},
+        {"buzz": "yes"},
+        {"examDate": "soon"},
+        {"examDate": "2027-02-30"},
         {"theme": "dark"},
     ],
 )
@@ -166,6 +198,77 @@ def test_bad_settings_are_422(auth_client: TestClient, tokens: TokenFactory, bod
 
     assert response.status_code == 422
     assert response.json()["code"] == "validation"
+
+
+def patch_exam_date(client: TestClient, tokens: TokenFactory, value: str | None) -> httpx.Response:
+    return client.patch(
+        "/api/me/settings", headers=tokens.headers("user_set5"), json={"examDate": value}
+    )
+
+
+@pytest.mark.parametrize("days", [0, 730])
+def test_the_exam_date_can_be_set_and_cleared(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, days: int
+) -> None:
+    value = (today() + timedelta(days=days)).isoformat()
+
+    response = patch_exam_date(auth_client, tokens, value)
+
+    assert response.status_code == 200
+    assert response.json() == {**DEFAULT_SETTINGS, "examDate": value}
+    me = auth_client.get("/api/me", headers=tokens.headers("user_set5")).json()
+    assert me["settings"]["examDate"] == value
+
+    assert patch_exam_date(auth_client, tokens, None).json() == DEFAULT_SETTINGS
+    user = db_session.get(User, "user_set5", populate_existing=True)
+    assert user is not None
+    assert user.exam_date is None
+
+
+@pytest.mark.parametrize("days", [-1, 731])
+def test_an_exam_date_out_of_range_changes_nothing(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, days: int
+) -> None:
+    make_user(db_session, clerk_id="user_set5")
+
+    response = auth_client.patch(
+        "/api/me/settings",
+        headers=tokens.headers("user_set5"),
+        json={"examDate": (today() + timedelta(days=days)).isoformat(), "buzz": False},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "validation"
+    assert response.json()["message"] == "Pick a date from today to two years from now."
+    user = db_session.get(User, "user_set5", populate_existing=True)
+    assert user is not None
+    assert (user.exam_date, user.buzz) == (None, True)
+
+
+def test_the_first_exam_date_allowed_is_today_in_manila(
+    auth_client: TestClient, tokens: TokenFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 17:30 UTC on the 14th is already the 15th in Manila.
+    monkeypatch.setattr(
+        "oplan_api.routers.me.utc_now", lambda: datetime(2026, 12, 14, 17, 30, tzinfo=UTC)
+    )
+
+    assert patch_exam_date(auth_client, tokens, "2026-12-14").status_code == 422
+    assert patch_exam_date(auth_client, tokens, "2026-12-15").status_code == 200
+
+
+def test_a_past_exam_date_does_not_block_other_settings(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session
+) -> None:
+    past = today() - timedelta(days=5)
+    make_user(db_session, clerk_id="user_set6", exam_date=past)
+
+    response = auth_client.patch(
+        "/api/me/settings", headers=tokens.headers("user_set6"), json={"buzz": False}
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {**DEFAULT_SETTINGS, "examDate": past.isoformat(), "buzz": False}
 
 
 def test_patch_settings_needs_a_token(auth_client: TestClient) -> None:

@@ -137,7 +137,12 @@ def test_a_new_student_gets_an_empty_file(auth_client: TestClient, tokens: Token
     body = export(auth_client, tokens).json()
 
     assert set(body) == TOP_KEYS
-    assert body["account"]["settings"] == {"defaultCount": 60, "timerOnByDefault": True}
+    assert body["account"]["settings"] == {
+        "defaultCount": 60,
+        "timerOnByDefault": True,
+        "examDate": None,
+        "buzz": True,
+    }
     assert body["account"]["isTestAccount"] is False
     assert body["account"]["createdAt"]
     assert body["account"]["lastActiveAt"]
