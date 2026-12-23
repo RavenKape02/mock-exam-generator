@@ -126,7 +126,7 @@ export default {
 			id: 'sort-clues',
 			type: 'sort',
 			title: 'What kind of clue is it?',
-			hint: 'Look for the small words: “or”, “that is”, “but”, “not” and “so”.',
+			hint: 'Look for the small words: “or”, “that is”, “but”, “while” and “so”.',
 			groups: ['Same meaning', 'Opposite', 'Result'],
 			items: [
 				{ text: 'The rope was **taut**, or pulled tight.', group: 0 },
@@ -134,9 +134,9 @@ export default {
 				{ text: 'Quiz 1 was easy, but quiz 2 was **arduous**.', group: 1 },
 				{ text: 'He was **drowsy**, so he lay down.', group: 2 },
 				{ text: 'Bats are **nocturnal**, that is, active at night.', group: 0 },
-				{ text: 'Her answer was **vague**, not clear.', group: 1 }
+				{ text: 'Lea is shy, while her boss is **gregarious**.', group: 1 }
 			],
-			why: '“Or” and “that is” give the meaning. “But” and “not” point to the opposite: arduous is very hard, and vague is unclear. “So” shows what the word led to.'
+			why: '“Or” and “that is” give the meaning. “But” and “while” point to the opposite: arduous is very hard, and gregarious is outgoing. “So” shows what the word led to.'
 		},
 		{
 			id: 'tap-obsolete',
