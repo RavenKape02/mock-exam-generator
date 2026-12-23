@@ -310,13 +310,16 @@
 				<Field.Set>
 					<Field.Legend variant="label">{COUNT_LABEL}</Field.Legend>
 					<Field.Description>{COUNT_HELP}</Field.Description>
-					<Segmented
-						label="Default questions per subject"
-						bind:value={() => settings.defaultCount, (v) => save({ defaultCount: v })}
-						stretch
-						class="max-w-md"
-						options={QUESTION_COUNTS.map((n) => ({ value: n, label: String(n) }))}
-					/>
+					<!-- With large text the counts scroll sideways in their own row, not the page. -->
+					<div class="-m-1 overflow-x-auto p-1">
+						<Segmented
+							label="Default questions per subject"
+							bind:value={() => settings.defaultCount, (v) => save({ defaultCount: v })}
+							stretch
+							class="max-w-md min-w-max"
+							options={QUESTION_COUNTS.map((n) => ({ value: n, label: String(n) }))}
+						/>
+					</div>
 				</Field.Set>
 				<Field.Separator />
 				<Field.Field orientation="horizontal">
