@@ -58,7 +58,14 @@
 	let fileFailures = $state(0);
 
 	const title = $derived(titleOf(request));
-	const exitHref = resolve('app/learn');
+	/** Learn, on this run's level and subject. A review mixes subjects. */
+	const exitHref = $derived.by(() => {
+		let query = `level=${request.level}`;
+		if (request.kind === 'quick5') query += `&subject=${request.subject}`;
+		// A lesson's id is its level, subject, topic and name.
+		if (request.kind === 'lesson') query += `&subject=${request.lesson.id.split('/')[1]}`;
+		return `${resolve('app/learn')}?${query}`;
+	});
 	let userId = '';
 	/** The student went to another page. */
 	let gone = false;

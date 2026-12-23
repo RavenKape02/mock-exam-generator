@@ -23,7 +23,7 @@
 
 	let { data }: PageProps = $props();
 
-	// The level and subject are in the address, so the browser's Back from a lesson finds them again.
+	// The level and subject are in the address, so Back and the way out of a lesson find them again.
 	const asked = page.url.searchParams.get('level');
 	const known = LEVEL_ORDER.find((slug) => slug === asked);
 	if (known) studyLevel.current = known;
