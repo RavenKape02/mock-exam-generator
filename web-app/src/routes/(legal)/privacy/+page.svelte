@@ -1,9 +1,9 @@
 <!--
 	Privacy policy. Every statement here is checked against the code (api/src/oplan_api models,
 	routers/me.py, services/my_data.py, services/reports.py, services/seen.py, services/admin/,
-	services/turnstile.py, services/learn/, security_headers.py; web-app lib/state for browser storage). Change the
-	copy when the code changes what is collected, kept or deleted; api/tests/test_legal_pages.py
-	fails when a new table or browser storage key is missing here. The research section, the study's
+	services/turnstile.py, services/learn/, security_headers.py; web-app lib/state for browser
+	storage). Change the copy when the code changes what is collected, kept or deleted;
+	api/tests/test_legal_pages.py fails when a new table or browser storage key is missing here. The research section, the study's
 	parent-consent wording and the 7 days for study accounts are commitments the researcher makes,
 	not code facts: keep them in step with the study's ethics approval.
 -->
