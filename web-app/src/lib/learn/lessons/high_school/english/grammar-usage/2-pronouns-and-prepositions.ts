@@ -109,7 +109,7 @@ export default {
 				'My cousin and I go to the farm in May.',
 				'Uncle Ben meets us at the terminal.',
 				'He is proud of my cousin and I.',
-				'We go home on Sunday afternoon.'
+				'We always go home on Sunday.'
 			],
 			answer: 2,
 			fix: 'He is proud of my cousin and me.',
