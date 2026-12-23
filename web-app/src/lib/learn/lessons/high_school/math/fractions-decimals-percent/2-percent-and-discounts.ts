@@ -115,7 +115,7 @@ export default {
 			id: 'two-stores',
 			type: 'question',
 			title: 'Where do you pay less?',
-			hint: 'Find the price you pay in each store. A bigger discount is not always a lower price.',
+			hint: 'Find the discount in pesos for each store. Take it from the old price, then compare.',
 			board: ['The same bag:', 'Store A: ₱500, 30% off', 'Store B: ₱400, 10% off'],
 			options: ['Store B, by ₱100', 'Store B, by ₱10', 'Store A, by ₱10', 'The price is the same'],
 			answer: 2,
