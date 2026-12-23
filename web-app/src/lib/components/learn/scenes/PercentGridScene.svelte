@@ -1,6 +1,6 @@
 <script lang="ts">
 	// A hundred squares, so each one is 1%. They fill row by row, and a row is 10%.
-	import { clamp } from '#lib/learn/scenes.js';
+	import { percentOf } from '#lib/learn/scenes.js';
 
 	let { value }: { value: number } = $props();
 
@@ -12,7 +12,7 @@
 
 	const all = Array.from({ length: 100 }, (_, i) => square(i)).join('');
 	const filled = $derived.by(() => {
-		const count = clamp(value, 0, 100);
+		const count = percentOf(value);
 		const whole = Math.floor(count);
 		const squares = Array.from({ length: whole }, (_, i) => square(i));
 		if (count > whole) squares.push(square(whole, SIZE * (count - whole)));

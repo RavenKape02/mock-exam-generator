@@ -1,7 +1,7 @@
 <script lang="ts">
 	// A box pulled along a floor with nothing slowing it down. Both arrows have one scale, 1 N as long
 	// as 1 m/s²: on a box of 2 kg the acceleration is half as long as the force.
-	import { clamp, numberOf, show, topOf } from '#lib/learn/scenes.js';
+	import { clamp, forceOf, numberOf, show, topOf } from '#lib/learn/scenes.js';
 	import type { SceneParams } from '#lib/learn/types.js';
 
 	let { value, params }: { value: number; params: SceneParams } = $props();
@@ -9,7 +9,7 @@
 	const mass = $derived(Math.max(0.01, numberOf(params, 'mass', 1)));
 	/** The same stuff: eight times the mass is twice as wide */
 	const size = $derived(clamp(17 * Math.cbrt(mass), 14, 38));
-	const force = $derived(Math.max(0, value));
+	const force = $derived(forceOf(value));
 	const scale = $derived.by(() => {
 		// A still picture has room for 20 N, so that two of them can be compared.
 		const top = params.max === undefined ? Math.max(20, force) : topOf(force, params);

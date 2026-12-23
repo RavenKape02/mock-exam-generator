@@ -131,6 +131,10 @@ export const partsOf = (value: number, params: SceneParams) => {
 	return { parts, shaded: clamp(value, 0, parts) };
 };
 
+/** There are only a hundred squares to fill, and the box is only pulled one way. */
+export const percentOf = (value: number) => clamp(value, 0, 100);
+export const forceOf = (value: number) => Math.max(0, value);
+
 export function angleKind(degrees: number): string {
 	if (degrees <= 0) return '';
 	if (degrees < 90) return 'an acute angle';
@@ -368,7 +372,7 @@ export function readout(scene: SceneId, value: number, params: SceneParams): str
 			return `${show(shaded)} of ${parts} parts, ${show(shaded)}/${parts}`;
 		}
 		case 'percent-grid':
-			return `${show(value)} of 100 squares, ${show(value)}%`;
+			return `${show(percentOf(value))} of 100 squares, ${show(percentOf(value))}%`;
 		case 'angle': {
 			if (params.shape === 'triangle') {
 				const angle = clamp(value, 0, 90);
@@ -399,7 +403,8 @@ export function readout(scene: SceneId, value: number, params: SceneParams): str
 		}
 		case 'force': {
 			const mass = numberOf(params, 'mass', 1);
-			return `${show(value)} N on ${show(mass)} kg: ${show(value / mass)} m/s²`;
+			const force = forceOf(value);
+			return `${show(force)} N on ${show(mass)} kg: ${show(force / mass)} m/s²`;
 		}
 		case 'orbit':
 			return params.mode === 'seasons' ? seasonName(value) : phaseName(value);
