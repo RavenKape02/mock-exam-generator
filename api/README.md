@@ -109,8 +109,9 @@ rules are in sections 5.8 and 8.4 of the backend plan.
 | `POST /api/learn/quick-5` | Five new questions of one topic, charged to the daily limit |
 | `POST /api/learn/sync` | Saves the answers and finishes the phone sends in the background |
 
-- **Answers:** Learn sends keys with its questions. Exam and practice papers
-  never do, so a question in the student's open exam must never come up in Learn
+- **Answers:** Learn sends keys with its questions. An exam or practice paper
+  never does, except for practice answers already locked with Check. So a
+  question in the student's open exam must never come up in Learn
   (`services/learn/questions.py`, `showable_ids`).
 - **Tables:** `review_items`, `quick_sets`, `learn_answers` and `learn_finishes`,
   plus `users.exam_date` and `users.buzz` (migration `0031`). Migration `0032`
