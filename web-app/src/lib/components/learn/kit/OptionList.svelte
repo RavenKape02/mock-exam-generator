@@ -56,9 +56,11 @@
 	role="radiogroup"
 	aria-labelledby={labelledby}
 	class={cn(
-		'grid gap-2',
+		'@container grid gap-2',
 		// Never more than two (34%), and one when large text leaves no room for two
-		columns === 2 && 'grid-cols-[repeat(auto-fit,minmax(min(100%,max(8rem,34%)),1fr))] gap-2.5'
+		columns === 2
+			? 'grid-cols-[repeat(auto-fit,minmax(min(100%,max(8rem,34%)),1fr))] gap-2.5'
+			: 'grid-cols-1'
 	)}
 >
 	{#each options as option, i (i)}
@@ -83,9 +85,15 @@
 				disabled={right !== null}
 				onchange={() => onpick(i)}
 			/>
-			<span class={cn('key-face', columns === 2 && 'gap-2 px-2.5')}>
-				<!-- In two columns the mark goes under the letter, to leave room for the figure. -->
-				<span class={cn('flex flex-none', columns === 2 && 'flex-col items-center gap-1')}>
+			<span
+				class={cn(
+					'key-face',
+					columns === 2 ? 'gap-2 px-2.5' : '@max-[14rem]:gap-2 @max-[14rem]:px-2.5'
+				)}
+			>
+				<!-- In two columns, or with large text on a phone, the mark goes under the letter, to leave
+				     room for the figure or the words. -->
+				<span class="flex flex-none flex-col items-center gap-1">
 					<span
 						class={cn(
 							'relative grid size-8 flex-none place-items-center rounded-full border-2 text-xs font-semibold transition-colors duration-100',
@@ -108,21 +116,24 @@
 						{/if}
 						<span class={cn('relative', picked && 'text-background')}>{option.label}</span>
 					</span>
-					{#if columns === 2}{@render chalk(mark)}{/if}
+					{@render chalk(mark, columns === 1 && '@min-[14rem]:hidden')}
 				</span>
 				<span
 					lang={option.lang}
 					class={cn(
-						'min-w-0 flex-1 leading-snug',
+						'min-w-0 flex-1 leading-snug wrap-anywhere',
 						// Beside its letter, not beside the room kept for the mark
-						columns === 2 && !body && 'self-start pt-1.25'
+						!body &&
+							(columns === 2
+								? 'self-start pt-1.25'
+								: '@max-[14rem]:self-start @max-[14rem]:pt-1.25')
 					)}
 				>
 					{#if body}{@render body(i)}{:else if option.text !== undefined}<Words
 							text={option.text}
 						/>{/if}
 				</span>
-				{#if columns === 1}{@render chalk(mark)}{/if}
+				{#if columns === 1}{@render chalk(mark, '@max-[14rem]:hidden')}{/if}
 				{#if mark}
 					<span class="sr-only">{mark === 'right' ? 'Right answer' : 'Your answer, wrong'}</span>
 				{/if}
@@ -132,8 +143,8 @@
 </div>
 
 <!-- Its room is kept from the start, so checking never moves the words. -->
-{#snippet chalk(mark: 'right' | 'wrong' | undefined)}
-	<span class="size-7 flex-none">
+{#snippet chalk(mark: 'right' | 'wrong' | undefined, hidden: string | false)}
+	<span class={cn('size-7 flex-none', hidden)}>
 		{#if mark}<ChalkMark kind={mark} />{/if}
 	</span>
 {/snippet}
