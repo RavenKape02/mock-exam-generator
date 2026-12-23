@@ -205,8 +205,8 @@ export default {
 			id: 'swing',
 			type: 'question',
 			title: 'Where is it fastest?',
-			hint: 'Where is the height, and so the stored energy, the smallest?',
-			board: ['A child sits on a swing. Nobody pushes. Where is the swing fastest?'],
+			hint: 'Think of the mango. On a swing, when does stored energy turn into motion: on the way up or on the way down?',
+			board: ['A child swings back and forth. Nobody pushes now. Where is the swing fastest?'],
 			options: [
 				'At the lowest point',
 				'At the highest point',
@@ -222,7 +222,7 @@ export default {
 			title: 'Which bulbs light up?',
 			hint: 'Trace a loop for each bulb. Does the loop cross the gap?',
 			picture: {
-				alt: 'A battery on the left feeds two bulbs, each on its own path. On the path of bulb 1 there is a switch, and it is open. The path of bulb 2 has no gap.',
+				alt: 'A battery on the left feeds two bulbs, each on its own path. On the path of bulb 1 there is a switch, and it is open. There is no switch on the path of bulb 2.',
 				draw: [
 					{
 						line: [
@@ -279,6 +279,7 @@ export default {
 					{ circle: [84, 60, 9] },
 					{ label: '1', at: [52, 60] },
 					{ label: '2', at: [84, 60] },
+					{ label: 'switch', at: [27, 31] },
 					{ label: 'battery', at: [32, 73] }
 				]
 			},
@@ -292,6 +293,7 @@ export default {
 			title: 'Where does the rest go?',
 			hint: 'Energy does not disappear. What do you feel if you hold your hand near an old bulb?',
 			board: [
+				'W (watt) tells how much energy goes in each second.',
 				'An old 60 W bulb and a 9 W LED bulb give the same light. What happens to most of the energy in the old bulb?'
 			],
 			options: [
