@@ -69,7 +69,7 @@
 							// The see-through border fills the gap between two lines, so no tap falls in it.
 							'-mx-0.5 touch-manipulation scroll-my-2 rounded-md border-y-[0.24em] border-transparent box-decoration-clone bg-clip-padding px-0.5 py-[0.1em] transition-colors duration-100 forced-colors:border-[Canvas]',
 							ring &&
-								'has-focus-visible:outline-2 has-focus-visible:outline-ring forced-colors:outline-[CanvasText]',
+								'has-focus-visible:outline-2 has-focus-visible:outline-ring forced-colors:has-focus-visible:outline-[CanvasText]',
 							!grade && 'cursor-pointer',
 							mark === 'right'
 								? 'bg-success-soft text-success underline decoration-2 underline-offset-[0.22em]'
