@@ -211,7 +211,10 @@ function cleanLatex(s: string): string {
 			s
 				// Some answers were saved with doubled backslashes (\\frac).
 				.replace(/\\{2,}(?=[a-zA-Z{}%$])/g, '\\')
-				.replace(/(?<!\\)\$([^$\n]+?)(?<!\\)\$/g, '$1')
+				// An escaped dollar sign can be inside: $\$12{,}250$.
+				.replace(/(?<!\\)\$((?:\\\$|[^$\n])+?)(?<!\\)\$/g, '$1')
+				// A comma in a number is written {,}, so LaTeX adds no space after it.
+				.replaceAll('{,}', ',')
 				.replace(/\^\s*\{\s*\\circ\s*\}|\^\s*\\circ(?![a-z])|\\circ(?=[A-Z])/g, '°')
 		)
 			// A combining overline on each character: AB with a bar for a line segment.
