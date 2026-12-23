@@ -25,6 +25,20 @@ const clerkJsVersion = (
 // about ten: code used by three or more pages goes into one "core" file that every page shares, and
 // what fewer pages share goes into larger groups (sets under 24 KB join their nearest neighbour).
 // Only the browser build: the server build is just for prerendering.
+//
+// Learn is shared by three pages and more (its page, the player, and the account menu, which sends
+// waiting answers), so "core" would put it on every page of the site. It gets files of its own,
+// which other pages never load. (state/learn-storage and learn-session are tiny and used by every
+// page behind log-in, so they stay in core.) Lessons, step types and scenes match no group below
+// on purpose: each stays one file, loaded when a lesson needs it.
+const LEARN =
+	/[\\/]src[\\/]lib[\\/](?:components[\\/]learn[\\/]|learn[\\/]|state[\\/]learn-(?:outbox|place|queue)|api[\\/]learn\.)/;
+// Form fields weigh about 8 KB with bits-ui, and few pages have a form. The admin's study account
+// switch goes with them, or its Switch would pull them into a file students load. The radio group
+// stays out: only New exam and the question editor use it.
+const FIELDS =
+	/[\\/]node_modules[\\/](?:bits-ui(?!.*(?:radio-group|roving-focus))|svelte-toolbelt|runed|style-to-object|inline-style-parser)[\\/]|[\\/]components[\\/](?:admin[\\/]StudyAccountSwitch|ui[\\/](?:switch|field|input|textarea|label|separator)[\\/])/;
+const CLIENT_ENTRY = /[\\/]runtime[\\/]client[\\/]client-entry\.js$/;
 const sharedChunks = {
 	// The CSS of a shared chunk is named after every page that shares it ("shared~nodes/1~..."),
 	// which would nest folders; it is called "shared" instead.
@@ -47,9 +61,38 @@ const sharedChunks = {
 			// runtime's own entry, which SvelteKit needs as a separate file that start imports later.
 			{
 				name: 'core',
-				test: (id: string) => !/[\\/]runtime[\\/]client[\\/]client-entry\.js$/.test(id),
+				test: (id: string) => !CLIENT_ENTRY.test(id) && !LEARN.test(id) && !FIELDS.test(id),
 				minShareCount: 3,
 				priority: 2
+			},
+			{ name: 'fields', test: FIELDS, minShareCount: 2, priority: 1 },
+			// The admin question list is large, and "shared" would join it to a file students load.
+			{
+				name: 'question-list',
+				test: /[\\/]components[\\/]admin[\\/]QuestionList\.svelte/,
+				minShareCount: 2,
+				priority: 1
+			},
+			// What the Learn page and the player share: today's plan, the lesson list and the chalk
+			// marks. Before the kit, which would take the marks along, so that the Learn page would
+			// load the whole kit for them.
+			{
+				name: 'learn',
+				test: /[\\/]src[\\/]lib[\\/](?:components[\\/]learn[\\/]\w+\.svelte|learn[\\/](?!lessons[\\/](?:college|high_school)[\\/]))/,
+				minShareCount: 2,
+				priority: 1
+			},
+			{
+				name: 'learn-kit',
+				test: /[\\/]components[\\/]learn[\\/]kit[\\/]/,
+				minShareCount: 2,
+				priority: 1
+			},
+			{
+				name: 'learn-save',
+				test: /[\\/]src[\\/]lib[\\/](?:state[\\/]learn-(?:outbox|place|queue)|api[\\/]learn\.)/,
+				minShareCount: 2,
+				priority: 1
 			},
 			{
 				name: 'shared',
