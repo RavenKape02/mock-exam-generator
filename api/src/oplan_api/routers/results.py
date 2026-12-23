@@ -19,11 +19,13 @@ from oplan_api.schemas.results import ExamDetail
 from oplan_api.schemas.review import Review
 from oplan_api.schemas.submit import SubmitExam
 from oplan_api.services.exam_state import ExamAbandonedError
+from oplan_api.services.learn.review_list import add_exam_mistakes
 from oplan_api.services.progress import ProgressStaleError, check_writer
 from oplan_api.services.records import exam_record
 from oplan_api.services.review import load_review
 from oplan_api.services.scoring import previous_score
 from oplan_api.services.submit import submit_exam
+from oplan_api.services.user_lock import lock_user
 
 router = APIRouter(tags=["exams"])
 
@@ -39,7 +41,14 @@ def submit(
     connection) changes nothing, even if its answers differ. A submit from a tab
     whose paper is older than another tab's save is 409 ``progress_stale``, so a
     forgotten tab cannot grade stale answers.
+
+    The wrong answers also go on the student's review list. The student is locked
+    before the exam, so a submit and a Learn sync take turns on that list instead
+    of each holding a row the other wants.
     """
+    if not lock_user(db, user.clerk_id):
+        # The account (and with it the exam) was deleted while this request ran.
+        raise AppError(404, "not_found", "We could not find that exam.")
     exam = exam_or_404(db, user.clerk_id, exam_id, lock=True)
     if exam.status == "in_progress":
         try:
@@ -47,7 +56,8 @@ def submit(
         except ProgressStaleError:
             raise progress_stale() from None
     try:
-        submit_exam(db, exam, submission)
+        if submit_exam(db, exam, submission):
+            add_exam_mistakes(db, exam, settings.tz)
     except ExamAbandonedError:
         raise exam_abandoned() from None
     db.commit()
