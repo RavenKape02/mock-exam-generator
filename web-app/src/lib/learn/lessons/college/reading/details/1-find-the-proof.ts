@@ -95,7 +95,7 @@ export default {
 			id: 'tap-fees',
 			type: 'sentence',
 			title: 'Tap what the fees pay for',
-			hint: 'Two sentences are near the answer. One says how much, one says where the money does not go. Keep reading.',
+			hint: 'The text never says “fees”. Find what each home pays, then look for what is done with that money.',
 			text: 'water',
 			answer: 6,
 			why: '“Use it to replace worn parts and to pay the man” says where the money goes. The sentence with thirty pesos only gives the amount.'
