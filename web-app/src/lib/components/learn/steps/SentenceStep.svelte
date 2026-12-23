@@ -23,6 +23,29 @@
 
 	const markOf = (i: number) =>
 		!grade ? undefined : i === step.answer ? 'right' : i === value ? 'wrong' : undefined;
+
+	let tapping = false;
+	/** Focus came by keyboard. A browser would also draw the ring when `pick` moves focus. */
+	let ring = $state(false);
+
+	/** The radio sits at the start of its sentence, which can be off the screen. Left alone, the
+	    browser scrolls there, and the text moves away under the finger. */
+	function pick(event: MouseEvent & { currentTarget: HTMLLabelElement }) {
+		const radio = event.currentTarget.control;
+		// Marking some words with the mouse is not a choice: the browser leaves that one alone.
+		if (!radio || event.target === radio || getSelection()?.type === 'Range') return;
+		event.preventDefault();
+		tapping = true;
+		radio.focus({ preventScroll: true });
+		tapping = false;
+		radio.click();
+	}
+
+	/** With the keyboard the browser only brings the radio into view, not the sentence after it. */
+	function showSentence(event: FocusEvent & { currentTarget: HTMLInputElement }) {
+		ring = !tapping;
+		if (ring) event.currentTarget.labels?.[0].scrollIntoView({ block: 'nearest' });
+	}
 </script>
 
 <div class="card-surface relative flex flex-col gap-3 p-4">
@@ -41,9 +64,11 @@
 					{@const mark = markOf(i)}
 					{j ? ' ' : ''}<label
 						data-mark={mark}
+						onclick={pick}
 						class={[
 							// The see-through border fills the gap between two lines, so no tap falls in it.
-							'-mx-0.5 touch-manipulation rounded-md border-y-[0.24em] border-transparent box-decoration-clone bg-clip-padding px-0.5 py-[0.1em] transition-colors duration-100 has-focus-visible:outline-2 has-focus-visible:outline-ring',
+							'-mx-0.5 touch-manipulation scroll-my-2 rounded-md border-y-[0.24em] border-transparent box-decoration-clone bg-clip-padding px-0.5 py-[0.1em] transition-colors duration-100',
+							ring && 'has-focus-visible:outline-2 has-focus-visible:outline-ring',
 							!grade && 'cursor-pointer',
 							mark === 'right'
 								? 'bg-success-soft text-success underline decoration-2 underline-offset-[0.22em]'
@@ -60,6 +85,7 @@
 							value={i}
 							checked={i === value}
 							disabled={grade !== null}
+							onfocus={showSentence}
 							onchange={() => (value = i)}
 						/><Words {text} />{#if mark}&NoBreak;<ChalkMark
 								kind={mark}
