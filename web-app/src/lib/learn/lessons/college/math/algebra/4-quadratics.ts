@@ -102,7 +102,7 @@ export default {
 			min: -4,
 			max: 4,
 			step: 1,
-			start: -2,
+			start: 3,
 			accept: { values: [1] },
 			why: 'The curve is 0 where it crosses the x-axis, so −1 and 3 are its solutions: (x + 1)(x − 3) = 0. The lowest point is always halfway between them.'
 		},
