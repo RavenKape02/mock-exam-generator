@@ -30,7 +30,11 @@
 
 	// Cross-fade between pages with the browser's View Transitions API.
 	// Browsers without it just change page.
+	// Not into or out of the lesson player: taps can be blocked while the fade runs, and its first
+	// step has a slide of its own.
+	const PLAYER = '/(focus)/app/learn/play';
 	onNavigate((navigation) => {
+		if (navigation.from?.route.id === PLAYER || navigation.to?.route.id === PLAYER) return;
 		if (
 			!document.startViewTransition ||
 			navigation.from?.url.pathname === navigation.to?.url.pathname
