@@ -40,7 +40,10 @@ export default {
 				{ text: '18: 1, 2, 3, 6, 9, 18', note: 'The number of packs must split 18 pens' },
 				{ text: '24: 1, 2, 3, 4, 6, 8, 12, 24', note: 'It must also split 24 pads' },
 				{ text: 'In both: 1, 2, 3, 6', note: 'These are the **common factors**' },
-				{ text: '6 packs', note: 'The greatest one. Each pack has 3 pens and 4 pads' }
+				{
+					text: '6 packs',
+					note: 'The **greatest common factor**, or GCF. Each pack has 3 pens and 4 pads'
+				}
 			]
 		},
 		{
@@ -50,7 +53,7 @@ export default {
 			body: [
 				'Two jeepneys leave the terminal together. One leaves every 6 minutes, the other every 8 minutes.',
 				'Now you repeat, so you list multiples. The first number in both lists is 24. They leave together again after 24 minutes.',
-				'It is the **least common multiple**. The numbers after it, 48, 72 and so on, are its own multiples.'
+				'It is the **least common multiple**, or LCM. The numbers after it, 48, 72 and so on, are its own multiples.'
 			],
 			board: ['6, 12, 18, 24, 30', '8, 16, 24, 32']
 		},
@@ -117,7 +120,9 @@ export default {
 			type: 'question',
 			title: 'How big can the tiles be?',
 			hint: 'The side of a tile must split 240 and also 180. Look for the greatest number that does.',
-			board: ['Equal square tiles must cover a floor of 240 cm by 180 cm. No tile is cut.'],
+			board: [
+				'Equal square tiles must cover a floor of 240 cm by 180 cm. No tile is cut. How long is the side of the largest tile?'
+			],
 			options: ['60 cm', '30 cm', '90 cm', '720 cm'],
 			answer: 0,
 			why: '60 splits both: 4 tiles along 240 and 3 along 180. 30 works too, but it is not the largest. 90 does not split 240, and 720 is a common multiple, larger than the floor.'
