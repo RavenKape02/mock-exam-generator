@@ -328,7 +328,7 @@ function lineText(slope: number, intercept: number): string {
 const singular = (unit: string) =>
 	unit
 		.replace(/^([a-z]+(?:ch|sh|ss|x))es\b/i, '$1')
-		.replace(/^(?!siemens)([a-z]{2,}[^\Wisuv])s\b(?<!(?:ies|ves))/i, '$1');
+		.replace(/^(?!siemens)([a-z]{2,}[^\Wisu])s\b(?<!(?:ies|ves))/i, '$1');
 
 /** "4 ohms", "1 ohm", "80%", "6" */
 function withUnit(value: number, unit: number | string = ''): string {
