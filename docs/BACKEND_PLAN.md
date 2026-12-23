@@ -532,6 +532,28 @@ Every RQ3-driven removal and every edit to a bank question leaves a trace, which
 - `test_migrations.py` runs `upgrade head`, then `downgrade base`, then `upgrade head` on an empty database, and then `alembic check` to confirm the models and migrations agree.
 - Production runs `alembic upgrade head` in Heroku's release phase (section 13).
 
+### 5.8 Learn
+
+Added 2026-12-23. Design: [LEARN_PLAN.md](LEARN_PLAN.md). Every column, check and index: section C1 of the [build plan](superpowers/plans/2026-12-23-learn.md).
+
+| Migration | What it adds |
+|---|---|
+| `0031_learn` | `users.exam_date` (date, null until given) and `users.buzz` (boolean, default true); the four tables below |
+| `0032_seed_reviews` | data only: each student's 45 newest questions whose latest non-blank answer was wrong go on the review list, all due that day |
+
+| Table | One row is | Key |
+|---|---|---|
+| `review_items` | a question the student got wrong: `stage` 0 to 3, `due_on` (null once done), `last_answer_at` | (`user_id`, `question_id`) |
+| `quick_sets` | a Quick 5 as it was given out: topic, `question_ids` in order, Manila `day` | (`user_id`, `id`) |
+| `learn_answers` | an answer given in Learn: `kind` (`review`, `quick5` or `lesson`), the bank question and letter or the lesson and step, `is_correct`, `answered_at` | (`user_id`, `id`) |
+| `learn_finishes` | a finished lesson, Quick 5 or Daily review | (`user_id`, `id`) |
+
+- The ids in the last three are made on the phone, so a batch sent twice adds nothing. All four go with the account (`ON DELETE CASCADE`).
+- **Study data stays clean:** Learn never writes `exams`, `exam_items`, `answers`, `exam_topic_results` or `exam_subject_scores`, and its answers are not in the weak-topic split or the score trend. It does add to `usage_days` and `seen_questions`, for Quick 5 only.
+- **Computed on read, never saved:** topic levels, the streak and the day's tasks.
+- **One lock per student:** a sync, a new Quick 5, an exam start and a submit first take the student's `users` row (`lock_user`, `FOR NO KEY UPDATE`) and hold it to the commit, so two phones take turns. The order after it is the same everywhere: exams, questions, `review_items`, `learn_answers`. A key fix already holds its question, so it never waits for a user.
+- A key fix re-marks `learn_answers` too, and moves the question on or off the review list of each student whose latest answer changed sides.
+
 ---
 
 ## 6. Exam building algorithm
@@ -578,14 +600,15 @@ For each subject `S` in scope:
 
 ## 7. Grading (one transaction, Ch 3: "saved scores are not lost or half-written")
 
-`POST /api/exams/{id}/submit`:
+`POST /api/exams/{id}/submit` (the student's `users` row is locked first, section 5.8):
 
 1. `SELECT ... FOR UPDATE` the exam row. If it is `done`, return the existing record with 200. Submit is idempotent, so a retry after a dropped connection is safe. If it is `abandoned`, answer 409.
 2. For each `exam_items` row: `chosen` = the submitted label if it is one of that question's option labels, else NULL. `key` = the question's current key. Insert into `answers`.
 3. Insert `exam_subject_scores` (correct and total per subject) and `exam_topic_results` (per topic, with `user_id`).
 4. Upsert `seen_questions` for every item: insert with `first_seen_at = last_seen_at = now()`, or on conflict set `last_seen_at = now()` and `times_seen = times_seen + 1`.
 5. Update the exam: `status = 'done'`, `submitted_at`, `submit_reason`, `ms_left`, clear `progress`.
-6. Commit, then return the graded `ExamRecord`.
+6. Put the wrong, non-blank answers on the student's review list (section 5.8).
+7. Commit, then return the graded `ExamRecord`.
 
 Late submits are accepted. The timer can be switched off mid-exam (Ch 3), so the server records `ms_left` and `submit_reason` but does not enforce a deadline. On time-up the client submits by itself with `reason: 'time-up'`.
 
