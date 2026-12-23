@@ -13,6 +13,7 @@
 	import { feedbackHref } from '#lib/data/contact.js';
 	import { account, forgetAdmin, initialsOf } from '#lib/state/account.svelte.js';
 	import { clearAllBackups } from '#lib/state/exam-backup.js';
+	import { wakeOutbox } from '#lib/state/learn-session.js';
 	import { theme } from '#lib/state/theme.svelte.js';
 	import type { ShellVariant } from './nav.js';
 	import { cn } from '#lib/utils.js';
@@ -33,6 +34,16 @@
 	const canSwitch = $derived(variant === 'admin' || account.me?.role === 'admin');
 
 	let signingOut = $state(false);
+
+	// Learn answers left from an earlier visit go out on whatever page opens next. Once the gate
+	// knows the account, Clerk has loaded, so this only reads who it is.
+	$effect(() => {
+		if (!account.email) return;
+		getClerk().then(
+			(clerk) => clerk.user && wakeOutbox(clerk.user.id),
+			() => {}
+		);
+	});
 
 	// Sign out of Clerk, then a full page load of the landing page, which also drops everything
 	// this visit kept in memory (the user's /me, their exams). The copies of exam answers kept on
