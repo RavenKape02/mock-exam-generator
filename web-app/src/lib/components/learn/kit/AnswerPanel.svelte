@@ -88,7 +88,7 @@
 			</p>
 			{#if view.answer}<p class="font-semibold">{view.answer}</p>{/if}
 			{#if typeof view.why === 'string'}
-				<!-- Bank explanations have paragraphs and tables, which Words would lose. -->
+				<!-- A bank explanation: it has paragraphs and tables, which Words would lose. -->
 				<RichText text={view.why} class="leading-relaxed" />
 			{:else}
 				<p class="leading-relaxed"><Words text={view.why} /></p>

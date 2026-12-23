@@ -17,12 +17,13 @@
 		revealCount,
 		startShown
 	} from '#lib/learn/play.js';
-	import type { Grade, LessonPlace, PlayRun, PlayStep, StepValue } from '#lib/learn/types.js';
+	import type { Grade, LessonPlace, PlayRun, PlayStep, StepValue, Txt } from '#lib/learn/types.js';
 	import { cn } from '#lib/utils.js';
 	import AnswerPanel from './kit/AnswerPanel.svelte';
 	import HintButton from './kit/HintButton.svelte';
 	import PressButton from './kit/PressButton.svelte';
 	import StepProgress from './kit/StepProgress.svelte';
+	import Words from './kit/Words.svelte';
 	import { loadedFinish, loadedStep } from './steps/load.js';
 
 	interface Props {
@@ -103,6 +104,11 @@
 			return at < reached ? { label: 'Continue', action: 'next' as const, ready: true } : null;
 		}
 		return next.action === 'next' && last ? { ...next, label: 'Finish' } : next;
+	});
+	/** The panel takes a plain string for a bank explanation, which can hold paragraphs and tables. */
+	const why = $derived.by<Txt>(() => {
+		const said = mark?.grade?.why ?? '';
+		return step?.type === 'bank' || typeof said !== 'string' ? said : [said];
 	});
 	const results = $derived(marks.flatMap((m) => (m.grade ? [m.grade.right] : [])));
 
@@ -299,7 +305,7 @@
 									: 'text-[1.375rem] leading-tight font-semibold tracking-tight'
 							)}
 						>
-							{step.title}
+							{#if step.type === 'bank'}{step.title}{:else}<Words text={step.title} />{/if}
 						</h2>
 						{#if resumed}
 							<div class="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
@@ -362,7 +368,7 @@
 		<AnswerPanel
 			open={panelOpen}
 			right={mark.grade?.right ?? true}
-			why={mark.grade?.why ?? ''}
+			{why}
 			answer={mark.grade?.answer}
 			{last}
 			oncontinue={() => go(at + 1)}
