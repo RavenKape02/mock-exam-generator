@@ -182,7 +182,8 @@ def wait_for_lock_waits(engine: Engine, count: int = 1, timeout: float = 10.0) -
         "select count(*) from pg_stat_activity "
         "where datname = current_database() and wait_event_type = 'Lock'"
     )
-    with engine.connect() as conn:
+    # Autocommit: inside one transaction Postgres keeps showing the first poll's answer.
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
         while time.monotonic() < deadline:
             if conn.execute(query).scalar_one() >= count:
                 return
