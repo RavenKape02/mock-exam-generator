@@ -70,13 +70,14 @@
 	<!-- Long explanations scroll here. It takes focus so the keyboard can scroll it too. -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<div
-		id="{id}-text"
 		role="region"
 		aria-label="Answer"
 		tabindex="0"
 		class="min-h-0 overflow-y-auto overscroll-contain rounded-t-3xl px-4 pt-4 pb-1.5 -outline-offset-4 short:pt-3"
 	>
-		<div class="mx-auto flex max-w-[38rem] flex-col gap-1 text-pretty">
+		<!-- The button is described by this, not by the region: a label would replace the words.
+		     Both are as wide as the player above. -->
+		<div id="{id}-text" class="mx-auto flex max-w-[36.75rem] flex-col gap-1 text-pretty">
 			<p
 				class={[
 					'flex items-center gap-2 text-lg leading-snug font-semibold',
