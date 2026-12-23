@@ -51,8 +51,8 @@ export default {
 			type: 'card',
 			title: 'Voltage pushes current',
 			body: [
-				'The battery pushes: that is the **voltage** (V). What flows is the **current** (I). What holds it back is the **resistance** (R).',
-				'In **series** there is one path. The resistances add up, and the lamps share the voltage.',
+				'The battery pushes: that is the **voltage** (V), in volts (also V). What flows is the **current** (I), in amperes (A). What holds it back is the **resistance** (R), in ohms (Ω).',
+				'In **series** there is one path, so the same current passes each lamp. The resistances add up, and the lamps share the voltage.',
 				'In **parallel** each lamp has its own path and gets the full voltage.'
 			],
 			board: ['V = I · R', 'I = V ÷ R']
@@ -117,12 +117,12 @@ export default {
 			items: [
 				{ text: 'One lamp out, all go dark', group: 0 },
 				{ text: 'The outlets in a house', group: 1 },
-				{ text: 'Same current in each lamp', group: 0 },
+				{ text: 'Unequal lamps, same current', group: 0 },
 				{ text: 'Each lamp gets full voltage', group: 1 },
 				{ text: 'A switch for each lamp', group: 1 },
 				{ text: 'One more lamp dims the rest', group: 0 }
 			],
-			why: 'With one path, all lamps share the same current and the voltage, and one break stops everything. At home each appliance has its own path, so you can turn off the TV and keep the light.'
+			why: 'With one path, the same current passes all lamps, they share the voltage, and one break stops everything. At home each appliance has its own path, so you can turn off the TV and keep the light.'
 		},
 		{
 			id: 'slide',
