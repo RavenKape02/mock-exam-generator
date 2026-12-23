@@ -321,7 +321,7 @@ A soft, layered system. The ground is flat; white cards rise off it with one lon
 - **Bloom drop** (`drop-shadow(0 14px 18px rgb(20 70 50 / 0.18))`): under the Bloom flower art only.
 
 ### Named Rules
-**The One Shadow Per Surface Rule.** A surface gets the card shadow or the lift shadow, never a stack of both and never a coloured glow.
+**The One Shadow Per Surface Rule.** A surface gets the card shadow or the lift shadow, never a stack of both and never a coloured glow. The lower edge of a Learn button is a solid layer, not a shadow (see Learn).
 
 ## Shapes
 
@@ -379,6 +379,51 @@ A scan on a white 19.6px-radius frame with a hairline, white in dark mode too, a
 - **Bars:** 6–8px rounded tracks in Muted Slate, filled in the subject colour, growing from the left (380ms). Percent and "5/12" sit right-aligned in tabular figures.
 - **Trend chart:** a single brand-green line with hollow dots on a light grid. With several subjects, each line also has its own dash and marker shape (solid with circles, dashed with squares, dotted with diamonds, dash-dot with triangles), and the key shows the same line and marker beside each name, so the lines differ without colour.
 - **Count-up numbers:** big stats count up from zero in 600ms using pure CSS.
+
+## Learn
+
+The Learn tab (`/app/learn`) and its lesson player (`/app/learn/play`) are where students practise a weak topic in short, hands-on steps. They keep this system's palette, type, cards and shapes, and add three things of their own: buttons that press down, a chalkboard, and quicker motion. Nothing in this section applies to exams, results or any other screen.
+
+### Press-down button (player only)
+The Learn tab itself keeps the ink pills. In the player, the main button, answer options and sort items look like keys that go down.
+- **Build:** the face sits 4px above a lower edge. The edge is a solid `::before` layer behind the face, not a `box-shadow`. That is why it is allowed next to the One Shadow Per Surface Rule: it is the side of the key, it has no blur, offset or glow, and a pressed key covers it.
+- **Press:** on touch down, not on release, the face moves from 4px to 1px above its edge. Only the face moves, so nothing around it shifts and the tap target stays the same.
+- **Colours:** main is `press` on `press-edge`; plain is the card colour on `key-edge`; the wrong panel's Continue is `danger` on `danger-edge`. A button that is off uses `track` and `aria-disabled`, and stays focusable.
+- **Size:** 54px tall. A smaller one is never under 44px, or 48px for an answer option.
+
+### Chalkboard
+A `board` surface with a 22px radius, holding worked lines, drawings, graphs and the finish screen. Writing is `chalk`, small writing `chalk-soft`, grid lines `chalk-line`, axes `chalk-axis`. The board does not carry buttons, and it is not used as a background for a whole screen.
+
+### Right and wrong
+The row the student chose is marked in place: a chalk check or cross is drawn on it, its colour changes, and hidden words say it for screen readers. A wrong row shakes once. The answer panel then slides over the bottom with "Right" or "Not quite", the reason, and Continue. Colour is never the only sign.
+
+### Streak
+The tally is the only streak sign: chalk strokes in bundles of five, the fifth a slash, the newest one in chalk yellow. The number is always written beside it ("6 days of study"). No flame, badge, count-down or red warning, and a missed day is never mentioned.
+
+### Motion in Learn
+The student never waits for an animation: a tap works while something is still moving. Nothing takes longer than 200ms except the finish screen (500ms, tap to skip). No loops and no blur.
+
+| Name | What moves | Time |
+| --- | --- | --- |
+| Press down / up | the face, 3px, then `ease-spring` | 40 / 140ms |
+| `animate-fill` | the chosen bubble | 100ms |
+| `animate-chalk` | the check or cross is drawn | 160ms |
+| `animate-shake` | the wrong row only, 4px, once | 160ms |
+| `animate-step-next` / `-prev` | the next step from the right, Back from the left | 160ms |
+| `animate-rise` | a new line or a hint, 8px up | 160ms |
+| Answer panel | in with `ease-out-quick`, out with `ease-exit` | 180 / 120ms |
+| Progress | `scaleX` | 200ms |
+| Flashcard | turns over | 200ms |
+| Sort item | jumps to its group with `ease-drop` | 180ms |
+| Finish | the ring (400ms), then the new tally stroke | 500ms in all |
+
+- Animate only `transform`, `opacity` and colour. The chalk marks (`stroke-dashoffset`) are the one exception, and they are small.
+- With reduced motion everything changes at once. Colour, icon and text still show the result.
+- Do not use `.reveal`, `animate-grow-*`, `.count`, `ScoreRing`, `CountUp` or `Segmented` in the player.
+
+**What `[data-learn]` quickens.** The outermost element of the Learn page and of the player carries `data-learn`. Shared parts inside it are quickened there, in `app.css`: `.reveal` has no entrance, and the `Segmented` thumb takes 180ms (380ms elsewhere). Skeletons in Learn are grey blocks with no pulse.
+
+**What keeps the app's own motion.** Only what is drawn outside `[data-learn]`: the sidebar, the heading the auth gate shows while it checks, and the page fade between tabs. The player has no page fade, because the fade can block taps.
 
 ## Do's and Don'ts
 
