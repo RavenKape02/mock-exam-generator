@@ -90,8 +90,8 @@
 			if (gone) return;
 			view = next;
 			// Everything was answered before this visit, but maybe the app closed before the end was
-			// saved. The set's id is the finish's id, so saving it again changes nothing.
-			if (next.kind === 'playing' && !next.run.steps.length && next.run.setId) onfinish();
+			// saved. Saving it again changes nothing: a day counts once, and so does a set.
+			if (next.kind === 'playing' && !next.run.steps.length) onfinish();
 		} catch (error) {
 			if (gone) return;
 			if (error instanceof FileError) fileFailures++;
@@ -231,7 +231,9 @@
 		} else if (playing?.setId) {
 			saveFinish({ ...stamp(), kind: 'quick5', id: playing.setId });
 		} else {
-			saveFinish({ ...stamp(), kind: 'review', level: request.level });
+			// Opened again the next day, it still counts for the day of the last answer.
+			const { at } = waitingAnswers().findLast(({ kind }) => kind === 'review') ?? stamp();
+			saveFinish({ ...stamp(), at, kind: 'review', level: request.level });
 		}
 	}
 
