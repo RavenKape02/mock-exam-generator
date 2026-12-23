@@ -1,0 +1,335 @@
+<script lang="ts">
+	// Loads one run (a lesson, a Quick 5 or today's review), hands it to the player, and saves what
+	// the student does. Answers go to the outbox, which sends them in the background, so nothing in
+	// the player ever waits for the network.
+	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
+	import { api, ApiError } from '#lib/api/client.js';
+	import {
+		getReview,
+		startQuick5,
+		type LearnAnswer,
+		type LearnHome,
+		type QuickSet
+	} from '#lib/api/learn.js';
+	import { getClerk } from '#lib/auth/clerk.js';
+	import { sendToLogin } from '#lib/auth/login.js';
+	import Player from '#lib/components/learn/Player.svelte';
+	import { preloadSteps } from '#lib/components/learn/steps/load.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { topicPracticeHref } from '#lib/data/exams.js';
+	import { loadLesson } from '#lib/learn/lessons/load.js';
+	import { bankRun, expandLesson, waitingFor } from '#lib/learn/play.js';
+	import type { Grade, LessonPlace, PlayRun, PlayStep, StepValue } from '#lib/learn/types.js';
+	import { account, refreshMe } from '#lib/state/account.svelte.js';
+	import {
+		onLoggedOut,
+		openOutbox,
+		saveAnswer,
+		saveFinish,
+		settle,
+		waitingAnswers
+	} from '#lib/state/learn-outbox.js';
+	import { clearPlace, readPlace, writePlace } from '#lib/state/learn-place.js';
+	import Message from './Message.svelte';
+	import { titleOf, type RunRequest } from './request.js';
+	import Skeleton from './Skeleton.svelte';
+
+	interface Props {
+		/** Read once: the page renders a fresh one for another run. */
+		request: RunRequest;
+	}
+
+	let { request }: Props = $props();
+
+	/** A step, scene or lesson file that did not load, unlike an answer from the API. */
+	class FileError extends Error {}
+
+	type View =
+		| { kind: 'loading' }
+		| { kind: 'playing'; run: PlayRun }
+		/** Nothing left to answer, and nothing answered before either */
+		| { kind: 'nothing' }
+		/** The last answers are still on this device, so a new Quick 5 has to wait */
+		| { kind: 'unsaved' }
+		| { kind: 'error'; error: unknown };
+
+	let view = $state.raw<View>({ kind: 'loading' });
+	let streak = $state.raw<{ days: number; todayDone: boolean } | null>(null);
+	let loggedOut = $state(false);
+	/** Files that failed on this visit: the second time, only a reload can find the new ones. */
+	let fileFailures = $state(0);
+
+	const title = $derived(titleOf(request));
+	const exitHref = resolve('app/learn');
+	let userId = '';
+	/** The student went to another page: a late reply may not change the address any more. */
+	let gone = false;
+
+	onMount(() => {
+		start();
+		const stop = onLoggedOut((now) => (loggedOut = now));
+		return () => {
+			gone = true;
+			stop();
+		};
+	});
+
+	async function start() {
+		view = { kind: 'loading' };
+		try {
+			const clerk = await getClerk();
+			if (gone) return;
+			if (!clerk.user) return sendToLogin();
+			userId = clerk.user.id;
+			openOutbox(userId);
+			loadStreak();
+			const next = await loadRun();
+			if (next.kind === 'playing') await needFiles(preloadSteps(next.run.steps));
+			if (gone) return;
+			view = next;
+			// Everything was answered before this visit, but maybe the app closed before the end was
+			// saved. The set's id is the finish's id, so saving it again changes nothing.
+			if (next.kind === 'playing' && !next.run.steps.length && next.run.setId) onfinish();
+		} catch (error) {
+			if (gone) return;
+			if (error instanceof FileError) fileFailures++;
+			view = { kind: 'error', error };
+		}
+	}
+
+	/** For the finish screen. Nothing waits for it, and without it the screen says "Today counts". */
+	async function loadStreak() {
+		await settle();
+		// Not `getLearnHome`: with the log-in ended, that one leaves for the log-in page.
+		const home = await api<LearnHome>('learn', {
+			query: { level: request.level },
+			onSignedOut: 'throw'
+		}).catch(() => null);
+		if (home) streak = home.streak;
+	}
+
+	function needFiles<T>(files: Promise<T>): Promise<T> {
+		return files.catch((error: unknown) => {
+			throw new FileError('A file did not load', { cause: error });
+		});
+	}
+
+	function loadRun(): Promise<View> {
+		if (request.kind === 'lesson') return loadLessonRun(request);
+		return request.kind === 'review' ? loadReview(request) : loadQuick5(request);
+	}
+
+	async function loadLessonRun({ lesson: { id } }: RunRequest & { kind: 'lesson' }): Promise<View> {
+		const lesson = await needFiles(loadLesson(id));
+		if (!lesson) throw new FileError(`No lesson "${id}"`);
+		const steps = expandLesson(lesson);
+		const order = steps.map((step) => step.id);
+		const place = readPlace(userId, id, order) ?? undefined;
+		return { kind: 'playing', run: { kind: 'lesson', title, steps, lessonId: id, place } };
+	}
+
+	async function loadReview({ level }: RunRequest): Promise<View> {
+		// What was just answered must be in first, or it would be asked again.
+		await settle();
+		const review = await getReview(level);
+		const waiting = waitingFor(waitingAnswers(), { kind: 'review' });
+		const { steps, before } = bankRun({ ...review, level, waiting });
+		if (!steps.length && !before.asked) return { kind: 'nothing' };
+		return { kind: 'playing', run: { kind: 'review', title, steps, before } };
+	}
+
+	async function loadQuick5(quick: RunRequest & { kind: 'quick5' }): Promise<View> {
+		const { level, subject, topic } = quick;
+		// The set's id is in the address before the first request, so a reload, or a reply that got
+		// lost, comes back to the same questions and is never charged twice.
+		let id = page.url.searchParams.get('set') ?? '';
+		if (!UUID.test(id)) {
+			id = newId();
+			await keepSet(quick, id);
+		}
+		const ask = async () => {
+			const set = await startQuick5({ id, level, subject, topic });
+			return { set, ...bankRunOf(set, level) };
+		};
+		await settle();
+		let answer = await ask();
+		// Another set with nothing left to ask is the one just finished: its answers have not arrived.
+		const isOldSet = () => answer.set.id !== id && !answer.steps.length;
+		if (isOldSet()) {
+			if (await settle()) answer = await ask();
+			if (isOldSet()) return { kind: 'unsaved' };
+		}
+		const { set, steps, before } = answer;
+		if (set.id !== id) await keepSet(quick, set.id);
+		// Today's limit went down. The next page reads it again if this fails.
+		refreshMe().catch(() => {});
+		if (!steps.length && !before.asked) return { kind: 'nothing' };
+		return { kind: 'playing', run: { kind: 'quick5', title, steps, before, setId: set.id } };
+	}
+
+	function bankRunOf(set: QuickSet, level: RunRequest['level']) {
+		const waiting = waitingFor(waitingAnswers(), { kind: 'quick5', setId: set.id });
+		return bankRun({ ...set, level, waiting });
+	}
+
+	async function keepSet({ level, subject, topic }: RunRequest & { kind: 'quick5' }, id: string) {
+		if (gone) return;
+		const query = `quick=${level}/${subject}/${topic}&set=${id}`;
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() plus a query
+		await goto(`${resolve('app/learn/play')}?${query}`, { replace: true, reset: false });
+	}
+
+	const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
+	/** Safari got `randomUUID` in 15.4 */
+	function newId(): string {
+		if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+		const bytes = crypto.getRandomValues(new Uint8Array(16));
+		bytes[6] = (bytes[6] & 0x0f) | 0x40;
+		bytes[8] = (bytes[8] & 0x3f) | 0x80;
+		const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+		return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+	}
+
+	// ---- What the student does ------------------------------------------------------------------
+
+	const stamp = () => ({ id: newId(), at: new Date().toISOString() });
+	const playing = $derived(view.kind === 'playing' ? view.run : null);
+
+	function onanswer(step: PlayStep, value: StepValue, grade: Grade) {
+		saveAnswer(answerFor(step, value, grade));
+	}
+
+	function answerFor(step: PlayStep, value: StepValue, grade: Grade): LearnAnswer {
+		if (playing?.lessonId) {
+			const { lessonId } = playing;
+			return { ...stamp(), kind: 'lesson', lessonId, stepId: step.id, correct: grade.right };
+		}
+		// A bank step's id is its question's.
+		const answer = { ...stamp(), questionId: step.id, chosen: String(value) };
+		return playing?.setId
+			? { ...answer, kind: 'quick5', setId: playing.setId }
+			: { ...answer, kind: 'review' };
+	}
+
+	function onplace(place: LessonPlace) {
+		if (playing?.lessonId) writePlace(userId, playing.lessonId, place);
+	}
+
+	function onfinish() {
+		if (playing?.lessonId) {
+			clearPlace(userId, playing.lessonId);
+			saveFinish({ ...stamp(), kind: 'lesson', lessonId: playing.lessonId });
+		} else if (playing?.setId) {
+			saveFinish({ ...stamp(), kind: 'quick5', id: playing.setId });
+		} else {
+			saveFinish({ ...stamp(), kind: 'review', level: request.level });
+		}
+	}
+
+	// ---- When there is nothing to play ----------------------------------------------------------
+
+	const failure = $derived(view.kind === 'error' ? view.error : null);
+	const code = $derived(failure instanceof ApiError ? failure.code : '');
+	const left = $derived(failure instanceof ApiError ? failure.details.left : 0);
+	/** The topic or level is gone on the server, though this page still knew it. */
+	const missing = $derived(code === 'level_closed' || code === 'validation');
+</script>
+
+{#snippet again()}
+	<Button onclick={start} class="h-11 rounded-full px-5">Try again</Button>
+{/snippet}
+{#snippet reload()}
+	<Button onclick={() => location.reload()} class="h-11 rounded-full px-5">Reload the page</Button>
+{/snippet}
+{#snippet practice()}
+	{#if request.kind === 'quick5'}
+		<Button
+			href={topicPracticeHref(request.level, request.subject, request.topic)}
+			class="h-11 rounded-full px-5">Practice this topic</Button
+		>
+	{/if}
+{/snippet}
+{#snippet logIn()}
+	<button
+		type="button"
+		onclick={sendToLogin}
+		class="min-h-11 touch-manipulation text-left text-sm font-medium text-muted-foreground underline"
+	>
+		Log in again to save your answers
+	</button>
+{/snippet}
+
+{#if view.kind === 'loading'}
+	<Skeleton {title} />
+{:else if playing}
+	<Player
+		run={playing}
+		{streak}
+		buzz={account.me?.settings.buzz ?? false}
+		{exitHref}
+		notice={loggedOut ? logIn : undefined}
+		{onanswer}
+		onplace={playing.lessonId ? onplace : undefined}
+		{onfinish}
+	/>
+{:else if view.kind === 'nothing'}
+	{#if request.kind === 'review'}
+		<Message
+			icon="done"
+			title="Nothing to review today"
+			text="Questions you get wrong come back here a day later."
+		/>
+	{:else}
+		<Message
+			icon="done"
+			title="No questions to show right now"
+			text="These questions are in your open exam. Come back after you submit it."
+		/>
+	{/if}
+{:else if view.kind === 'unsaved'}
+	<Message
+		icon="error"
+		title="Could not save your last answers yet"
+		text="They are kept on this device. Check your connection, then try again to get new questions."
+		action={again}
+	/>
+{:else if missing}
+	<Message
+		icon="missing"
+		title="We could not find that"
+		text="This topic is not open right now. Pick another one in Learn."
+	/>
+{:else if code === 'no_new_questions'}
+	<Message
+		icon="done"
+		title="No new questions right now"
+		text="You have seen every new question in this topic. You can still practice it with questions you have seen."
+		action={practice}
+	/>
+{:else if code === 'daily_limit'}
+	<Message
+		icon="done"
+		title={left ? 'Not enough questions left today' : "You have used today's questions"}
+		text="New questions come back at midnight. Lessons and reviews still work."
+	/>
+{:else if failure instanceof FileError && fileFailures > 1}
+	<Message
+		icon="error"
+		title="This still does not open"
+		text="The app may have been updated since you opened it. Your place in a lesson is kept."
+		action={reload}
+	/>
+{:else}
+	<Message
+		icon="error"
+		title="We could not open this"
+		text={failure instanceof ApiError
+			? failure.message
+			: 'Something went wrong. Check your connection, then try again.'}
+		action={again}
+	/>
+{/if}
