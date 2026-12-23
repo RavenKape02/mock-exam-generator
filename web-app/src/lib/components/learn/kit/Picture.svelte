@@ -12,9 +12,33 @@
 	}
 
 	let { picture, class: className }: Props = $props();
+
+	let Scene = $state.raw<SceneComponent | null>(null);
+	let failed = $state(false);
+
+	// Not {#await}: its code would be in the file every page loads, for this one use.
+	$effect(() => {
+		if (!('scene' in picture)) return;
+		let gone = false;
+		loadScene(picture.scene).then(
+			(scene) => {
+				if (!gone) Scene = scene;
+			},
+			() => {
+				if (!gone) failed = true;
+			}
+		);
+		return () => {
+			gone = true;
+			Scene = null;
+			failed = false;
+		};
+	});
 </script>
 
-{#snippet board(Scene: SceneComponent | null)}
+{#if failed}
+	<Board class={cn('text-lg font-normal', className)}><p>{picture.alt}</p></Board>
+{:else}
 	<Board class={cn('py-4 short:py-3', className)}>
 		<!-- Wide enough for the labels to stay readable. It keeps its room while a scene loads. -->
 		<div role="img" aria-label={picture.alt} class="aspect-square w-52 max-w-full short:w-44">
@@ -25,16 +49,4 @@
 			{/if}
 		</div>
 	</Board>
-{/snippet}
-
-{#if 'draw' in picture}
-	{@render board(null)}
-{:else}
-	{#await loadScene(picture.scene)}
-		{@render board(null)}
-	{:then Scene}
-		{@render board(Scene)}
-	{:catch}
-		<Board class={cn('text-lg font-normal', className)}><p>{picture.alt}</p></Board>
-	{/await}
 {/if}
