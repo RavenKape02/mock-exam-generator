@@ -96,6 +96,33 @@ it hands out with the always-pass test secret, skipping the hostname and action
 checks that a test answer cannot pass. In production the dummy token goes to the
 real secret like any other token and is refused.
 
+## Learn
+
+The Learn tab's part of the API. The design is in
+[`../docs/LEARN_PLAN.md`](../docs/LEARN_PLAN.md); the tables, wire format and
+rules are in sections 5.8 and 8.4 of the backend plan.
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/learn?level=` | The Learn tab: streak, today's tasks, every topic's level (`routers/insights.py`) |
+| `GET /api/learn/review?level=` | Today's Daily review, at most 15 questions |
+| `POST /api/learn/quick-5` | Five new questions of one topic, charged to the daily limit |
+| `POST /api/learn/sync` | Saves the answers and finishes the phone sends in the background |
+
+- **Answers:** Learn sends keys with its questions. Exam and practice papers
+  never do, so a question in the student's open exam must never come up in Learn
+  (`services/learn/questions.py`, `showable_ids`).
+- **Tables:** `review_items`, `quick_sets`, `learn_answers` and `learn_finishes`,
+  plus `users.exam_date` and `users.buzz` (migration `0031`). Migration `0032`
+  fills the review lists from past exams. Learn never writes the exam tables.
+- **One lock per student:** a sync, a new Quick 5, an exam start and a submit
+  all call `lock_user` (`services/user_lock.py`) before they lock or change
+  anything else. Its docstring has the full lock order. A new route that changes
+  Learn data must do the same.
+- **Resending is safe:** every answer and finish has an id made on the phone, and
+  a repeat changes nothing.
+- Levels, the streak and the day's tasks are worked out on read, not saved.
+
 ## Tests and lint
 
 Database tests need the compose Postgres running. They use `oplan_test` (or
