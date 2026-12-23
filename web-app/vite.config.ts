@@ -57,14 +57,14 @@ const PARTS: Record<string, RegExp> = {
 		/[\\/]components[\\/](?:student[\\/](?:DailyMeter|ExamListItem)|common[\\/]NativeSelect)\.|[\\/]lib[\\/]api[\\/]exams\./,
 	// Dashboard, progress, results, review and saved questions
 	history:
-		/[\\/](?:data-viz[\\/]TrendChart|student[\\/](?:LevelSwitch|WeakTopicList)|lib[\\/]api[\\/](?:saved|insights)|lib[\\/]data[\\/]sources)\.|[\\/]icons[\\/](?:bookmark|hourglass|list-checks|plus)\./,
+		/[\\/](?:data-viz[\\/]TrendChart|student[\\/](?:LevelSwitch|WeakTopicList)|lib[\\/]api[\\/](?:saved|insights)|lib[\\/]data[\\/]sources)\.|[\\/]icons[\\/](?:bookmark|hourglass|list-checks|minus|plus)\./,
 	// The admin question list is large, and "shared" would join it to a file students load
 	'question-list': /[\\/]components[\\/]admin[\\/]QuestionList\.svelte/,
 	// What the Learn page and the player share: today's plan, the lesson list and the chalk marks.
 	// Before the kit, which would take the marks along, so that the Learn page would load the whole
 	// kit for them
 	learn:
-		/[\\/]src[\\/]lib[\\/](?:components[\\/]learn[\\/]\w+\.svelte|learn[\\/](?!lessons[\\/](?:college|high_school)[\\/]))/,
+		/[\\/]src[\\/]lib[\\/](?:components[\\/]learn[\\/]\w+\.svelte|learn[\\/](?!scenes\.|lessons[\\/](?:college|high_school)[\\/]))/,
 	'learn-kit': /[\\/]components[\\/]learn[\\/]kit[\\/]/,
 	'learn-save': /[\\/]src[\\/]lib[\\/](?:state[\\/]learn-(?:outbox|place|queue)|api[\\/]learn\.)/
 };
