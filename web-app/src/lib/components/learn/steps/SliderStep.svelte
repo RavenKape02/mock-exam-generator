@@ -26,7 +26,12 @@
 	const at = $derived(typeof value === 'number' ? value : step.start);
 	const words = $derived(readout(step.scene, at, step.params ?? {}));
 	/** The scene keeps one scale for the whole slider, so it never jumps under the finger. */
-	const params = $derived({ ...step.params, min: step.min, max: step.max });
+	const params = $derived({
+		...step.params,
+		min: step.min,
+		max: step.max,
+		step: step.step
+	});
 
 	/** The longest sentence of the slider holds the room: a second line must not push the slider away
 	    from the finger. */

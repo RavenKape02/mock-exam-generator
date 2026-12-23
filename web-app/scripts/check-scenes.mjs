@@ -11,6 +11,7 @@ import {
 	angleKind,
 	balanceSides,
 	levelOutput,
+	levelPart,
 	lineEnds,
 	meanOf,
 	moonPath,
@@ -215,6 +216,19 @@ near(levelOutput(4, { rule: 'inverse', k: 12 }), 3);
 near(levelOutput(4, { rule: 'direct', k: 2 }), 8);
 near(levelOutput(20, { rule: 'peak', k: 4, peak: 25 }), 80);
 near(levelOutput(90, { rule: 'peak', k: 4, peak: 25 }), 0); // never below 0
+// The gauge says what the words say, also on a slider that starts at 0, where 12 ÷ 0 has no limit
+const ohms = { rule: 'inverse', k: 12, min: 0, max: 12, step: 1 };
+assert.deepEqual(
+	[0, 1, 2, 3, 4, 12].map((v) => levelPart(v, ohms)),
+	[1, 1, 1 / 2, 1 / 3, 1 / 4, 1 / 12]
+);
+near(levelPart(4, { ...ohms, min: 2 }), 0.5);
+near(levelPart(0.5, { ...ohms, step: 0.5 }), 1);
+near(levelPart(0.3, { ...ohms, min: -0.2, step: 0.1 }), 1 / 3);
+near(levelPart(5, { rule: 'direct', k: 2, min: 0, max: 20, step: 1 }), 0.25);
+assert.equal(levelPart(0, { rule: 'direct', k: 2, min: 0, max: 20, step: 1 }), 0);
+assert.equal(levelPart(0, { rule: 'direct', k: 2 }), 0);
+near(levelPart(20, { rule: 'peak', k: 4, peak: 25, min: 0, max: 50 }), 0.8);
 assert.deepEqual(balanceSides(4, { left: '2,3', right: 11 }), {
 	count: 2,
 	extra: 3,

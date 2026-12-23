@@ -1,7 +1,7 @@
 <script lang="ts">
 	// Two gauges: how much goes in, and how much comes out. The rule between them is not shown, so the
 	// student finds it by moving the first one.
-	import { clamp, levelOutput, numberOf, tidyStep, topOf, wrapWords } from '#lib/learn/scenes.js';
+	import { clamp, levelPart, tidyStep, topOf, wrapWords } from '#lib/learn/scenes.js';
 	import type { SceneParams } from '#lib/learn/types.js';
 
 	let { value, params }: { value: number; params: SceneParams } = $props();
@@ -9,16 +9,7 @@
 	const input = $derived(
 		value / (params.max === undefined ? tidyStep(value) : topOf(value, params))
 	);
-	const output = $derived.by(() => {
-		const amount = levelOutput(value, params);
-		if (params.rule === 'peak') return amount / 100;
-		if (params.max === undefined) return amount / tidyStep(amount);
-		// The most that comes out anywhere on the slider
-		const ends = [numberOf(params, 'min'), numberOf(params, 'max')].map((v) =>
-			levelOutput(v, params)
-		);
-		return amount / Math.max(amount, ...ends.filter(Number.isFinite));
-	});
+	const output = $derived(levelPart(value, params));
 </script>
 
 {#snippet gauge(x: number, part: number, name: string, fill: string)}

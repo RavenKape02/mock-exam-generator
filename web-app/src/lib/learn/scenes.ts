@@ -29,8 +29,8 @@ export function numberOf(params: SceneParams, name: string, otherwise = 0): numb
 const listOf = (value: number | string | undefined) => String(value).split(',').map(Number);
 
 /**
- * The largest value the picture must have room for. The slider passes its own range as `min` and
- * `max`, so the scale stays still while the student slides. A still picture has only its value.
+ * The largest value the picture must have room for. The slider passes its own range as `min`,
+ * `max` and `step`, so the scale stays still while the student slides. A still picture has only its value.
  */
 export const topOf = (value: number, params: SceneParams) =>
 	Math.max(value, numberOf(params, 'max', value));
@@ -138,6 +138,28 @@ export function levelOutput(value: number, params: SceneParams): number {
 	if (params.rule === 'peak')
 		return Math.max(0, 100 - k * Math.abs(value - numberOf(params, 'peak')));
 	return value * k;
+}
+
+/** The first stop of the slider above 0. Without a slider, or when it stays below 0, there is none. */
+function firstAboveZero(params: SceneParams): number {
+	const [min, step] = [numberOf(params, 'min'), numberOf(params, 'step')];
+	if (min > 0 || !step) return min;
+	return min + (Math.floor(-min / step + 1e-9) + 1) * step;
+}
+
+/** How full the output gauge of `level` is, from 0 to 1. A full one is the most on the slider. */
+export function levelPart(value: number, params: SceneParams): number {
+	const amount = levelOutput(value, params);
+	if (params.rule === 'peak') return amount / 100;
+	if (!amount) return 0;
+	// 12 ÷ 0 is without limit, so it cannot set the scale: the first stop above 0 does.
+	if (!Number.isFinite(amount)) return 1;
+	if (params.max === undefined) return clamp(amount / tidyStep(amount), 0, 1);
+	const ends = [
+		params.rule === 'inverse' ? firstAboveZero(params) : numberOf(params, 'min'),
+		numberOf(params, 'max')
+	].map((v) => levelOutput(v, params));
+	return clamp(amount / Math.max(amount, ...ends.filter(Number.isFinite)), 0, 1);
 }
 
 /** A side of `balance`, "2,3" being 2x + 3, and what both pans weigh when x is `value` */
