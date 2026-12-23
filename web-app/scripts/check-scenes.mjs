@@ -18,11 +18,13 @@ import {
 	meanOf,
 	moonPath,
 	parabolaPoints,
+	pointOf,
 	particlesAt,
 	readout,
 	seasonView,
 	show,
 	stepStart,
+	stepsApart,
 	tidyStep,
 	wrapWords
 } from '../src/lib/learn/scenes.ts';
@@ -249,6 +251,37 @@ assert.deepEqual(
 	].map(([slope, intercept]) => stepStart(slope, intercept, 6)),
 	[0, 0, 0, -1, -1, null, null, null, -1, null]
 );
+// Two lines crossing at the y-axis: a step there would look like the mark of a right angle, and two
+// steps in one place would hide each other.
+for (const slope of [-3, -2.5, -2, -1, -0.5, 0.5, 1, 2, 2.5, 3]) {
+	for (const compare of [-2, -0.5, 1, 2]) {
+		for (const intercept of [-2, 0, 2]) {
+			const starts = stepsApart(slope, compare, intercept, 6);
+			const said = `${slope} and ${compare} from ${intercept}: ${starts}`;
+			assert.ok(starts[0] !== null && starts[1] !== null, said);
+			assert.notEqual(starts[0], starts[1], said);
+			for (const [i, m] of [slope, compare].entries()) {
+				const start = /** @type {number} */ (starts[i]);
+				assert.ok(start > 0 || start + 1 < 0, `${said} is at the crossing`);
+				for (const x of [start, start + 1]) {
+					assert.ok(
+						Math.max(Math.abs(x), Math.abs(m * x + intercept)) <= 6,
+						`${said} leaves the paper`
+					);
+				}
+			}
+		}
+	}
+}
+// A flat line has no step, and neither has one that is too steep to have one off the crossing.
+assert.deepEqual(stepsApart(0, 8, 0, 6), [null, null]);
+assert.equal(stepsApart(0, 2, 0, 6)[1], 1);
+
+assert.deepEqual(pointOf({ point: '4,4' }), [4, 4]);
+assert.deepEqual(pointOf({ point: '-2,0.5' }), [-2, 0.5]);
+assert.equal(pointOf({}), null);
+assert.equal(pointOf({ point: 'here' }), null);
+
 // A parabola is one quadratic curve from three points: its middle must be on the curve too.
 for (const [a, h, k] of [
 	[1, 3, 0],

@@ -100,6 +100,29 @@ export const stepStart = (slope: number, intercept: number, limit: number) =>
 	) ?? null;
 
 /**
+ * The steps of two lines that cross at the y-axis, the second one `compare`. Neither touches the
+ * crossing, where it would look like the mark of a right angle, and they are never in one place: the
+ * first is on the left and the second on the right, when there is room. A flat line has none.
+ */
+export function stepsApart(slope: number, compare: number, intercept: number, limit: number) {
+	const room = (m: number, places: number[]) =>
+		places.filter(
+			(x) => m && [x, x + 1].every((end) => Math.abs(m * end + intercept) <= limit + 1e-9)
+		);
+	const firsts = room(slope, [-2, 1, -3, 2]);
+	const seconds = room(compare, [1, -2, 2, -3]);
+	// A steep line has few places, so the other one makes way.
+	const second = seconds.find((x) => firsts.some((y) => y !== x)) ?? seconds[0] ?? null;
+	return [firsts.find((x) => x !== second) ?? null, second] as const;
+}
+
+/** The point of `line`, "4,4" being x 4 and y 4 */
+export function pointOf(params: SceneParams): Point | null {
+	const [x, y] = listOf(params.point);
+	return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
+}
+
+/**
  * The part of y = a(x − h)² + k on the paper as one quadratic curve: start, control point, end.
  * It is exact, because the two tangents of a parabola always meet halfway between its ends.
  */
