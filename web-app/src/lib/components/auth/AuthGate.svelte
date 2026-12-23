@@ -99,9 +99,13 @@
 	});
 </script>
 
-<!-- Without the page (and the title it sets), the gate names the tab; its card has the h1 -->
+<!-- Without the page (and the title it sets), the gate names the tab; its card has the h1. Also while
+     it checks: SvelteKit reads the title out as soon as it has changed page, before the check ends,
+     and would say the name of the page the student just left. -->
 <svelte:head>
-	{#if status === 'forbidden'}
+	{#if status === 'checking'}
+		<title>{head ? `${head.title} · ` : ''}Oplan Aral</title>
+	{:else if status === 'forbidden'}
 		<title>No access · Oplan Aral</title>
 	{:else if status === 'error'}
 		<title>Could not open this page · Oplan Aral</title>
