@@ -29,7 +29,18 @@
       "subject-math": { "role": "data", "displayName": "Math Green", "canonical": "#1f8a5b", "dark": "#4cc28a", "cssVar": "--subject-math / --chart-1" },
       "subject-science": { "role": "data", "displayName": "Science Amber", "canonical": "#b7791f", "dark": "#e2a84b", "cssVar": "--subject-science / --chart-2", "tonalRamp": ["oklch(15% 0.054 70)", "oklch(25% 0.084 70)", "oklch(35% 0.108 70)", "oklch(45% 0.12 70)", "oklch(55% 0.12 70)", "oklch(68% 0.096 70)", "oklch(82% 0.06 70)", "oklch(95% 0.018 70)"] },
       "subject-reading": { "role": "data", "displayName": "Reading Blue", "canonical": "#3d74d9", "dark": "#7fa2f0", "cssVar": "--subject-reading / --chart-3", "tonalRamp": ["oklch(15% 0.077 262)", "oklch(25% 0.119 262)", "oklch(35% 0.153 262)", "oklch(45% 0.17 262)", "oklch(55% 0.17 262)", "oklch(68% 0.136 262)", "oklch(82% 0.085 262)", "oklch(95% 0.026 262)"] },
-      "subject-language": { "role": "data", "displayName": "Language Pink", "canonical": "#c8519f", "dark": "#e384c2", "cssVar": "--subject-language / --chart-4", "tonalRamp": ["oklch(15% 0.077 345)", "oklch(25% 0.119 345)", "oklch(35% 0.153 345)", "oklch(45% 0.17 345)", "oklch(55% 0.17 345)", "oklch(68% 0.136 345)", "oklch(82% 0.085 345)", "oklch(95% 0.026 345)"] }
+      "subject-language": { "role": "data", "displayName": "Language Pink", "canonical": "#c8519f", "dark": "#e384c2", "cssVar": "--subject-language / --chart-4", "tonalRamp": ["oklch(15% 0.077 345)", "oklch(25% 0.119 345)", "oklch(35% 0.153 345)", "oklch(45% 0.17 345)", "oklch(55% 0.17 345)", "oklch(68% 0.136 345)", "oklch(82% 0.085 345)", "oklch(95% 0.026 345)"] },
+      "press": { "role": "learn", "displayName": "Press Green", "canonical": "#1a7a4f", "dark": "#4cc28a", "cssVar": "--press" },
+      "press-edge": { "role": "learn", "displayName": "Press Edge", "canonical": "#0f4d32", "dark": "#2a7c55", "cssVar": "--press-edge" },
+      "press-foreground": { "role": "learn", "displayName": "Press Text", "canonical": "#ffffff", "dark": "#0b1a13", "cssVar": "--press-foreground" },
+      "key-edge": { "role": "learn", "displayName": "Key Edge", "canonical": "#cfd8d2", "dark": "#36433d", "cssVar": "--key-edge" },
+      "track": { "role": "learn", "displayName": "Track", "canonical": "#d6ded9", "dark": "#29342f", "cssVar": "--track" },
+      "danger-edge": { "role": "learn", "displayName": "Wrong Edge", "canonical": "#74150e", "dark": "#a4463c", "cssVar": "--danger-edge" },
+      "board": { "role": "learn", "displayName": "Board", "canonical": "#16352b", "dark": "#0d211a", "cssVar": "--board" },
+      "chalk": { "role": "learn", "displayName": "Chalk", "canonical": "#f1f5ee", "dark": "#f1f5ee", "cssVar": "--chalk" },
+      "chalk-soft": { "role": "learn", "displayName": "Soft Chalk", "canonical": "#bcd0c4", "dark": "#bcd0c4", "cssVar": "--chalk-soft" },
+      "chalk-line": { "role": "learn", "displayName": "Chalk Line", "canonical": "#2c5444", "dark": "#2c5444", "cssVar": "--chalk-line" },
+      "chalk-axis": { "role": "learn", "displayName": "Chalk Axis", "canonical": "#8fb0a0", "dark": "#8fb0a0", "cssVar": "--chalk-axis" }
     },
     "typographyMeta": {
       "display": { "displayName": "Display", "purpose": "The landing-page promise only." },
