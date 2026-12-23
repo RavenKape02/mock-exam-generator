@@ -34,6 +34,7 @@ function solveScreens(step: SolveStep): SolvePlay[] {
 	if (!asks.length) return [{ ...step, ask: null, from: 0 }];
 	return asks.map((ask, n) => ({
 		...step,
+		...(step.lines[ask].ask?.hint && { hint: step.lines[ask].ask.hint }),
 		id: n ? `${step.id}.${n + 1}` : step.id,
 		// Lines before this one are given, also the one asked on the screen before.
 		lines: step.lines

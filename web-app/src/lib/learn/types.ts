@@ -50,7 +50,13 @@ interface Graded extends Base {
 /** One part of a drawing on a 100 x 100 box, y down. `soft` is the quieter chalk. */
 export type DrawPart =
 	| { line: [number, number][]; closed?: boolean; dashed?: boolean; soft?: boolean }
-	| { circle: [x: number, y: number, r: number]; dashed?: boolean; soft?: boolean }
+	/** `filled` is for a dot, such as a point on a graph */
+	| {
+			circle: [x: number, y: number, r: number];
+			dashed?: boolean;
+			soft?: boolean;
+			filled?: true;
+	  }
 	/** An angle mark or part of a circle, clockwise from `from` to `to`, in degrees; 0 points right */
 	| { arc: [x: number, y: number, r: number, from: number, to: number]; soft?: boolean }
 	/** The small square of a right angle, its corner at x, y, turned by `turn` degrees */
@@ -73,8 +79,8 @@ export interface SolveLine {
 	text: Txt;
 	/** What was done, e.g. "Divide both sides by 2" */
 	note: Txt;
-	/** Left out for the student. `options[answer]` must equal `text`. */
-	ask?: { options: Txt[]; answer: number; why: Txt };
+	/** Left out for the student. `options[answer]` must equal `text`. `hint` is shown instead of the step's. */
+	ask?: { options: Txt[]; answer: number; why: Txt; hint?: Txt };
 }
 export interface SolveStep extends Base, Pictured {
 	type: 'solve';

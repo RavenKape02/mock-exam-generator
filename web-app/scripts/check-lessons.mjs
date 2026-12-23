@@ -50,10 +50,16 @@ const oneOf =
 		values.includes(/** @type {string} */ (v));
 const like = (/** @type {RegExp} */ pattern) => (/** @type {unknown} */ v) =>
 	pattern.test(String(v));
+/** "4,4" or "-2,0.5": whole numbers or halves on the paper of `line`, which goes from -6 to 6 */
+const point = (/** @type {unknown} */ v) =>
+	/^-?\d(\.5)?,-?\d(\.5)?$/.test(String(v)) &&
+	String(v)
+		.split(',')
+		.every((n) => Math.abs(Number(n)) <= 6);
 /** Each scene's parameters. The ones after `?` can be left out. */
 /** @type {Record<string, Record<string, Test>>} */
 const SCENES = {
-	line: { 'intercept?': number, 'compare?': number },
+	line: { 'intercept?': number, 'compare?': number, 'point?': point },
 	parabola: { 'a?': number, 'k?': number },
 	'fraction-bar': { parts: number, 'compare?': like(/^\d+\/\d+$/) },
 	'percent-grid': {},
@@ -254,6 +260,9 @@ function* stepProblems(/** @type {Step} */ step, /** @type {Lesson} */ lesson) {
 					yield `line ${i}: option ${LETTERS[ask.answer]} is not the line's text`;
 				}
 				if (!plainText(ask.why ?? '').trim()) yield `line ${i}: has no why`;
+				if (ask.hint !== undefined && !plainText(ask.hint).trim()) {
+					yield `line ${i}: has an empty hint`;
+				}
 			}
 			const last = step.lines.findLastIndex((line) => line.ask);
 			// The screen ends at the line it asks for.
@@ -339,8 +348,13 @@ export function checkLesson(id, lesson) {
 		if (ids.has(step.id)) problems.push(`two steps have the id "${step.id}"`);
 		ids.add(step.id);
 		for (const problem of stepProblems(step, lesson)) problems.push(`${step.id}: ${problem}`);
-		if ((step.type === 'question' || step.type === 'solve') && !step.hint) {
+		const asks = step.type === 'solve' ? step.lines.flatMap((line) => line.ask ?? []) : [];
+		const hinted = asks.length > 0 && asks.every((ask) => ask.hint);
+		if ((step.type === 'question' || step.type === 'solve') && !step.hint && !hinted) {
 			warnings.push(`${step.id}: has no hint`);
+		}
+		if (hinted && step.hint) {
+			warnings.push(`${step.id}: its own hint never shows, because each ask has one`);
 		}
 		const graded = step.type === 'solve' ? step.lines.some((line) => line.ask) : 'why' in step;
 		if (filipino && graded && !hasFilipino(step)) {
@@ -403,6 +417,7 @@ export function blindLesson(/** @type {Lesson} */ lesson) {
 			asks++;
 			return {
 				answerAs: asks === 1 ? step.id : `${step.id}.${asks}`,
+				...(line.ask.hint && { hint: line.ask.hint }),
 				options: strip(line.ask.options)
 			};
 		});

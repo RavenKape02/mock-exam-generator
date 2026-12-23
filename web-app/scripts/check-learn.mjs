@@ -254,6 +254,18 @@ await check('an ask on the first line has nothing to reveal', () => {
 	assert.equal(footerFor(first, undefined, startShown(first), false).action, 'check');
 });
 
+await check('a line with its own hint uses it on its screen, and only there', () => {
+	const copy = structuredClone(lesson);
+	const two = copy.steps[3];
+	assert.ok(two.type === 'solve' && two.lines[3].ask);
+	two.hint = 'Undo the plus first.';
+	two.lines[3].ask.hint = 'Now undo the times.';
+	const [first, second] = expandLesson(copy).filter((s) => s.id.startsWith('s4'));
+	assert.equal('hint' in first && first.hint, 'Undo the plus first.');
+	assert.equal('hint' in second && second.hint, 'Now undo the times.');
+	assert.equal('hint' in solve('s4'), false);
+});
+
 await check('a step gets its text, and the lesson file is left alone', () => {
 	const question = step('s5');
 	assert.ok(question.type === 'question');
@@ -657,6 +669,11 @@ await check('the validator passes a good lesson', () => {
 		l.steps[0].picture = { alt: 'a', draw: [{ arc: [90, 50, 20, 120, -120] }] };
 	});
 	assert.deepEqual(arc.problems, []);
+	// The point can stand between two grid lines and on the edge of the paper.
+	for (const point of ['4,4', '-2,6', '0.5,-1.5']) {
+		const { problems } = checked((l) => (stepOf(l, 's11').params = { point }));
+		assert.deepEqual(problems, [], point);
+	}
 });
 
 await check('the validator finds each mistake', () => {
@@ -689,6 +706,10 @@ await check('the validator finds each mistake', () => {
 		['is not a stop', (l) => (stepOf(l, 's11').start = 0.05)],
 		['unknown scene', (l) => (stepOf(l, 's11').scene = 'rocket')],
 		['has no parameter "slope"', (l) => (stepOf(l, 's11').params = { slope: 1 })],
+		['point cannot be "4;4"', (l) => (stepOf(l, 's11').params = { point: '4;4' })],
+		['point cannot be "4,4.2"', (l) => (stepOf(l, 's11').params = { point: '4,4.2' })],
+		['point cannot be "2,6.5"', (l) => (stepOf(l, 's11').params = { point: '2,6.5' })],
+		['line 1: has an empty hint', (l) => (stepOf(l, 's3').lines[1].ask.hint = ' ')],
 		[
 			'leaves the 100 squares',
 			(l) => Object.assign(stepOf(l, 's11'), { scene: 'percent-grid', params: {}, max: 150 })
@@ -755,6 +776,21 @@ await check('the validator finds each mistake', () => {
 			`expected "${expected}", found ${JSON.stringify(problems)}`
 		);
 	}
+});
+
+await check('a solve step has a hint when each of its asks has one', () => {
+	const hinted = (/** @type {(l: any) => void} */ change) =>
+		!checked(change).warnings.some((w) => w.startsWith('s4: has no hint'));
+	const asks = (/** @type {any} */ l) => [1, 3].map((i) => stepOf(l, 's4').lines[i].ask);
+	assert.ok(!hinted(() => {}));
+	assert.ok(!hinted((l) => (asks(l)[0].hint = 'A clue')));
+	assert.ok(hinted((l) => asks(l).forEach((ask) => (ask.hint = 'A clue'))));
+	assert.ok(hinted((l) => (stepOf(l, 's4').hint = 'A clue')));
+	const { warnings } = checked((l) => {
+		stepOf(l, 's3').hint = 'A clue';
+		stepOf(l, 's3').lines[1].ask.hint = 'Another clue';
+	});
+	assert.ok(warnings.includes('s3: its own hint never shows, because each ask has one'));
 });
 
 await check('a mistyped lesson name fails instead of checking nothing', () => {
