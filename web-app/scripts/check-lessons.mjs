@@ -32,6 +32,9 @@ const COMMANDS = new Set(
 /** Learn never names a real exam or school. "UP" only in capitals: "up" is a word. */
 const BANNED = /\b(?:UPCAT|PSHS|NCE|DOST|UP)\b/;
 
+/** About how many characters of a title fit on one line of a 320px phone */
+const TITLE = 30;
+
 /** The start of a table as RichText finds one (TABLE in components/exam/exam.ts): |-5| is none. */
 const TABLE = /^[ \t]*\|.+\|[ \t]*\n[ \t]*\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*$/m;
 
@@ -326,6 +329,40 @@ function* stepProblems(/** @type {Step} */ step, /** @type {Lesson} */ lesson) {
 	}
 }
 
+/** The right letter of each graded screen, in order; undefined for one without letters. */
+const rightLetters = (/** @type {Step[]} */ steps) =>
+	steps.flatMap((step) => {
+		if (step.type === 'question' || step.type === 'pattern') {
+			return [{ id: step.id, letter: LETTERS[step.answer] }];
+		}
+		if (step.type === 'solve') {
+			const asks = step.lines.flatMap((line) => line.ask ?? []);
+			return asks.map((ask) => ({ id: step.id, letter: LETTERS[ask.answer] }));
+		}
+		return 'why' in step ? [{ id: step.id, letter: undefined }] : [];
+	});
+
+/** Right letters a student could guess: the same one three times in a row, or most of the time. */
+function* letterWarnings(/** @type {Step[]} */ steps) {
+	const screens = rightLetters(steps);
+	for (const [i, { id, letter }] of screens.entries()) {
+		const before = screens.slice(0, i).reverse();
+		const other = before.findIndex((screen) => screen.letter !== letter);
+		// Once for each row of them, however long it gets
+		if (letter && (other < 0 ? before.length : other) === 2) {
+			yield `${id}: ${letter} is right for the 3rd time in a row`;
+		}
+	}
+	const lettered = screens.flatMap(({ letter }) => letter ?? []);
+	for (const letter of LETTERS) {
+		const count = lettered.filter((other) => other === letter).length;
+		// One step alone says nothing.
+		if (lettered.length > 1 && count > lettered.length / 2) {
+			yield `${letter} is right in ${count} of ${lettered.length} lettered steps`;
+		}
+	}
+}
+
 /**
  * Everything wrong with the lesson in the file of `id`, and what is only worth a look.
  * @param {string} id
@@ -343,6 +380,7 @@ export function checkLesson(id, lesson) {
 	const { steps, texts = {} } = lesson;
 	if (steps.length < 8 || steps.length > 12) problems.push(`has ${steps.length} steps (8 to 12)`);
 	const ids = new Set();
+	warnings.push(...letterWarnings(steps));
 	const filipino = id.split('/')[2]?.startsWith('filipino-');
 	for (const step of steps) {
 		if (ids.has(step.id)) problems.push(`two steps have the id "${step.id}"`);
@@ -352,6 +390,11 @@ export function checkLesson(id, lesson) {
 		const hinted = asks.length > 0 && asks.every((ask) => ask.hint);
 		if ((step.type === 'question' || step.type === 'solve') && !step.hint && !hinted) {
 			warnings.push(`${step.id}: has no hint`);
+		}
+		if (step.title?.length > TITLE) {
+			warnings.push(
+				`${step.id}: its title has ${step.title.length} characters (${TITLE} fit on one line)`
+			);
 		}
 		if (hinted && step.hint) {
 			warnings.push(`${step.id}: its own hint never shows, because each ask has one`);

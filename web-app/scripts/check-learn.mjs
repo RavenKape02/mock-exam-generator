@@ -793,6 +793,49 @@ await check('a solve step has a hint when each of its asks has one', () => {
 	assert.ok(warnings.includes('s3: its own hint never shows, because each ask has one'));
 });
 
+await check('a title that is too long for one line is worth a look', () => {
+	const long = (/** @type {number} */ length) =>
+		checked((l) => (l.steps[0].title = 'a'.repeat(length))).warnings.filter((w) =>
+			w.includes('title')
+		);
+	assert.deepEqual(long(30), []);
+	assert.deepEqual(long(31), ['s1: its title has 31 characters (30 fit on one line)']);
+});
+
+await check('right letters that can be guessed are worth a look', () => {
+	// The lettered steps are s3 A, s4 B, s4.2 C, s5 B, s9 A and s10 B. A mistake step is between s5 and s9.
+	const letters = (/** @type {(l: any) => void} */ change) =>
+		checked(change).warnings.filter((w) => / is right /.test(w));
+	const answer = (/** @type {any} */ l, /** @type {string} */ id, /** @type {number} */ to) => {
+		const step = stepOf(l, id);
+		if (step.type !== 'solve') return (step.answer = to);
+		const line = step.lines.at(-1);
+		line.ask.answer = to;
+		line.text = line.ask.options[to];
+	};
+	assert.deepEqual(
+		letters(() => {}),
+		[]
+	);
+	// s4, s4.2 and s5
+	assert.deepEqual(
+		letters((l) => answer(l, 's4', 1)),
+		['s5: B is right for the 3rd time in a row', 'B is right in 4 of 6 lettered steps']
+	);
+	// Half of them is fine, and so is a step without letters between two of them.
+	assert.deepEqual(
+		letters((l) => answer(l, 's9', 1)),
+		['B is right in 4 of 6 lettered steps']
+	);
+	assert.deepEqual(
+		letters((l) => {
+			answer(l, 's9', 1);
+			answer(l, 's5', 0);
+		}),
+		[]
+	);
+});
+
 await check('a mistyped lesson name fails instead of checking nothing', () => {
 	const run = (/** @type {string} */ prefix) =>
 		spawnSync(process.execPath, ['check-lessons.mjs', prefix], {
