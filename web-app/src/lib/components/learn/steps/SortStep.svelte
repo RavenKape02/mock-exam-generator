@@ -490,9 +490,12 @@
 					class={cn(
 						'absolute inset-0 rounded-card border-2 bg-card transition-colors duration-100',
 						over === g
-							? 'border-press bg-[color-mix(in_oklab,var(--press)_14%,var(--card))]'
+							? 'border-press bg-[color-mix(in_oklab,var(--press)_14%,var(--card))] forced-colors:border-4 forced-colors:border-[Highlight]'
 							: 'border-dashed',
-						over !== g && (held !== null || lifted !== null ? 'border-press' : 'border-key-edge')
+						over !== g &&
+							(held !== null || lifted !== null
+								? 'border-press forced-colors:border-[Highlight]'
+								: 'border-key-edge')
 					)}
 				></span>
 				<!-- The button covers the whole box, under the items: its label stays free of them. -->
