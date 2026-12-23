@@ -177,8 +177,9 @@ function* pictureProblems(/** @type {import('../src/lib/learn/types.ts').Picture
 
 function* cellProblems(/** @type {PatternCell} */ cell, /** @type {string} */ where) {
 	if (!cell.alt?.trim()) yield `${where} has no alt`;
-	const kinds = [cell.shapes, cell.text, cell.net].filter((x) => x !== undefined);
-	if (kinds.length !== 1) yield `${where} needs exactly one of shapes, text or net`;
+	const kinds = [cell.shapes, cell.text?.trim(), cell.net].filter((x) => x !== undefined);
+	if (kinds.length !== 1 || !kinds[0].length)
+		yield `${where} needs exactly one of shapes, text or net`;
 	for (const shape of cell.shapes ?? []) {
 		if (!SHAPES.includes(shape.kind)) yield `${where} has an unknown shape "${shape.kind}"`;
 	}
@@ -199,6 +200,7 @@ function* choiceProblems(
 	}
 	const seen = new Set();
 	for (const choice of choices.map((c) => c.trim())) {
+		if (!choice) yield `has an empty one among its ${what}`;
 		if (seen.has(choice)) yield `has two equal ${what}: ${JSON.stringify(choice)}`;
 		seen.add(choice);
 	}
@@ -296,9 +298,11 @@ function* stepProblems(/** @type {Step} */ step, /** @type {Lesson} */ lesson) {
 			const { items, groups } = step;
 			if (items.length < 4 || items.length > 8) yield `has ${items.length} items (4 to 8)`;
 			if (groups.length < 2 || groups.length > 3) yield `has ${groups.length} groups (2 or 3)`;
+			if (groups.some((group) => !plainText(group).trim())) yield 'has a group with no name';
 			for (const [i, item] of items.entries()) {
 				if (!isIndex(item.group, groups.length)) yield `item ${i} is in no group`;
-				if ((item.text === undefined) === (item.cell === undefined)) {
+				const blank = item.text !== undefined && !plainText(item.text).trim();
+				if (blank || (item.text === undefined) === (item.cell === undefined)) {
 					yield `item ${i} needs either text or cell`;
 				}
 				if (item.cell) yield* cellProblems(item.cell, `item ${i}`);

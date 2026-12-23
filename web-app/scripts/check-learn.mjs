@@ -675,6 +675,8 @@ await check('the validator finds each mistake', () => {
 		['has lines after its last ask', (l) => stepOf(l, 's3').lines.push({ text: 'a', note: 'b' })],
 		['two equal options', (l) => (stepOf(l, 's5').options = ['5x', ['5', 'x']])],
 		['two equal options (by alt)', (l) => (stepOf(l, 's9').options[1].alt = 'three')],
+		['empty one among its options', (l) => (stepOf(l, 's5').options = ['', '5x'])],
+		['empty one among its lines', (l) => (stepOf(l, 's6').lines[2] = ' ')],
 		['has 1 options', (l) => (stepOf(l, 's5').options = ['4x'])],
 		['has 6 options', (l) => (stepOf(l, 's5').options = ['1', '2', '3', '4', '5', '6'])],
 		['has 3 items', (l) => stepOf(l, 's12').items.pop()],
@@ -704,6 +706,13 @@ await check('the validator finds each mistake', () => {
 		['line break between two $', (l) => (l.steps[0].body = ['$x =\n3$'])],
 		['has a blank line', (l) => (l.steps[0].body = ['One.\n\nTwo.'])],
 		['exactly one of shapes', (l) => delete stepOf(l, 's9').frames[0].text],
+		[
+			'option 0 needs exactly one of shapes',
+			(l) => (stepOf(l, 's10').options[0] = { alt: 'a', shapes: [] })
+		],
+		['frame 1 needs exactly one', (l) => (stepOf(l, 's9').frames[1] = { alt: 'two', text: ' ' })],
+		['item 1 needs either', (l) => (stepOf(l, 's12').items[1].text = '')],
+		['a group with no name', (l) => (stepOf(l, 's12').groups[0] = '')],
 		['notes for 3 frames', (l) => stepOf(l, 's9').notes.pop()],
 		['do not fill rows of 2', (l) => (stepOf(l, 's9').columns = 2)],
 		['has no alt', (l) => (l.steps[0].picture = { alt: '', draw: [{ circle: [50, 50, 9] }] })],
