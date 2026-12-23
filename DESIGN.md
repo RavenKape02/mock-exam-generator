@@ -254,7 +254,7 @@ A cool green-grey classroom with one chalkboard green, one chalk yellow, ink for
 
 **Desktop and tablet (768px and up):** a fixed-height shell. A 64px icon rail sits on the left inside a 14px outer gutter, with a 16px gap to the main area. The main area scrolls on its own (with Lenis smooth scrolling) and is capped at 1440px. App screens are a card grid with 16px gaps. The dashboard is a 3-column grid: the hero card spans two columns, the daily meter sits beside it, three cards fill the next row, and recent exams spans the full width.
 
-**Phone (under 768px):** the rail is replaced by a sticky top bar (logo and avatar, solid ground) and a fixed bottom tab bar with four tabs, each at least 56px tall. Cards stack in one column with a 16px side gutter, and the page leaves room at the bottom for the tab bar and the safe area.
+**Phone (under 768px):** the rail is replaced by a sticky top bar (logo and avatar, solid ground) and a fixed bottom tab bar with five tabs (Home, Learn, New exam, History, Progress), each at least 56px tall. The admin bar has fewer. With five tabs the label uses the small size, so all of them fit on one line at 320px. Cards stack in one column with a 16px side gutter, and the page leaves room at the bottom for the tab bar and the safe area.
 
 **Focus screens (Take exam):** no rail. A top bar holds the exam name, subject tabs (a segmented control), the timer and "Save and leave". The question card takes most of the width; the answer sheet card sits on the right on desktop and becomes a "0 / 28" pill in the bottom bar on phones. On a short screen below laptop width (a phone held sideways, a laptop at 200% zoom) the top bar scrolls away with the page and the phone subject strip hides, while the status strip (time warnings, offline, not saved) and the bottom bar stay. The bar comes back while keyboard focus is in it.
 
@@ -315,7 +315,7 @@ Tactile ink pills.
 - **Error / Disabled:** danger stroke and danger ring; disabled at half opacity.
 
 ### Navigation
-- **Desktop rail:** 64px wide Rail Green column with 26px radius, logo tile at the top, four 44px round icon links, Settings and avatar at the bottom. The current page sits on a chalk-yellow circle that slides between items (380ms, spring). Idle icons are Rail Chalk Text and turn white on hover. Labels appear as tooltips to the right on hover or focus.
+- **Desktop rail:** 64px wide Rail Green column with 26px radius, logo tile at the top, five 44px round icon links for students (Dashboard, Learn, New exam, History, Progress), Settings and avatar at the bottom. The current page sits on a chalk-yellow circle that slides between items (380ms, spring). Idle icons are Rail Chalk Text and turn white on hover. Labels appear as tooltips to the right on hover or focus.
 - **Phone tab bar:** fixed solid white bar with a top hairline. Each tab is an icon over a 0.8125rem label; the active tab turns brand green and its icon sits on a Chalkboard Wash pill.
 - **Segmented control:** Soft Slate pill track with a white thumb that slides under the chosen option (380ms, spring). Used for subject tabs on the exam, question counts and theme in Settings.
 
