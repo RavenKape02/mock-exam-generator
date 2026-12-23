@@ -39,19 +39,32 @@ class MockToday(ApiModel):
 
 
 class TopicDone(ApiModel):
-    """The latest lesson or Quick 5 finished today. ``lessonId`` is null for a Quick 5."""
+    """The latest lesson or Quick 5 finished today.
+
+    ``lessonId`` is null for a Quick 5, and ``size``, how many questions it had
+    (it can be fewer than five), is null for a lesson.
+    """
 
     kind: Literal["lesson", "quick5"]
     subject: SubjectSlug
     topic: str
     lesson_id: str | None
+    size: int | None
+
+
+class OpenQuickSet(ApiModel):
+    """A Quick 5 from today with ``left`` of its ``size`` questions still to answer."""
+
+    size: int
+    left: int
 
 
 class LearnTopic(ApiModel):
     """One topic's level, from its last 10 answers.
 
     ``rank`` 0 is the topic to work on first. ``newLeft`` is how many new
-    questions a Quick 5 can still take from it.
+    questions a Quick 5 can still take from it. ``openSet`` is the topic's
+    half-done Quick 5: it goes on uncharged, also when nothing new is left.
     """
 
     subject: SubjectSlug
@@ -61,6 +74,7 @@ class LearnTopic(ApiModel):
     correct: int
     rank: int
     new_left: int
+    open_set: OpenQuickSet | None
 
 
 class LearnHome(ApiModel):

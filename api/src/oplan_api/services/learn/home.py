@@ -11,23 +11,25 @@ from datetime import date, datetime
 from fractions import Fraction
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
 from oplan_api.config import Settings
-from oplan_api.models import Exam, LearnFinish, Subject, Topic, User
+from oplan_api.models import Exam, LearnFinish, QuickSet, Subject, Topic, User
 from oplan_api.schemas.exams import ExamLevel
 from oplan_api.schemas.learn_home import (
     LearnHome,
     LearnStreak,
     LearnTopic,
     MockToday,
+    OpenQuickSet,
     ReviewToday,
     TopicDone,
 )
 from oplan_api.services.learn.ladder import DAILY_CAP
 from oplan_api.services.learn.levels import State, TopicState, topic_states
-from oplan_api.services.learn.quick5 import fresh_topic_units
+from oplan_api.services.learn.questions import showable_ids
+from oplan_api.services.learn.quick5 import fresh_topic_units, open_sets
 from oplan_api.services.learn.review_list import day_bounds, due_ids, reviewed_today
 from oplan_api.services.learn.streak import active_days, streak
 from oplan_api.services.pool import SubjectPool, load_pools
@@ -91,10 +93,25 @@ def _topic_done(
     """The latest lesson or Quick 5 the student finished today at this level."""
     start, end = day_bounds(today, tz)
     row = session.execute(
-        select(LearnFinish.kind, Subject.slug, Topic.slug, LearnFinish.lesson_id)
+        select(
+            LearnFinish.kind,
+            Subject.slug,
+            Topic.slug,
+            LearnFinish.lesson_id,
+            func.cardinality(QuickSet.question_ids),
+        )
         # A Daily review has no topic, so this leaves it out.
         .join(Topic, Topic.id == LearnFinish.topic_id)
         .join(Subject, Subject.id == LearnFinish.subject_id)
+        # A Quick 5 finishes under its set's own id.
+        .outerjoin(
+            QuickSet,
+            and_(
+                LearnFinish.kind == "quick5",
+                QuickSet.user_id == LearnFinish.user_id,
+                QuickSet.id == LearnFinish.id,
+            ),
+        )
         .where(
             LearnFinish.user_id == user_id,
             LearnFinish.level_id == level_id,
@@ -106,12 +123,17 @@ def _topic_done(
     ).first()
     if row is None:
         return None
-    kind, subject, topic, lesson_id = row
-    return TopicDone(kind=kind, subject=subject, topic=topic, lesson_id=lesson_id)
+    kind, subject, topic, lesson_id, size = row
+    return TopicDone(kind=kind, subject=subject, topic=topic, lesson_id=lesson_id, size=size)
 
 
 def _topics(
-    session: Session, user_id: str, level_id: int, tz: ZoneInfo, pools: Sequence[SubjectPool]
+    session: Session,
+    user_id: str,
+    level_id: int,
+    tz: ZoneInfo,
+    today: date,
+    pools: Sequence[SubjectPool],
 ) -> list[LearnTopic]:
     """Every active topic of the level in catalog order, with its level and rank.
 
@@ -127,10 +149,12 @@ def _topics(
     order = weakest_order([topic_id for topic_id, *_ in rows], states)
     ranks = {topic_id: rank for rank, topic_id in enumerate(order)}
     by_subject = {pool.subject.id: pool for pool in pools}
+    started = open_sets(session, user_id, today, showable_ids(pools))
     topics = []
     for topic_id, slug, subject_id, subject in rows:
         known = states.get(topic_id, NO_ANSWERS)
         fresh = fresh_topic_units(by_subject[subject_id], topic_id)
+        going = started.get(topic_id)
         topics.append(
             LearnTopic(
                 subject=subject,
@@ -140,6 +164,10 @@ def _topics(
                 correct=known.correct,
                 rank=ranks[topic_id],
                 new_left=sum(unit.size for unit in fresh),
+                # What the player shows: retired questions are in neither number.
+                open_set=OpenQuickSet(size=going.answered + len(going.left), left=len(going.left))
+                if going is not None
+                else None,
             )
         )
     return topics
@@ -193,7 +221,7 @@ def learn_home(
         topic_done=_topic_done(session, user_id, level_id, tz, today),
         exam_date=user.exam_date,
         days_left=days_left,
-        topics=_topics(session, user_id, level_id, tz, pools),
+        topics=_topics(session, user_id, level_id, tz, today, pools),
         finished_lessons=[lesson_id for lesson_id in finished_lessons if lesson_id is not None],
         usage=usage_for(session, user_id, settings, moment),
     )

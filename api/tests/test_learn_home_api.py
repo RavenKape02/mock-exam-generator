@@ -18,8 +18,9 @@ from oplan_api.services.learn.home import weakest_order
 from oplan_api.services.learn.levels import TopicState
 from oplan_api.services.seen import mark_seen
 from oplan_api.services.timeutil import utc_now
+from oplan_api.services.usage import charge_questions
 from tests.factories import make_exam, make_question, make_topic, make_user, seeded_subject
-from tests.learn_factory import TZ, make_answer, make_finish, make_review, today
+from tests.learn_factory import TZ, make_answer, make_finish, make_review, make_set, today
 from tests.reports_factory import exam_of
 from tests.results_factory import answered_exam
 from tests.tokens import TokenFactory
@@ -79,7 +80,7 @@ def test_a_new_student(auth_client, tokens, db_session, user, algebra, geometry)
 
     usage = body.pop("usage")
     assert (usage["usedToday"], usage["left"]) == (0, usage["dailyLimit"])
-    fresh = {"state": "new", "answered": 0, "correct": 0}
+    fresh = {"state": "new", "answered": 0, "correct": 0, "openSet": None}
     assert body == {
         "level": "college",
         "streak": {"days": 0, "todayDone": False},
@@ -162,6 +163,61 @@ def test_new_left_is_what_quick_5_can_give(
     after = home(auth_client, tokens)
     assert [topic["newLeft"] for topic in after["topics"]] == [0, 0]
     assert after["usage"]["usedToday"] == 5
+
+
+def start_quick_5(client: TestClient, tokens: TokenFactory, topic: Topic) -> dict[str, Any]:
+    response = client.post(
+        "/api/learn/quick-5",
+        json={"id": str(uuid.uuid4()), "level": "college", "subject": "math", "topic": topic.slug},
+        headers=tokens.headers(USER),
+    )
+    assert response.status_code == 200, response.json()
+    return response.json()
+
+
+@pytest.mark.parametrize("ran_out", ["topic", "daily limit"])
+def test_a_half_done_quick_5_is_offered_when_nothing_new_can_be(
+    auth_client, tokens, db_session, user, algebra, geometry, ran_out
+) -> None:
+    bank = add_questions(db_session, algebra, 5 if ran_out == "topic" else 9)
+    if ran_out == "daily limit":
+        limit = home(auth_client, tokens)["usage"]["dailyLimit"]
+        charge_questions(db_session, USER, today(), limit - 5, limit)
+    given = start_quick_5(auth_client, tokens, algebra)
+    for question in [q for q in bank if q.id in {g["id"] for g in given["questions"][:2]}]:
+        make_answer(db_session, user, question, kind="quick5", set_id=uuid.UUID(given["id"]))
+
+    body = home(auth_client, tokens)
+
+    assert (body["topics"][0]["newLeft"] == 0) == (ran_out == "topic")
+    assert (body["usage"]["left"] == 0) == (ran_out == "daily limit")
+    assert [topic["openSet"] for topic in body["topics"]] == [{"size": 5, "left": 3}, None]
+    again = start_quick_5(auth_client, tokens, algebra)
+    assert (again["id"], len(again["questions"])) == (given["id"], 3)
+    assert again["usage"]["usedToday"] == body["usage"]["usedToday"]
+
+
+@pytest.mark.parametrize("over", ["answered", "finished", "yesterday", "hidden", "older"])
+def test_a_quick_5_that_is_over_is_not_offered(
+    auth_client, tokens, db_session, user, algebra, over
+) -> None:
+    bank = add_questions(db_session, algebra, 2)
+    day = today() - DAY if over == "yesterday" else today()
+    created_at = utc_now() - timedelta(minutes=5)
+    quick = make_set(db_session, user, algebra, bank, day=day, created_at=created_at)
+    if over == "answered":
+        for question in bank:
+            make_answer(db_session, user, question, kind="quick5", set_id=quick.id)
+    elif over == "finished":
+        level_id = seeded_subject(db_session).level_id
+        make_finish(db_session, user, level_id, algebra, id=quick.id)
+    elif over == "hidden":
+        exam_of(db_session, user, seeded_subject(db_session), bank)
+    elif over == "older":  # only the topic's newest set goes on
+        newer = make_set(db_session, user, algebra, bank[:1], created_at=utc_now())
+        make_answer(db_session, user, bank[0], kind="quick5", set_id=newer.id)
+
+    assert [topic["openSet"] for topic in home(auth_client, tokens)["topics"]] == [None]
 
 
 # --- Today's tasks ----------------------------------------------------------
@@ -279,16 +335,25 @@ def test_topic_done_is_the_latest_lesson_or_quick_5_of_today(
         "subject": "math",
         "topic": "algebra",
         "lessonId": LESSON,
+        "size": None,
     }
 
+    # With three new questions left, it was a Quick 3.
+    quick = make_set(db_session, user, geometry, add_questions(db_session, geometry, 3))
     make_finish(
-        db_session, user, level_id, geometry, finished_at=midnight + timedelta(microseconds=1)
+        db_session,
+        user,
+        level_id,
+        geometry,
+        id=quick.id,
+        finished_at=midnight + timedelta(microseconds=1),
     )
     assert home(auth_client, tokens)["topicDone"] == {
         "kind": "quick5",
         "subject": "math",
         "topic": "geometry",
         "lessonId": None,
+        "size": 3,
     }
 
 
@@ -389,6 +454,7 @@ def test_the_number_of_queries_is_fixed(
             for question in asked[3:]:
                 make_review(db_session, user, question)
                 make_answer(db_session, user, question)
+            make_set(db_session, user, topic, asked[3:])
             make_finish(db_session, user, level_id, topic, kind="lesson", lesson_id=LESSON)
     db_session.commit()
     db_session.expire_all()

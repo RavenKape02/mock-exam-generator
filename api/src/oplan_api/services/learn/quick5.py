@@ -11,10 +11,13 @@ The caller holds the student (``services/user_lock.py``) and commits.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Container
 from datetime import date, datetime
 from random import Random
+from typing import NamedTuple
 
-from sqlalchemy import exists, select
+from sqlalchemy import and_, exists, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
 from oplan_api.config import Settings
@@ -77,22 +80,61 @@ def answered_in(session: Session, quick: QuickSet) -> dict[str, bool]:
     }
 
 
-def _latest_unfinished(
-    session: Session, user_id: str, topic_id: int, today: date
-) -> QuickSet | None:
-    """The newest set of the topic, if it is from today and not finished."""
-    newest = session.scalar(
-        select(QuickSet)
-        .where(QuickSet.user_id == user_id, QuickSet.topic_id == topic_id)
-        .order_by(QuickSet.created_at.desc(), QuickSet.id.desc())
-        .limit(1)
+def _still_to_answer(quick: QuickSet, done: Container[str], shown: Container[str]) -> list[str]:
+    return [q for q in quick.question_ids if q not in done and q in shown]
+
+
+class OpenSet(NamedTuple):
+    """A set from today that a student can go on with, uncharged."""
+
+    quick: QuickSet
+    answered: int
+    left: list[str]
+
+
+def open_sets(
+    session: Session,
+    user_id: str,
+    today: date,
+    shown: Container[str],
+    topic_id: int | None = None,
+) -> dict[int, OpenSet]:
+    """The open set of each topic, or of ``topic_id`` only, by topic id. One query.
+
+    That is the topic's newest set, when it is from today, has no saved finish and
+    still has a question to answer that may be shown (``shown``).
+    """
+    newest = (
+        select(QuickSet.id)
+        .ext(distinct_on(QuickSet.topic_id))
+        .where(QuickSet.user_id == user_id)
+        .order_by(QuickSet.topic_id, QuickSet.created_at.desc(), QuickSet.id.desc())
     )
-    if newest is None or newest.day != today:
-        return None
-    finished = session.scalar(
-        select(exists().where(LearnFinish.user_id == user_id, LearnFinish.id == newest.id))
+    if topic_id is not None:
+        newest = newest.where(QuickSet.topic_id == topic_id)
+    rows = session.execute(
+        select(QuickSet, LearnAnswer.question_id)
+        .outerjoin(
+            LearnAnswer,
+            and_(LearnAnswer.user_id == QuickSet.user_id, LearnAnswer.set_id == QuickSet.id),
+        )
+        .where(
+            QuickSet.user_id == user_id,
+            QuickSet.id.in_(newest),
+            QuickSet.day == today,
+            ~exists().where(LearnFinish.user_id == user_id, LearnFinish.id == QuickSet.id),
+        )
     )
-    return None if finished else newest
+    answered: dict[int, tuple[QuickSet, set[str]]] = {}
+    for quick, question_id in rows:
+        _, done = answered.setdefault(quick.topic_id, (quick, set()))
+        if question_id is not None:
+            done.add(question_id)
+    found = {
+        topic: OpenSet(quick, len(done), _still_to_answer(quick, done, shown))
+        for topic, (quick, done) in answered.items()
+    }
+    return {topic: open_set for topic, open_set in found.items() if open_set.left}
 
 
 def _new_set(
@@ -165,25 +207,22 @@ def quick_five(
         topic = session.get_one(Topic, quick.topic_id)
     [pool] = load_pools(session, user_id, [subject])
     shown = showable_ids([pool])
-
-    def still_to_answer(given: QuickSet) -> list[str]:
-        done = answered_in(session, given)
-        return [q for q in given.question_ids if q not in done and q in shown]
-
     if quick is None:
         today = local_day(moment, settings.tz)
-        latest = _latest_unfinished(session, user_id, topic.id, today)
-        if latest is not None and still_to_answer(latest):
-            quick = latest
+        started = open_sets(session, user_id, today, shown, topic.id).get(topic.id)
+        if started is not None:
+            quick = started.quick
         else:
             quick = _new_set(session, user_id, set_id, pool, topic, seed, settings, moment)
-    questions, passages = load_learn_questions(session, still_to_answer(quick), settings)
+    answered = answered_in(session, quick)
+    left = _still_to_answer(quick, answered, shown)
+    questions, passages = load_learn_questions(session, left, settings)
     return QuickFive(
         id=quick.id,
         subject=subject.slug,
         topic=topic.slug,
         questions=questions,
         passages=passages,
-        answered=answered_in(session, quick),
+        answered=answered,
         usage=usage_for(session, user_id, settings, moment),
     )
