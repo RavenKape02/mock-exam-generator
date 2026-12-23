@@ -34,8 +34,8 @@ export default {
 			type: 'card',
 			title: 'Multiplying is different',
 			body: [
-				'A power counts copies of a letter: x^2 is 2 copies of x multiplied, and x^3 is 3 copies. Multiply them and you have 5 copies, or x^5.',
-				'When you **multiply**, add the powers. The kinds do not have to match.',
+				'In x^3 the small 3 is the **exponent**, or power. It counts copies of x. So x^2 · x^3 is 2 copies and then 3 more: 5 copies, or x^5.',
+				'When you **multiply** powers of the same letter, add the powers. Different letters just stand side by side: x · y = xy.',
 				'When you **add**, the powers never change, and only the same kinds join.'
 			],
 			board: ['x^2 · x^3 = x^5', 'x^2 + x^2 = 2x^2']
