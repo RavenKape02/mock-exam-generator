@@ -57,7 +57,7 @@ export default {
 				},
 				{
 					text: { fil: 'tinawag, tinatawag, tatawagin' },
-					note: ['From ', { fil: 'tawag' }, ': sign 1 is ', { fil: '-in-' }]
+					note: ['Sign 1 is ', { fil: '-in-' }, ' inside ', { fil: 'tawag' }]
 				}
 			]
 		},
@@ -284,7 +284,15 @@ export default {
 			answer: 0,
 			why: [
 				{ fil: 'Bukas' },
-				' is tomorrow, so it has not started. The fish is the subject, so the verb takes ',
+				' is tomorrow, but ',
+				{ fil: 'ni-' },
+				' in ',
+				{ fil: 'niluto' },
+				' and ',
+				{ fil: 'niluluto' },
+				' is a form of ',
+				{ fil: '-in-' },
+				', the sign that it has started. The fish is the subject, so the verb takes ',
 				{ fil: '-in' },
 				', and ',
 				{ fil: 'o' },
