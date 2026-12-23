@@ -103,6 +103,54 @@
 		say(item, group);
 	}
 
+	// ---- Scrolling: long items push the groups off a small screen ----
+
+	let panning = 0;
+	/** Where the student was before a tap on an item scrolled down to the groups */
+	let cameFrom: number | null = null;
+
+	/** Scrolls within 180 ms, and at once with reduced motion. The browser's own smooth scrolling takes
+	    up to a second. A new press, key or turn of the wheel stops it. */
+	function panTo(scroller: HTMLElement, top: number, delay = 0) {
+		cancelAnimationFrame(panning);
+		const from = scroller.scrollTop;
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return scroller.scrollTo(0, top);
+		const start = performance.now() + delay;
+		const frame = (now: number) => {
+			const part = clamp((now - start) / 180, 0, 1);
+			scroller.scrollTop = from + (top - from) * (1 - (1 - part) ** 4);
+			if (part < 1) panning = requestAnimationFrame(frame);
+		};
+		panning = requestAnimationFrame(frame);
+	}
+	const stopPanning = () => cancelAnimationFrame(panning);
+
+	/** Brings the groups into view, and no further than needed. When they do not all fit, the first
+	    one is at the top. */
+	function showGroups() {
+		const scroller = scrollerOf(root);
+		const view = viewOf(scroller);
+		const groups = [...root.querySelectorAll('[data-zone]')].slice(1);
+		const top = groups[0].getBoundingClientRect().top - view.top - 8;
+		const below = groups.at(-1)!.getBoundingClientRect().bottom - view.bottom + 8;
+		const way = Math.min(top, Math.max(below, 0));
+		if (Math.abs(way) < 1) return;
+		if (way > 0) cameFrom = scroller.scrollTop;
+		panTo(scroller, scroller.scrollTop + way);
+	}
+
+	/** Back to where the last item was picked up, once the one just placed has landed */
+	function showTray() {
+		const items = root.querySelectorAll(`[data-zone='${TRAY}'] > li`);
+		if (cameFrom !== null && items.length) {
+			const scroller = scrollerOf(root);
+			// The tray is shorter now, so its last item may be further up than that.
+			const last = items[items.length - 1].getBoundingClientRect().top - viewOf(scroller).top - 8;
+			panTo(scroller, Math.max(0, Math.min(cameFrom, scroller.scrollTop + last)), 180);
+		}
+		cameFrom = null;
+	}
+
 	// ---- What is said ----
 
 	const partsOf = (text: Txt) => (Array.isArray(text) ? text : [text]);
@@ -123,9 +171,12 @@
 	function pressItem(item: number, event?: MouseEvent) {
 		// Only a mouse click can be the one after a drag. A key press has no detail and always counts.
 		if (drag?.moving || (item === dropped && event?.detail)) return;
+		cameFrom = null;
 		if (placed[item] === null) {
 			held = held === item ? null : item;
 			say(item, null);
+			// By keyboard the page follows the focus.
+			if (held !== null && event?.detail) showGroups();
 		} else {
 			void move(
 				() => {
@@ -134,7 +185,7 @@
 				},
 				item,
 				{ item, scroll: false }
-			);
+			).then(() => root && event?.detail && showGroups());
 		}
 	}
 
@@ -150,7 +201,7 @@
 			},
 			item,
 			event.detail === 0 ? { item: next, scroll: true } : undefined
-		);
+		).then(() => root && event.detail && showTray());
 	}
 
 	// ---- Drag ----
@@ -348,10 +399,12 @@
 	}
 
 	function onpointerdown() {
+		stopPanning();
 		if (!drag?.moving) dropped = null;
 	}
 
 	function onkeydown(event: KeyboardEvent) {
+		stopPanning();
 		if (event.key === 'Escape' && (drag?.moving || held !== null)) {
 			event.preventDefault();
 			endDrag();
@@ -363,7 +416,10 @@
 		}
 	}
 
-	$effect(() => letGo);
+	$effect(() => () => {
+		letGo();
+		stopPanning();
+	});
 
 	// ---- After Check ----
 
@@ -381,7 +437,12 @@
 	});
 </script>
 
-<svelte:window {onkeydown} {onpointerup} onpointerdowncapture={onpointerdown} />
+<svelte:window
+	onwheel={stopPanning}
+	{onkeydown}
+	{onpointerup}
+	onpointerdowncapture={onpointerdown}
+/>
 
 <!-- What moves lies side by side in one layer, so an item on its way is never under a box. -->
 <div
