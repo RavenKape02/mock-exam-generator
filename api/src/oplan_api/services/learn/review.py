@@ -23,7 +23,7 @@ def asking_order(ids: Sequence[str], by_id: Mapping[str, PoolQuestion]) -> list[
     """``ids`` with questions on one passage together, next to the first of them.
 
     A question whose parent is also being asked comes after it, because it shows
-    the parent's answer. Such a chain is never split: as in an exam, it sits with
+    the parent's answer. As in an exam, the whole chain goes with
     its first question's passage, even when a later one is on another passage.
     """
     chosen = set(ids)
