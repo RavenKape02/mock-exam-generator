@@ -129,6 +129,8 @@ export function syncLearn(
 		method: 'POST',
 		body: { sentAt: new Date().toISOString(), ...batch },
 		keepalive,
+		// Also with keepalive: the page may come back, and a stalled request would hold up the rest.
+		timeout: 20_000,
 		// It runs in the background: an ended session must not pull the student off their lesson.
 		onSignedOut: 'throw'
 	});
