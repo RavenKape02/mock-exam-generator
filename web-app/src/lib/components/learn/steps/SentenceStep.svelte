@@ -2,6 +2,7 @@
 	// The reading coach: a text where the student taps the sentence that proves the answer. Every
 	// sentence is a label around its words with a hidden radio button in it. A button would be a box
 	// of its own; a label runs on in the line like any text.
+	import { on } from 'svelte/events';
 	import type { LessonText, SentenceStep, StepProps } from '#lib/learn/types.js';
 	import ChalkMark from '../ChalkMark.svelte';
 	import Words from '../kit/Words.svelte';
@@ -29,17 +30,19 @@
 	let ring = $state(false);
 
 	/** The radio sits at the start of its sentence, which can be off the screen. Left alone, the
-	    browser scrolls there, and the text moves away under the finger. */
-	function pick(event: MouseEvent & { currentTarget: HTMLLabelElement }) {
-		const radio = event.currentTarget.control;
-		// Marking some words with the mouse is not a choice: the browser leaves that one alone.
-		if (!radio || event.target === radio || getSelection()?.type === 'Range') return;
-		event.preventDefault();
-		tapping = true;
-		radio.focus({ preventScroll: true });
-		tapping = false;
-		radio.click();
-	}
+	    browser scrolls there, and the text moves away under the finger. Only for taps: the keys go
+	    to the radio itself. */
+	const pick = (label: HTMLLabelElement) =>
+		on(label, 'click', (event) => {
+			const radio = label.control;
+			// Marking some words with the mouse is not a choice: the browser leaves that one alone.
+			if (!radio || event.target === radio || getSelection()?.type === 'Range') return;
+			event.preventDefault();
+			tapping = true;
+			radio.focus({ preventScroll: true });
+			tapping = false;
+			radio.click();
+		});
 
 	/** With the keyboard the browser only brings the radio into view, not the sentence after it. */
 	function showSentence(event: FocusEvent & { currentTarget: HTMLInputElement }) {
@@ -63,8 +66,8 @@
 				{#each sentences as { text, i }, j (i)}
 					{@const mark = markOf(i)}
 					{j ? ' ' : ''}<label
+						{@attach pick}
 						data-mark={mark}
-						onclick={pick}
 						class={[
 							// The see-through border fills the gap between two lines, so no tap falls in it.
 							'-mx-0.5 touch-manipulation scroll-my-2 rounded-md border-y-[0.24em] border-transparent box-decoration-clone bg-clip-padding px-0.5 py-[0.1em] transition-colors duration-100 forced-colors:border-[Canvas]',
