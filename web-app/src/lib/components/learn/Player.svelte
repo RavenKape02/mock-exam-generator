@@ -275,14 +275,16 @@
 	</header>
 
 	{#if step && mark}
-		<!-- A step with nothing to press takes focus here, so the keyboard can scroll it. -->
+		<!-- A step with nothing to press takes focus here, so the keyboard can scroll it.
+		     relative: hidden (sr-only) text inside is absolutely positioned, and must scroll with <main>,
+		     not make the page taller than the screen. -->
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 		<main
 			bind:this={main}
 			tabindex={footer && footer.action !== 'check' ? 0 : undefined}
 			style:padding-bottom={covered ? `${covered}px` : undefined}
 			style:scroll-padding-bottom={covered ? `${covered}px` : undefined}
-			class="overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-3 pb-6 -outline-offset-2 transition-none"
+			class="relative overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-3 pb-6 -outline-offset-2 transition-none"
 		>
 			<!-- By position, not by step id: a card asked again right away is a new one. -->
 			{#key `${round}.${at}`}
@@ -384,8 +386,8 @@
 			right={before.right + results.filter(Boolean).length}
 			asked={before.asked + results.length}
 			{streak}
+			{quick}
 			{exitHref}
 		/>
-			{quick}
 	{/if}
 </div>
