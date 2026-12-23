@@ -88,7 +88,9 @@ Web app (run in `web-app/`):
 | Dev server (proxies `/api` to port 8000) | `bun run dev` |
 | Type check | `bun run check` |
 | Lint + format check | `bun run lint` (fix formatting: `bun run format`) |
+| Learn checks (grading, plan, outbox, every lesson) | `bun run check:learn` |
 | Production build (static, served by the API) | `bun run build` |
+| JS size per page (after a build) | `node scripts/page-size.mjs` |
 | Svelte docs | `bunx @sveltejs/mcp list-sections`, `bunx @sveltejs/mcp get-documentation "<section>"` |
 | Svelte autofixer | `bunx @sveltejs/mcp svelte-autofixer <file.svelte>` |
 | Add a shadcn component | `bunx shadcn-svelte@latest add <name> -y -o` |
@@ -175,6 +177,6 @@ repo is public.
 8. **Accessibility:** WCAG 2.2 AA. Target Lighthouse ≥ 90 (accessibility,
    performance, best practices), axe-core 0 violations and Pa11y 0 errors at
    375px and 1280px, light and dark.
-9. Before you finish: `bun run check`, `bun run lint`, `bun run build` all
-   pass (and `OPLAN_REQUIRE_DB=1 uv run pytest` plus `uv run ruff check .` in
+9. Before you finish: `bun run check`, `bun run lint`, `bun run check:learn`,
+   `bun run build` all pass (and `OPLAN_REQUIRE_DB=1 uv run pytest` plus `uv run ruff check .` in
    `api/` when the API changed).
