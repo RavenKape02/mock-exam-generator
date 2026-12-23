@@ -9,8 +9,8 @@ export default {
 			title: 'A force changes motion',
 			body: [
 				'When a jeepney brakes, you keep moving forward. Things keep their speed and direction until a force changes that.',
-				'So first add up all the forces. What is left is the **net force**. If it is zero, the speed stays the same.',
-				'If it is not zero, the speed changes. The change each second is the **acceleration**. More mass makes it smaller.'
+				'So first add up all the forces. What is left is the **net force**. If it is zero, the speed and direction stay the same.',
+				'If it is not zero, the motion changes. On a straight road, the change in speed each second is the **acceleration**. More mass makes it smaller.'
 			],
 			board: ['F = ma', 'net force = mass · acceleration']
 		},
@@ -128,7 +128,7 @@ export default {
 			type: 'question',
 			title: 'Which lands first?',
 			hint: 'The Earth pulls harder on the heavy ball. What else is bigger for that ball?',
-			board: ['A 5 kg ball and a 1 kg ball are dropped together. The air hardly slows them.'],
+			board: ['A 5 kg ball and a 1 kg ball are dropped together in a room with no air.'],
 			options: [
 				'The 5 kg ball, 5 times sooner',
 				'Both land at the same time',
@@ -148,7 +148,7 @@ export default {
 			],
 			options: ['20 m', '10 m', '15 m', '7.5 m'],
 			answer: 0,
-			why: 'From twice the speed it takes twice the time to stop, and the average speed is also twice as high. 2 · 2 = 4 times the distance. That is why a little more speed is so dangerous.'
+			why: 'From twice the speed it takes twice the time to stop, and the average speed is also twice as high. 2 · 2 = 4 times the distance. That is why speeding is so dangerous.'
 		}
 	]
 } satisfies Lesson;
