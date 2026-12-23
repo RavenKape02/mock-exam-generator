@@ -7,18 +7,28 @@
 	import { navigating, page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { api, ApiError } from '#lib/api/client.js';
-	import { getReview, startQuick5, type LearnAnswer, type LearnHome } from '#lib/api/learn.js';
+	import {
+		getReview,
+		startQuick5,
+		type LearnAnswer,
+		type LearnHome,
+		type QuickSize
+	} from '#lib/api/learn.js';
 	import { getClerk } from '#lib/auth/clerk.js';
 	import { sendToLogin } from '#lib/auth/login.js';
 	import Player from '#lib/components/learn/Player.svelte';
 	import { preloadSteps } from '#lib/components/learn/steps/load.js';
+	import { isoDay } from '#lib/components/student/format.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { topicPracticeHref } from '#lib/data/exams.js';
 	import { loadLesson } from '#lib/learn/lessons/load.js';
-	import { bankRun, expandLesson, waitingFor } from '#lib/learn/play.js';
+	import { quickOf } from '#lib/learn/plan.js';
+	import { bankRun, expandLesson, reviewToday, waitingFor } from '#lib/learn/play.js';
 	import type { Grade, LessonPlace, PlayRun, PlayStep, StepValue } from '#lib/learn/types.js';
 	import { account, refreshMe } from '#lib/state/account.svelte.js';
 	import {
+		KEEP_OPEN,
+		onAtRisk,
 		onLoggedOut,
 		openOutbox,
 		saveAnswer,
@@ -52,7 +62,10 @@
 
 	let view = $state.raw<View>({ kind: 'loading' });
 	let streak = $state.raw<{ days: number; todayDone: boolean } | null>(null);
+	/** The Quick 5 a finished lesson can go on with: null when its topic has none now */
+	let nextQuick = $state.raw<QuickSize | null>();
 	let loggedOut = $state(false);
+	let atRisk = $state(false);
 	let logInButton = $state<HTMLButtonElement>();
 	/** Files that failed on this visit: the second time, only a reload can find the new ones. */
 	let fileFailures = $state(0);
@@ -81,9 +94,11 @@
 			}
 			loggedOut = now;
 		});
+		const stopRisk = onAtRisk((now) => (atRisk = now));
 		return () => {
 			gone = true;
 			stop();
+			stopRisk();
 		};
 	});
 
@@ -95,7 +110,7 @@
 			if (!clerk.user) return sendToLogin();
 			userId = clerk.user.id;
 			openOutbox(userId);
-			loadStreak();
+			loadHome();
 			const next = await loadRun();
 			if (next.kind === 'playing') await needFiles(preloadSteps(next.run.steps));
 			if (gone) return;
@@ -111,14 +126,19 @@
 	}
 
 	/** For the finish screen. Nothing waits for it, and without it the screen says "Today counts". */
-	async function loadStreak() {
+	async function loadHome() {
 		await settle();
 		// Not `getLearnHome`: with the log-in ended, that one leaves for the log-in page.
 		const home = await api<LearnHome>('learn', {
 			query: { level: request.level },
 			onSignedOut: 'throw'
 		}).catch(() => null);
-		if (home) streak = home.streak;
+		if (!home) return;
+		streak = home.streak;
+		if (request.kind !== 'lesson') return;
+		const [, subject, slug] = request.lesson.id.split('/');
+		const topic = home.topics.find((t) => t.subject === subject && t.topic === slug);
+		nextQuick = topic ? quickOf(topic, home.usage) : null;
 	}
 
 	function needFiles<T>(files: Promise<T>): Promise<T> {
@@ -155,9 +175,11 @@
 		// What was just answered must be in first, or it would be asked again.
 		await settle();
 		const [review, answers] = await withWaiting(() => getReview(level));
-		const waiting = waitingFor(answers, { kind: 'review' });
-		newest = answers.filter(({ kind }) => kind === 'review').pop();
-		const { steps, before } = bankRun({ ...review, level, waiting });
+		const now = isoDay(new Date().toISOString());
+		const { questions, given } = reviewToday(review.questions, answers, (at) => isoDay(at) === now);
+		newest = given.at(-1);
+		const waiting = waitingFor(given, { kind: 'review' });
+		const { steps, before } = bankRun({ ...review, questions, level, waiting });
 		if (!steps.length && !before.asked) return { kind: 'nothing' };
 		return { kind: 'playing', run: { kind: 'review', title, steps, before } };
 	}
@@ -190,7 +212,8 @@
 		// Today's limit went down. The next page reads it again if this fails.
 		refreshMe().catch(() => {});
 		if (!steps.length && !before.asked) return { kind: 'nothing' };
-		return { kind: 'playing', run: { kind: 'quick5', title, steps, before, setId: set.id } };
+		const name = titleOf(quick, before.asked + steps.length);
+		return { kind: 'playing', run: { kind: 'quick5', title: name, steps, before, setId: set.id } };
 	}
 
 	/** On the way to another page or run, whose files may still be loading. */
@@ -211,15 +234,13 @@
 
 	const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
-	/** Safari got `randomUUID` in 15.4 */
-	function newId(): string {
-		if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-		const bytes = crypto.getRandomValues(new Uint8Array(16));
-		bytes[6] = (bytes[6] & 0x0f) | 0x40;
-		bytes[8] = (bytes[8] & 0x3f) | 0x80;
-		const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-		return hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
-	}
+	/** A random UUID (version 4). `crypto.randomUUID` is missing before Safari 15.4 and on plain http. */
+	const newId = (): string =>
+		'10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (digit) => {
+			const [random] = crypto.getRandomValues(new Uint8Array(1));
+			// The 8 becomes 8 to b, as a UUID has it there.
+			return (+digit ^ (random & (15 >> (+digit / 4)))).toString(16);
+		});
 
 	// ---- What the student does ------------------------------------------------------------------
 
@@ -282,6 +303,10 @@
 	const missing = $derived(code === 'level_closed' || code === 'validation');
 </script>
 
+<svelte:head>
+	<title>{playing?.title ?? title} · Oplan Aral</title>
+</svelte:head>
+
 {#snippet again()}
 	<Button onclick={start} class="h-11 rounded-full px-5">Try again</Button>
 {/snippet}
@@ -306,6 +331,9 @@
 		Log in again to save your answers
 	</button>
 {/snippet}
+{#snippet keepOpen()}
+	<p class="py-1.5 text-sm text-muted-foreground">{KEEP_OPEN}</p>
+{/snippet}
 
 {#if view.kind === 'loading'}
 	<Skeleton {title} {exitHref} />
@@ -313,9 +341,10 @@
 	<Player
 		run={playing}
 		{streak}
+		quick={nextQuick}
 		buzz={account.me?.settings.buzz ?? false}
 		{exitHref}
-		notice={loggedOut ? logIn : undefined}
+		notice={loggedOut ? logIn : atRisk ? keepOpen : undefined}
 		{onanswer}
 		onplace={playing.lessonId ? onplace : undefined}
 		{onfinish}
@@ -326,7 +355,7 @@
 			{exitHref}
 			icon="done"
 			title="Nothing to review today"
-			text="Questions you get wrong come back here a day later."
+			text="Questions you get wrong in exams and Quick 5 come back here a day later."
 		/>
 	{:else}
 		<Message

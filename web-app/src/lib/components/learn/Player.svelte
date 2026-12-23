@@ -8,6 +8,7 @@
 	import { tick, untrack, type Snippet } from 'svelte';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import X from '@lucide/svelte/icons/x';
+	import type { QuickSize } from '#lib/api/learn.js';
 	import { buzz as vibrate } from '#lib/learn/buzz.js';
 	import {
 		footerFor,
@@ -31,6 +32,8 @@
 		run: PlayRun;
 		/** For the finish screen; null while it is not known */
 		streak: { days: number; todayDone: boolean } | null;
+		/** For the finish screen of a lesson: the Quick 5 its topic can give, null for none */
+		quick?: QuickSize | null;
 		/** Buzz on Check */
 		buzz: boolean;
 		/** Where the X and "Back to Learn" go */
@@ -42,7 +45,7 @@
 		onfinish: () => void;
 	}
 
-	let { run, streak, buzz, exitHref, notice, onanswer, onplace, onfinish }: Props = $props();
+	let { run, streak, quick, buzz, exitHref, notice, onanswer, onplace, onfinish }: Props = $props();
 
 	/**
 	 * One position in the queue. An "Again" card has one for each time it comes up. Raw state, so an
@@ -383,5 +386,6 @@
 			{streak}
 			{exitHref}
 		/>
+			{quick}
 	{/if}
 </div>

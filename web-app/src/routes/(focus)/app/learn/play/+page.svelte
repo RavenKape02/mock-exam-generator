@@ -3,15 +3,16 @@
 	// on purpose: code that three pages share goes into the file every page loads.
 	import { page } from '$app/state';
 	import Message from './Message.svelte';
-	import { readRequest, runKey, titleOf } from './request.js';
+	import { readRequest, runKey } from './request.js';
 	import Run from './Run.svelte';
 
 	const key = $derived(runKey(page.url.searchParams));
 	const request = $derived(readRequest(key));
 </script>
 
+<!-- A run names the tab itself: it knows how long its Quick 5 is. -->
 <svelte:head>
-	<title>{request ? titleOf(request) : 'Learn'} · Oplan Aral</title>
+	{#if !request}<title>Learn · Oplan Aral</title>{/if}
 </svelte:head>
 
 <!-- "Try Quick 5" and the browser's Back stay on this page, so each run gets a fresh one. -->

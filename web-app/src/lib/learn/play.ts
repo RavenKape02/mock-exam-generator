@@ -72,6 +72,27 @@ export function waitingFor(
 	});
 }
 
+/**
+ * What a Daily review asks when some answers have not reached the server. Those given today are
+ * today's (`given`). One from an earlier day is not: answered right then, its question is not due
+ * today; answered wrong, it is due again and is asked.
+ */
+export function reviewToday(
+	questions: readonly LearnQuestion[],
+	answers: readonly LearnAnswer[],
+	isToday: (at: string) => boolean
+): { questions: LearnQuestion[]; given: LearnAnswer[] } {
+	const reviews = answers.filter((a) => a.kind === 'review');
+	const earlier = reviews.filter((a) => !isToday(a.at));
+	return {
+		questions: questions.filter((question) => {
+			const last = earlier.filter((a) => a.questionId === question.id).pop();
+			return last?.chosen !== question.key;
+		}),
+		given: reviews.filter((a) => isToday(a.at))
+	};
+}
+
 /** The passages a question and its parents need, each once, the first parent's first. */
 function passagesOf(question: LearnQuestion, passages: Record<string, Passage>): Passage[] {
 	const ids = new Set([...question.before, question].map((q) => q.passageId));

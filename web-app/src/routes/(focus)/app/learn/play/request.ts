@@ -42,7 +42,10 @@ export function readRequest(key: string): RunRequest | null {
 	};
 }
 
-export function titleOf(request: RunRequest): string {
+/** `size`: how many questions a Quick 5 has, up to 5. Not known until it has loaded. */
+export function titleOf(request: RunRequest, size?: number): string {
 	if (request.kind === 'lesson') return request.lesson.title;
-	return request.kind === 'review' ? 'Daily review' : `Quick 5: ${request.name}`;
+	return request.kind === 'review'
+		? 'Daily review'
+		: `Quick ${size ?? 'questions'}: ${request.name}`;
 }
