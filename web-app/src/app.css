@@ -629,7 +629,13 @@
 			gap: 0.25rem;
 		}
 	}
-	animation-timing-function: var(--ease-standard);
+}
+@media (max-height: 23.5rem) {
+	.rail {
+		justify-content: flex-start;
+		overflow: hidden auto;
+		overscroll-behavior: contain;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {

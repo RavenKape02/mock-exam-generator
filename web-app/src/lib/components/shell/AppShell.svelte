@@ -89,9 +89,9 @@
 		Skip to content
 	</a>
 
-	<!-- Icon rail -->
+	<!-- Icon rail. app.css (.rail) makes it fit a low screen, such as a phone on its side. -->
 	<aside
-		class="hidden w-16 flex-none flex-col items-center gap-6 rounded-[26px] bg-sidebar py-3.5 md:flex print:hidden"
+		class="rail hidden w-16 flex-none flex-col items-center rounded-[26px] bg-sidebar md:flex print:hidden"
 		aria-label="Main"
 	>
 		<a href={resolve(home)} class="rounded-[13px]" aria-label="Oplan Aral home">
@@ -101,7 +101,7 @@
 			{#if active >= 0}
 				<span
 					class="nav-indicator pointer-events-none absolute top-0 left-0 size-11 rounded-full bg-sidebar-primary transition-transform duration-[380ms] ease-spring"
-					style:transform="translateY({active * 52}px)"
+					style:--at={active}
 					aria-hidden="true"
 				></span>
 			{/if}
