@@ -102,6 +102,24 @@ database is at a migration that image does not have ("Can't locate revision"), a
 newer release keeps serving. So if the bad release added a migration, fix the code and
 deploy again.
 
+### The Learn release (migrations 0031 and 0032)
+
+- Nothing to set up: no new config vars, and the bank needs no reload.
+- Both migrations run in one transaction. `0031` adds two columns to `users` and holds that
+  table until `0032` has filled the review lists, so signed-in requests wait meanwhile.
+  Deploy at a quiet hour.
+- A lock it cannot get in 5 seconds fails the release and changes nothing. Try again with
+  `heroku releases:retry -a oplanaral`.
+- `0032` runs once. An exam submitted between it and the start of the new dyno adds nothing
+  to that student's Daily review.
+- Do not downgrade below `0031` once students use Learn: it deletes their reviews, answers,
+  finished lessons and exam dates.
+- Check the lists were filled (0 is right only if nobody had a wrong answer yet):
+
+```sh
+heroku pg:psql -a oplanaral -c "SELECT count(DISTINCT user_id), count(*) FROM review_items"
+```
+
 ## 4. Seed the database from the laptop
 
 The bank stays on the laptop (`../Paper/Question Bank`), so the loader runs there and
