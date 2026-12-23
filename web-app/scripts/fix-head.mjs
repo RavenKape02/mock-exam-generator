@@ -5,6 +5,7 @@
 //    order, so CSS listed last arrived in the last wave, after thirty-odd scripts.
 // 2. The root error page and its imports are preloaded. SvelteKit loads it with the root layout
 //    before it shows any page, and without a preload it was one more round trip at the end.
+//    So is any other script the page imports that SvelteKit left out of its preloads.
 // 3. The SPA fallback (200.html, which the API serves for deep links such as an exam's results)
 //    has no route of its own, so it only preloads the root layout. A small inline script now
 //    preloads the code of the route the address points to, instead of SvelteKit finding out
@@ -23,6 +24,7 @@ import {
 	ROUTE_PRELOAD_ID,
 	fallbackRoutes,
 	htmlPages,
+	missingImports,
 	nodeFiles,
 	readManifest
 } from './build-info.mjs';
@@ -61,6 +63,14 @@ function preloadErrorNode(/** @type {string} */ html, /** @type {string} */ pref
 	if (sheets.length) html = insertBefore(html, MODULEPRELOAD, sheets);
 	if (scripts.length) html = insertAfterLast(html, MODULEPRELOAD, scripts);
 	return html;
+}
+
+/** 2. The scripts that the page's own scripts import, where it does not link them yet. */
+function preloadImports(/** @type {string} */ html, /** @type {string} */ prefix) {
+	const links = [...html.matchAll(/<link href="([^"]+\.js)" rel="modulepreload">/g)];
+	const linked = links.map((m) => m[1].slice(prefix.length));
+	const tags = missingImports(manifest, linked).map((file) => moduleLink(prefix, file));
+	return tags.length ? insertAfterLast(html, MODULEPRELOAD, tags) : html;
 }
 
 /** 3. The fallback's script that preloads the route the address points to. */
@@ -129,7 +139,9 @@ for (const page of htmlPages()) {
 	const before = readFileSync(path, 'utf8');
 	const prefix = before.match(START)?.[1];
 	if (prefix === undefined) continue; // not a SvelteKit page
-	let html = previewTitle(preloadErrorNode(stylesheetsFirst(before), prefix));
+	let html = previewTitle(
+		preloadImports(preloadErrorNode(stylesheetsFirst(before), prefix), prefix)
+	);
 	if (page === FALLBACK) html = routePreloadScript(html, prefix);
 	if (html !== before) {
 		writeFileSync(path, html);

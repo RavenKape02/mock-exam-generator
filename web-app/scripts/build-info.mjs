@@ -63,6 +63,30 @@ export function nodeFiles(manifest, node) {
 }
 
 /**
+ * Scripts that these files import statically but that are not in the list. SvelteKit leaves one out
+ * of a page's preloads when it met the file through an import() first, so the browser would find it
+ * only after its importer has arrived.
+ * @param {ReturnType<typeof readManifest>} manifest
+ * @param {Iterable<string>} files paths relative to the build folder
+ */
+export function missingImports(manifest, files) {
+	const chunks = new Map(Object.values(manifest).map((chunk) => [chunk.file, chunk]));
+	const seen = new Set(files);
+	/** @type {string[]} */
+	const missing = [];
+	// A Set can grow while it is walked, so the imports of what is added are found too.
+	for (const file of seen) {
+		for (const id of chunks.get(file)?.imports ?? []) {
+			const dep = manifest[id].file;
+			if (seen.has(dep)) continue;
+			seen.add(dep);
+			missing.push(dep);
+		}
+	}
+	return missing;
+}
+
+/**
  * The routes the SPA fallback serves: those with a parameter, which have no page of their own.
  * Each comes with a pattern for its URL path and the nodes it needs besides the root layout.
  * @returns {{ id: string, pattern: string, nodes: number[] }[]}

@@ -15,6 +15,7 @@ import {
 	ROUTE_PRELOAD_ID,
 	fallbackRoutes,
 	htmlPages,
+	missingImports,
 	nodeFiles,
 	readManifest
 } from './build-info.mjs';
@@ -70,6 +71,10 @@ for (const page of htmlPages()) {
 	for (const file of errorNode) {
 		if (!scripts.has(file))
 			problems.push(`${page}: does not preload the root error page (${file})`);
+	}
+
+	for (const file of missingImports(manifest, scripts)) {
+		problems.push(`${page}: does not preload ${file}, which its scripts import`);
 	}
 
 	const titles = html.match(/property="og:title"/g)?.length ?? 0;
