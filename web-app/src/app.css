@@ -67,6 +67,19 @@
 	--sidebar-border: #21473a;
 	--sidebar-ring: #f2d06b;
 
+	/* Learn: the green button and its lower edge, plain buttons, tracks, and the chalkboard */
+	--press: #1a7a4f;
+	--press-edge: #0f4d32;
+	--press-foreground: #ffffff;
+	--key-edge: #cfd8d2;
+	--track: #d6ded9;
+	--danger-edge: #74150e;
+	--board: #16352b;
+	--chalk: #f1f5ee;
+	--chalk-soft: #bcd0c4;
+	--chalk-line: #2c5444;
+	--chalk-axis: #8fb0a0;
+
 	--shadow-card: 0 1px 2px rgb(24 23 29 / 0.04), 0 10px 30px -14px rgb(24 23 29 / 0.16);
 	--shadow-lift: 0 2px 4px rgb(24 23 29 / 0.05), 0 24px 40px -18px rgb(24 23 29 / 0.3);
 	--hero-gradient: linear-gradient(115deg, #e6f4ec 0%, #cfeadb 55%, #f3ecc9 100%);
@@ -120,6 +133,15 @@
 	--sidebar-accent-foreground: #ffffff;
 	--sidebar-border: #1a2a23;
 	--sidebar-ring: #f2d06b;
+
+	/* The chalk colours stay the same in both themes */
+	--press: #4cc28a;
+	--press-edge: #2a7c55;
+	--press-foreground: #0b1a13;
+	--key-edge: #36433d;
+	--track: #29342f;
+	--danger-edge: #a4463c;
+	--board: #0d211a;
 
 	--shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 30px -16px rgb(0 0 0 / 0.7);
 	--shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 24px 40px -18px rgb(0 0 0 / 0.8);
@@ -187,6 +209,17 @@
 	--color-subject-science: var(--subject-science);
 	--color-subject-reading: var(--subject-reading);
 	--color-subject-language: var(--subject-language);
+	--color-press: var(--press);
+	--color-press-edge: var(--press-edge);
+	--color-press-foreground: var(--press-foreground);
+	--color-key-edge: var(--key-edge);
+	--color-track: var(--track);
+	--color-danger-edge: var(--danger-edge);
+	--color-board: var(--board);
+	--color-chalk: var(--chalk);
+	--color-chalk-soft: var(--chalk-soft);
+	--color-chalk-line: var(--chalk-line);
+	--color-chalk-axis: var(--chalk-axis);
 
 	--shadow-card: var(--shadow-card);
 	--shadow-lift: var(--shadow-lift);
