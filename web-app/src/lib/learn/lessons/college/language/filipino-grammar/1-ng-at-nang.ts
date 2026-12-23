@@ -9,9 +9,12 @@ export default {
 			title: 'The short one goes to a noun',
 			body: [
 				[
-					'They sound the same, but they have different jobs. ',
 					{ fil: 'Ng' },
-					' comes before a noun and answers one of three questions.'
+					' and ',
+					{ fil: 'nang' },
+					' sound the same, but they have different jobs. ',
+					{ fil: 'Ng' },
+					' comes before a noun, with or without an adjective. It answers one of three questions.'
 				],
 				[
 					{ fil: '**Ano?**' },
@@ -23,7 +26,7 @@ export default {
 				]
 			],
 			board: [
-				{ fil: 'Bumili siya ng tinapay.' },
+				{ fil: 'Bumili siya ng mainit na tinapay.' },
 				{ fil: 'Kinain ng bata ang mangga.' },
 				{ fil: 'Bago ang bag ng kapatid ko.' }
 			]
@@ -62,9 +65,9 @@ export default {
 			hint: 'For each blank, ask what the word after it tells you.',
 			problem: { fil: 'Uminom si Leo ___ tubig ___ mabilis.' },
 			lines: [
-				{ text: { fil: 'Uminom ng ano? Tubig.' }, note: 'First blank: what did he drink?' },
+				{ text: { fil: 'Ano ang ininom niya? Tubig.' }, note: 'First blank: what did he drink?' },
 				{ text: { fil: 'ng tubig' }, note: 'It answers what, and water is a noun' },
-				{ text: { fil: 'Uminom nang paano? Mabilis.' }, note: 'Second blank: how did he drink?' },
+				{ text: { fil: 'Paano siya uminom? Mabilis.' }, note: 'Second blank: how did he drink?' },
 				{ text: { fil: 'nang mabilis' }, note: 'It answers how' }
 			]
 		},
@@ -112,7 +115,7 @@ export default {
 			type: 'sort',
 			title: 'Which one fills the blank?',
 			hint: [
-				'Is there a noun after the blank that answers ',
+				'Read the whole group after the blank. Does it name something that answers ',
 				{ fil: 'ano, nino' },
 				' or ',
 				{ fil: 'kanino' },
@@ -123,12 +126,14 @@ export default {
 				{ text: { fil: 'kumanta ___ malakas' }, group: 1 },
 				{ text: { fil: 'aklat ___ guro' }, group: 0 },
 				{ text: { fil: 'lakad ___ lakad' }, group: 1 },
-				{ text: { fil: 'nagluto ___ sinigang' }, group: 0 },
+				{ text: { fil: 'nagluto ___ masarap na sinigang' }, group: 0 },
 				{ text: { fil: '___ bata pa ako' }, group: 1 },
 				{ text: { fil: 'kinagat ___ aso' }, group: 0 }
 			],
 			why: [
-				'The teacher owns the book, sinigang is what was cooked, and the dog did the biting: three nouns. The others tell how, repeat a word, or stand for ',
+				'The teacher owns the book, ',
+				{ fil: 'masarap na sinigang' },
+				' is what was cooked, and the dog did the biting. An adjective may stand before the noun, so ask what the whole group answers. The others tell how, repeat a word, or stand for ',
 				{ fil: 'noong' },
 				'.'
 			]
@@ -202,21 +207,27 @@ export default {
 			id: 'two-blanks',
 			type: 'question',
 			title: 'Fill the two blanks',
-			hint: 'First blank: who read it? Second blank: how?',
-			board: [{ fil: 'Binasa ___ guro ang tula ___ dahan-dahan.' }],
+			hint: [
+				'In one blank, think of ',
+				{ fil: 'na' },
+				', which means already. What does the other blank tell you?'
+			],
+			board: [{ fil: 'Marami ___ pasahero ___ dumating ang bus.' }],
 			options: [
 				{ fil: 'nang … ng' },
 				{ fil: 'ng … ng' },
-				{ fil: 'ng … nang' },
-				{ fil: 'nang … nang' }
+				{ fil: 'nang … nang' },
+				{ fil: 'ng … nang' }
 			],
 			answer: 2,
 			why: [
-				'The teacher is the one who read, a noun that answers ',
-				{ fil: 'nino' },
-				'. ',
-				{ fil: 'Dahan-dahan' },
-				' tells how the poem was read.'
+				'The first joins ',
+				{ fil: 'na' },
+				' and ',
+				{ fil: 'ng' },
+				': there were many passengers already. The second tells when, so ',
+				{ fil: 'noong' },
+				' fits there too.'
 			]
 		}
 	]
