@@ -123,14 +123,16 @@ src/oplan_api/
   schemas/       Pydantic models, camelCase on the wire (ApiModel)
   routers/       one module per area: health, public, me, exams (list, plan,
                  start), taking (paper, progress, abandon), results (submit,
-                 result, review), reports (a student reports a question of
-                 their own submitted exam) and admin/ (the researcher's pages,
-                 report queue included)
+                 result, review), insights (dashboard, progress, Learn tab),
+                 learn (review, Quick 5, sync), reports (a student reports a
+                 question of their own submitted exam) and admin/ (the
+                 researcher's pages, report queue included)
   services/      business logic with no HTTP types; exam building is
                  pool -> planner (split) -> units -> selection -> ordering,
                  tied together in builder.py and saved by exam_create.py;
                  records.py builds ExamRecords, and paper.py never sends
-                 keys or explanations
+                 keys or explanations; learn/ is the Learn tab (ladder,
+                 review list, Quick 5, sync, levels, streak)
 migrations/      Alembic environment and hand-written revisions
 docker/initdb/   SQL run on the compose Postgres's first start
 tests/           pytest
