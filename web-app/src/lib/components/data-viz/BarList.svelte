@@ -33,7 +33,8 @@
 </script>
 
 {#snippet content(row: Row, i: number)}
-	<span class="flex min-w-0 items-center gap-2 text-sm">
+	<!-- With large text on a small phone the score goes under the name, which has no room beside it. -->
+	<span class="flex min-w-0 items-center gap-2 text-sm @max-[10rem]:col-span-2">
 		<span class="truncate"
 			>{#if row.href}<span class="sr-only">Practice </span>{/if}{row.label}</span
 		>
