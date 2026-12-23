@@ -124,7 +124,7 @@
 	// ---- Tap and keyboard ----
 
 	function pressItem(item: number) {
-		if (drag || item === dropped) return;
+		if (drag?.moving || item === dropped) return;
 		if (placed[item] === null) {
 			held = held === item ? null : item;
 			say(item, null);
@@ -141,7 +141,7 @@
 	}
 
 	function pressGroup(group: number, event: MouseEvent) {
-		if (held === null || grade || drag) return;
+		if (held === null || grade || drag?.moving) return;
 		const item = held;
 		// A key press has no detail. The next item, or the last one placed, takes the focus.
 		const next = tray.find((i) => i > item) ?? tray.find((i) => i !== item) ?? item;
@@ -178,7 +178,10 @@
 	let dropped: number | null = null;
 
 	function grab(item: number, event: PointerEvent & { currentTarget: HTMLElement }) {
-		if (drag || grade || !event.isPrimary || event.button !== 0) return;
+		if (grade || !event.isPrimary || event.button !== 0) return;
+		// A press whose end never came (a menu opened over it) must not block the next one.
+		if (drag?.moving) return endDrag();
+		letGo();
 		const node = event.currentTarget;
 		const box = node.getBoundingClientRect();
 		const start = { x: event.clientX, y: event.clientY };
@@ -286,7 +289,7 @@
 			if (!speed) return;
 			const { scroller } = drag;
 			// The same speed on a 60 and a 120 Hz screen, and no leap after a slow frame
-			const frames = Math.min((now - before) / (1000 / 60), 3);
+			const frames = clamp((now - before) / (1000 / 60), 0, 3);
 			const next = clamp(top + speed * frames, 0, scroller.scrollHeight - scroller.clientHeight);
 			scroller.scrollTop = next;
 			scrollOn(now, next);
