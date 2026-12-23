@@ -89,9 +89,9 @@ out of unseen questions, it repeats the ones seen longest ago.
   in `ADMIN_CLERK_IDS`.
 - **When answers are sent:** a mock exam never carries the right answers until
   it is submitted, and a practice paper carries only those of questions already
-  locked with Check. Learn is the exception (changed 2026-12-23): its questions arrive with
-  their answers, so feedback is instant on slow data. Results are saved in the
-  background, and the API grades every bank question itself.
+  locked with Check. Learn is the exception (changed 2026-12-23): its questions
+  arrive with their answers, so feedback is instant on slow data. Results are
+  saved in the background, and the API grades every bank question itself.
 - Kept out of search engines (robots noindex) while the study runs.
 - Pages must be light: ≤ 100 KB JS (gzipped) per page, Tailwind-only
   animation, no extra libraries without approval.
