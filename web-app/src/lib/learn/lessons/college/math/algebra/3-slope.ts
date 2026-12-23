@@ -38,25 +38,25 @@ export default {
 				draw: [
 					{
 						line: [
-							[10, 88],
-							[92, 6]
+							[31, 88],
+							[71, 8]
 						]
 					},
 					{
 						line: [
-							[26, 72],
-							[74, 72],
-							[74, 24]
+							[36, 78],
+							[66, 78],
+							[66, 18]
 						],
 						dashed: true,
 						soft: true
 					},
-					{ circle: [26, 72, 2.5] },
-					{ circle: [74, 24, 2.5] },
-					{ label: '(1, 3)', at: [12, 62] },
-					{ label: '(4, 9)', at: [56, 18] },
-					{ label: 'run', at: [50, 80], soft: true },
-					{ label: 'rise', at: [86, 50], soft: true }
+					{ circle: [36, 78, 2.5] },
+					{ circle: [66, 18, 2.5] },
+					{ label: '(1, 3)', at: [21, 70] },
+					{ label: '(4, 9)', at: [49, 14] },
+					{ label: 'run', at: [51, 88], soft: true },
+					{ label: 'rise', at: [79, 48], soft: true }
 				]
 			},
 			body: [
