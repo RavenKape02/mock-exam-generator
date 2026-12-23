@@ -1,0 +1,50 @@
+// Learn's corner of localStorage: answers waiting to be sent and the place in a half-done lesson.
+// Every read and write is guarded, because some private modes throw on any access and a full
+// device throws on write. The key prefix is written here and nowhere else, so clearing it on
+// log-out can miss nothing.
+//
+// Tiny and imported by every page behind log-in, so it imports nothing.
+
+const PREFIX = 'oplan:learn:';
+
+/** Keys carry the user, so two students sharing a phone never see each other's answers. */
+export function learnKey(userId: string, rest: string): string {
+	return `${PREFIX}${userId}:${rest}`;
+}
+
+/** The stored value; null when there is none, it is not JSON, or storage is blocked. */
+export function readJson(key: string): unknown {
+	try {
+		return JSON.parse(localStorage.getItem(key) ?? 'null');
+	} catch {
+		return null;
+	}
+}
+
+/** False when storage is full or blocked. */
+export function writeJson(key: string, value: unknown): boolean {
+	try {
+		localStorage.setItem(key, JSON.stringify(value));
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+export function removeKey(key: string): void {
+	try {
+		localStorage.removeItem(key);
+	} catch {
+		// Blocked storage holds nothing to remove.
+	}
+}
+
+/** Drop everything Learn kept on this device, for every user: on log-out or account deletion. */
+export function clearLearnStorage(): void {
+	try {
+		const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+		for (const key of keys) if (key?.startsWith(PREFIX)) localStorage.removeItem(key);
+	} catch {
+		// Blocked storage holds nothing to clear.
+	}
+}
