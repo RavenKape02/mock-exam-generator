@@ -87,7 +87,7 @@ export default {
 			board: ['Which human cell needs the most mitochondria?'],
 			options: ['Outer skin cell', 'Red blood cell', 'Heart muscle cell', 'Fat storage cell'],
 			answer: 2,
-			why: 'The heart beats all your life, so its cells need energy all the time. A red blood cell carries oxygen but does not use it: it has no mitochondria at all.'
+			why: 'The heart beats all your life, so its cells need energy all the time. A red blood cell is a rare exception: it carries oxygen but has no mitochondria to use it.'
 		},
 		{
 			id: 'antibiotic',
