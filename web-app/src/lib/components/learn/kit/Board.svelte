@@ -13,7 +13,7 @@
 
 <div
 	class={cn(
-		'grid justify-items-center gap-3.5 rounded-card bg-board px-5 py-6 text-center text-2xl leading-tight font-medium tracking-tight text-balance text-chalk tabular short:gap-2 short:p-4 short:text-xl',
+		'grid grid-cols-1 justify-items-center gap-3.5 rounded-card bg-board px-5 py-6 text-center text-2xl leading-tight font-medium tracking-tight text-balance text-chalk tabular short:gap-2 short:p-4 short:text-xl',
 		className
 	)}
 >
