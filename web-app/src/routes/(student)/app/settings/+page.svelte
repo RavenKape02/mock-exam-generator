@@ -1,6 +1,6 @@
 <script lang="ts">
 	// S8 Settings and D4 Delete account. Settings save to the API as soon as they change, so New
-	// exam (S2) picks up the default count and timer, and Learn the exam date.
+	// exam (S2) picks up the default count and timer, and Learn the exam date and the buzz.
 	// "Your reports" lists the questions the
 	// student reported. Help and legal has the feedback email and the privacy and terms pages.
 	// Account links to Email and password (Clerk's own screen) and downloads the
@@ -54,6 +54,8 @@
 		'New exams start timed. You can turn the timer off when you set up an exam or during it.';
 	const DATE_LABEL = 'Exam date';
 	const DATE_HELP = 'Learn counts the days, and plans mock exams more often in the last month.';
+	const BUZZ_LABEL = 'Buzz on Check';
+	const BUZZ_HELP = "A tiny buzz on Android phones. iPhones don't support it.";
 
 	/** The terms' list of sources. */
 	const SOURCES_HREF = `${resolve('terms')}#sources`;
@@ -75,7 +77,7 @@
 	/** What the last save changed: its card shows how it went */
 	let saveKey = $state<keyof UserSettings>();
 	let saveCount = 0;
-	const savedInLearn = $derived(saveKey === 'examDate');
+	const savedInLearn = $derived(saveKey === 'examDate' || saveKey === 'buzz');
 
 	async function save(changes: Partial<UserSettings>) {
 		const current = account.me;
@@ -329,9 +331,20 @@
 							<Field.Description>{@render grey(DATE_HELP)}</Field.Description>
 							<div class="h-11 max-w-56 rounded-lg bg-muted motion-safe:animate-pulse"></div>
 						</Field.Field>
+						<Field.Separator />
+						<Field.Field orientation="horizontal">
+							<Field.Content>
+								<Field.Label>{@render grey(BUZZ_LABEL)}</Field.Label>
+								<Field.Description>{@render grey(BUZZ_HELP)}</Field.Description>
+							</Field.Content>
+							<div
+								class="h-[18.4px] w-8 shrink-0 rounded-full bg-muted motion-safe:animate-pulse"
+							></div>
+						</Field.Field>
 					</Field.Group>
 				</div>
 			{:else}
+				{#if saveState === 'error' && saveKey === 'buzz'}{@render saveFailed()}{/if}
 				<Field.Group class="gap-6">
 					<Field.Field data-invalid={dateError ? true : undefined}>
 						<Field.Label for="exam-date">{DATE_LABEL}</Field.Label>
@@ -357,6 +370,18 @@
 						{#if dateError}
 							<Field.Error id="exam-date-error">{dateError}</Field.Error>
 						{/if}
+					</Field.Field>
+					<Field.Separator />
+					<Field.Field orientation="horizontal">
+						<Field.Content>
+							<Field.Label for="buzz" id="buzz-label">{BUZZ_LABEL}</Field.Label>
+							<Field.Description>{BUZZ_HELP}</Field.Description>
+						</Field.Content>
+						<Switch
+							id="buzz"
+							aria-labelledby="buzz-label"
+							bind:checked={() => settings.buzz, (v) => save({ buzz: v })}
+						/>
 					</Field.Field>
 				</Field.Group>
 			{/if}
