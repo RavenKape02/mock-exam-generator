@@ -53,7 +53,7 @@ export default {
 			body: [
 				'Two jeepneys leave the terminal together. One leaves every 6 minutes, the other every 8 minutes.',
 				'Now you repeat, so you list multiples. The first number in both lists is 24. They leave together again after 24 minutes.',
-				'It is the **least common multiple**, or LCM. The numbers after it, 48, 72 and so on, are its own multiples.'
+				'24 is the **least common multiple**, or LCM. The next numbers in both lists are its multiples: 48, 72 and so on.'
 			],
 			board: ['6, 12, 18, 24, 30', '8, 16, 24, 32']
 		},
