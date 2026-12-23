@@ -63,7 +63,7 @@ export default {
 						hint: 'If every quiz had 8 points, what would the 5 quizzes make together?',
 						options: ['All 5: 4 × 8 = 32', 'All 5: 5 × 8 = 40', 'All 5: 30 + 8 = 38'],
 						answer: 1,
-						why: 'The average is for all 5 quizzes, so the total is 5 × 8. 30 + 8 would be right only if the first four also had an average of 8.'
+						why: 'The average is for all 5 quizzes, so the total is 5 × 8. 30 + 8 takes the average as the fifth score, but 38 ÷ 5 is less than 8.'
 					}
 				},
 				{
@@ -105,7 +105,7 @@ export default {
 			body: [
 				'You take one ball without looking. There are 5 balls, and each one is just as likely.',
 				'3 of the 5 are white, so the **chance** of white is 3 out of 5, or 3/5. It is not 3/2: you compare with **all** the balls, not with the black ones.',
-				'A chance of 0 means never, and a chance of 1 means always.'
+				'A chance of 0 means never, and 1 means always. Chance is also called **probability**.'
 			],
 			board: ['chance = $\\frac{wanted}{all}$']
 		},
