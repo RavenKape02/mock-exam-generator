@@ -457,6 +457,15 @@
 	display: none;
 }
 
+/* Learn (the Learn page and the lesson player): shared parts keep up with its quick motion.
+   Unlayered, so it beats the utilities on those parts. The second rule is Segmented's thumb. */
+[data-learn] .reveal {
+	animation: none;
+}
+[data-learn] [role='radiogroup'] > span[aria-hidden] {
+	transition-duration: 180ms;
+}
+
 /* Page change: a quick cross-fade through the View Transitions API */
 ::view-transition-old(root),
 ::view-transition-new(root) {
