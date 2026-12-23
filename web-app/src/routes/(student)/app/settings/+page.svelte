@@ -499,7 +499,8 @@
 			</Button>
 		</div>
 		<p id="download-help" class="mt-3 text-sm text-muted-foreground">
-			Download a file with your exams, answers, scores and daily use.
+			Download a file with your exams, answers, scores, reviews, Learn answers, finished lessons,
+			exam date and daily use.
 		</p>
 		<p class="text-sm wrap-anywhere text-foreground" role="status">
 			{#if download === 'preparing'}
