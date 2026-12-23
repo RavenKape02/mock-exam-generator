@@ -1,5 +1,6 @@
 import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 import FilePlus from '@lucide/svelte/icons/file-plus-2';
+import GraduationCap from '@lucide/svelte/icons/graduation-cap';
 import History from '@lucide/svelte/icons/history';
 import TrendingUp from '@lucide/svelte/icons/trending-up';
 import Library from '@lucide/svelte/icons/library';
@@ -30,6 +31,13 @@ export interface NavItem {
 export const NAV: Record<ShellVariant, NavItem[]> = {
 	student: [
 		{ label: 'Dashboard', short: 'Home', path: 'app', href: resolve('app'), icon: LayoutGrid },
+		{
+			label: 'Learn',
+			short: 'Learn',
+			path: 'app/learn',
+			href: resolve('app/learn'),
+			icon: GraduationCap
+		},
 		{
 			label: 'New exam',
 			short: 'New exam',
