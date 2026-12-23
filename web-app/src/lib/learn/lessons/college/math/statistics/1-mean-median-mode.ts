@@ -40,7 +40,7 @@ export default {
 			type: 'card',
 			title: 'The middle, and the most',
 			body: [
-				'The **median** is the middle number when they stand **in order**. Half are below it, half above.',
+				'The **median** is the middle number when they stand **in order**. As many numbers stand before it as after it.',
 				'The **mode** is the number that comes up most often.',
 				'Five friends have ₱50, ₱50, ₱60, ₱70 and ₱520. The mean is ₱150, but four of the five have far less. One very big number pulls the mean up. The median, ₱60, stays put.'
 			],
@@ -113,7 +113,7 @@ export default {
 			lines: ['There are 5 numbers', 'The middle one is 9', 'So the median is 9'],
 			answer: 1,
 			fix: '3, 3, 7, 8, 9: the middle one is 7',
-			why: '9 only happens to be written in the middle. It is the largest number, so it cannot be the median. Put the numbers in order first.'
+			why: '9 only happens to be written in the middle. All the other numbers are smaller, so it is not the middle in size. Put the numbers in order first.'
 		},
 		{
 			id: 'one-raise',
