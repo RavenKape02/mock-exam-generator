@@ -3,6 +3,8 @@
 @import '@fontsource-variable/geist/wght.css';
 
 @custom-variant dark (&:is(.dark *));
+/* Small phones and phones held sideways: Learn's boards and drawings take less height */
+@custom-variant short (@media (max-height: 40rem));
 
 /* ------------------------------------------------------------------ */
 /*  Colour tokens: "Pisara" (classroom chalkboard green + chalk yellow). */
@@ -433,6 +435,110 @@
 	.reveal {
 		animation: var(--animate-reveal);
 		animation-delay: calc(min(var(--i, 0), 6) * 40ms);
+	}
+
+	/* Learn: anything you press (PressButton, OptionList). A face sits on an edge, goes down fast and
+	   springs back. The edge is a layer behind the face, inside the button's own box, so the whole
+	   drawing is the tap target. `data-down` comes from kit/press.ts. The face takes its height and
+	   its alignment from the button, so utilities on the button can change both. */
+	.key {
+		--face: var(--card);
+		--edge: var(--key-edge);
+		--line: var(--key-edge);
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		/* The 54px face and its 4px edge */
+		min-height: 3.625rem;
+		border-radius: 1.125rem;
+		padding-top: 4px;
+		text-align: center;
+		cursor: pointer;
+		user-select: none;
+		-webkit-user-select: none;
+		touch-action: manipulation;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.key::before {
+		content: '';
+		position: absolute;
+		inset: 4px 0 0;
+		border-radius: inherit;
+		background: var(--edge);
+		transition: background-color 100ms;
+	}
+	.key-face {
+		position: relative;
+		display: flex;
+		flex: 1;
+		align-items: center;
+		justify-content: inherit;
+		gap: 0.75rem;
+		border: 2px solid var(--line);
+		border-radius: inherit;
+		background: var(--face);
+		padding: 0.5rem 0.875rem;
+		transform: translateY(-4px);
+		transition:
+			transform 140ms var(--ease-spring),
+			background-color 100ms,
+			border-color 100ms;
+	}
+	.key:is([data-down], :active):not([aria-disabled='true'], [data-locked]) > .key-face {
+		transform: translateY(-1px);
+		transition-duration: 40ms, 100ms, 100ms;
+		transition-timing-function: ease-out;
+	}
+	.key:is([aria-disabled='true'], [data-locked]) {
+		cursor: default;
+	}
+	.key[data-tone='go'] {
+		--face: var(--press);
+		--edge: var(--press-edge);
+		--line: var(--face);
+		color: var(--press-foreground);
+		font-weight: 600;
+	}
+	.key[data-tone='danger'] {
+		--face: var(--danger);
+		--edge: var(--danger-edge);
+		--line: var(--face);
+		color: var(--press-foreground);
+		font-weight: 600;
+	}
+	@media (hover: hover) {
+		.key:hover:not([aria-disabled='true'], [data-locked], [data-mark]) {
+			--face: var(--muted);
+
+			&[data-tone='go'] {
+				--face: color-mix(in oklab, var(--press), var(--press-edge) 20%);
+			}
+			&[data-tone='danger'] {
+				--face: color-mix(in oklab, var(--danger), var(--danger-edge) 20%);
+			}
+		}
+	}
+	.key[aria-disabled='true']:not([data-mark]) {
+		color: var(--muted-foreground);
+	}
+	.key[data-tone][aria-disabled='true'] {
+		--face: var(--track);
+		--edge: var(--key-edge);
+		color: color-mix(in oklab, var(--muted-foreground), var(--foreground) 25%);
+	}
+	.key[data-on] {
+		--line: var(--foreground);
+	}
+	.key[data-mark='right'] {
+		--face: var(--success-soft);
+		--edge: var(--success);
+		--line: var(--success);
+	}
+	.key[data-mark='wrong'] {
+		--face: var(--danger-soft);
+		--edge: var(--danger);
+		--line: var(--danger);
 	}
 
 	.count {
