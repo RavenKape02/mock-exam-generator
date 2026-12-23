@@ -207,6 +207,11 @@
 		pressFooter();
 	}
 
+	/** A focused button clicks itself again and again while Enter is held. */
+	function onfooterkeydown(event: KeyboardEvent) {
+		if (event.repeat && event.key === 'Enter') event.preventDefault();
+	}
+
 	/** A flashcard rated by the student: "Again" puts it at the end of the queue. */
 	function onself(gotIt: boolean) {
 		if (!step) return;
@@ -345,7 +350,12 @@
 				</PressButton>
 			{/if}
 			{#if footer}
-				<PressButton off={!footer.ready} class="w-auto flex-auto" onclick={onfooter}>
+				<PressButton
+					off={!footer.ready}
+					class="w-auto flex-auto"
+					onclick={onfooter}
+					onkeydown={onfooterkeydown}
+				>
 					{footer.label}
 				</PressButton>
 			{/if}
