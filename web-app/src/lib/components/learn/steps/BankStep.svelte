@@ -62,7 +62,7 @@
 <!-- The list is named by the heading ("Question 3 of 12"), so the group around it says the question -->
 <div role="group" aria-labelledby="{id}-stem">
 	<OptionList
-		options={question.options.map(({ label, text }) => ({ label, text, lang }))}
+		options={question.options.map(({ label, text }) => ({ label, bank: text, lang }))}
 		value={picked < 0 ? undefined : picked}
 		onpick={(i) => (value = question.options[i].label)}
 		right={grade ? question.options.findIndex((o) => o.label === question.key) : null}

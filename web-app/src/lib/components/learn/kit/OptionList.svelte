@@ -2,6 +2,7 @@
 	// The answers to pick from: native radio buttons drawn as press-down rows, so arrow keys and
 	// screen readers work by themselves. After Check the same rows get their colour and chalk mark.
 	import { untrack, type Snippet } from 'svelte';
+	import RichText from '#lib/components/exam/RichText.svelte';
 	import type { Txt } from '#lib/learn/types.js';
 	import { cn } from '#lib/utils.js';
 	import ChalkMark from '../ChalkMark.svelte';
@@ -9,7 +10,8 @@
 	import Words from './Words.svelte';
 
 	interface Props {
-		options: { label: string; text?: Txt; lang?: string }[];
+		/** `bank`: the text of a bank question, whose lines break as they do on the exam */
+		options: { label: string; text?: Txt; bank?: string; lang?: string }[];
 		value: number | undefined;
 		onpick: (index: number) => void;
 		/** The right option, once the answer is checked: it also locks the choice */
@@ -129,9 +131,10 @@
 								: '@max-[14rem]:self-start @max-[14rem]:pt-1.25')
 					)}
 				>
-					{#if body}{@render body(i)}{:else if option.text !== undefined}<Words
-							text={option.text}
-						/>{/if}
+					{#if body}{@render body(i)}{:else if option.bank !== undefined}<RichText
+							text={option.bank}
+							inline
+						/>{:else if option.text !== undefined}<Words text={option.text} />{/if}
 				</span>
 				{#if columns === 1}{@render chalk(mark, '@max-[14rem]:hidden')}{/if}
 				{#if mark}
