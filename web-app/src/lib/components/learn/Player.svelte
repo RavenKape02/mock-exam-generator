@@ -241,7 +241,7 @@
 
 <div
 	data-learn
-	class="mx-auto grid h-dvh w-full max-w-[38.75rem] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
+	class="mx-auto grid h-dvh w-full max-w-[38.75rem] grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
 >
 	<header class="px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1">
 		<h1 class="sr-only">{run.title}</h1>
@@ -274,9 +274,11 @@
 			<!-- By position, not by step id: a card asked again right away is a new one. -->
 			{#key `${round}.${at}`}
 				{@const Step = loadedStep(step.type)}
+				<!-- A long expression breaks, or it would be cut off with large text. A table does not:
+				     it scrolls in its own box. -->
 				<div
 					class={cn(
-						'grid gap-4 short:gap-3',
+						'grid grid-cols-1 gap-4 wrap-anywhere short:gap-3 [&_table]:wrap-normal',
 						direction === 'next' ? 'animate-step-next' : 'animate-step-prev'
 					)}
 				>
@@ -330,7 +332,7 @@
 		<footer
 			bind:offsetHeight={footerHeight}
 			inert={panelOpen}
-			class="flex gap-2.5 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]"
+			class="flex flex-wrap gap-2.5 px-4 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))]"
 		>
 			{#if at > 0}
 				<PressButton
@@ -343,7 +345,9 @@
 				</PressButton>
 			{/if}
 			{#if footer}
-				<PressButton off={!footer.ready} onclick={onfooter}>{footer.label}</PressButton>
+				<PressButton off={!footer.ready} class="w-auto flex-auto" onclick={onfooter}>
+					{footer.label}
+				</PressButton>
 			{/if}
 		</footer>
 		<AnswerPanel
