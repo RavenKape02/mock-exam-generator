@@ -46,13 +46,8 @@
 	} from '#lib/api/taking.js';
 	import type { MyReport } from '#lib/api/reports.js';
 	import { refreshMe } from '#lib/state/account.svelte.js';
-	import {
-		clearBackup,
-		readBackup,
-		startingPoint,
-		sweepBackups,
-		writeBackup
-	} from '#lib/state/exam-backup.js';
+	import { clearBackup } from '#lib/state/exam-backup.js';
+	import { readBackup, startingPoint, sweepBackups, writeBackup } from '#lib/state/exam-copy.js';
 	import { examTitle } from '#lib/data/exams.js';
 	import type { SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
@@ -76,7 +71,7 @@
 	/** Practice: no timer, and Check shows each answer's key and explanation as you go. */
 	const practice = record.mode === 'practice';
 	// Start from the server's progress, or from the copy kept on this device when that copy is as
-	// new or newer (answers shaded offline, then a reload). See exam-backup.ts startingPoint.
+	// new or newer (answers shaded offline, then a reload). See exam-copy.ts startingPoint.
 	const start = untrack(() => startingPoint(paper, readBackup(examId)));
 	const saved = start.progress;
 	const sections = toSections(record.level, data.sections, data.passages);
