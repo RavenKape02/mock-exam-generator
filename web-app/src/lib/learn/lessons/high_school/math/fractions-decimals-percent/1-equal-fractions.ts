@@ -15,7 +15,7 @@ export default {
 			},
 			body: [
 				'Cut a bar of chocolate into 2 parts and eat 1. Cut the same bar into 6 parts and eat 3. You ate the same amount.',
-				'The bottom number says how many equal parts the whole has. The top number counts the parts you take.',
+				'The bottom number, the **denominator**, says how many equal parts the whole has. The top number, the **numerator**, counts the parts you take.',
 				'With 3 times as many parts, each part is 3 times smaller, so you take 3 times as many. **Multiply or divide the top and the bottom by the same number**, and the amount stays the same.'
 			],
 			board: ['Top: 1 × 3 = 3', 'Bottom: 2 × 3 = 6', '$\\frac{1}{2}$ = $\\frac{3}{6}$']
