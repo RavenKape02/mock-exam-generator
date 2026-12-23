@@ -41,6 +41,10 @@ START_LIMIT = Limit(capacity=10, per_second=0.2)
 WRITE_LIMIT = Limit(capacity=60, per_second=2.0)
 # Question reports: a handful while reviewing is normal, a stream of them is not.
 REPORT_LIMIT = Limit(capacity=20, per_second=0.2)
+# Learn's background sends: one after each answer when the signal is good.
+LEARN_LIMIT = Limit(capacity=60, per_second=1.0)
+# A new Quick 5 has no Turnstile check, so it is held to the pace of an exam start.
+QUICK_LIMIT = Limit(capacity=10, per_second=0.2)
 
 # Past this many buckets, idle (full) ones are dropped; a flood of ids clears them all.
 MAX_BUCKETS = 10_000
@@ -102,3 +106,5 @@ PlanRateLimit = Depends(rate_limit("plan", PLAN_LIMIT))
 StartRateLimit = Depends(rate_limit("start", START_LIMIT))
 WriteRateLimit = Depends(rate_limit("write", WRITE_LIMIT))
 ReportRateLimit = Depends(rate_limit("report", REPORT_LIMIT))
+LearnRateLimit = Depends(rate_limit("learn", LEARN_LIMIT))
+QuickRateLimit = Depends(rate_limit("quick", QUICK_LIMIT))
