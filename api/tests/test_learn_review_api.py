@@ -167,6 +167,19 @@ def test_a_parent_that_is_due_too_is_asked_first(
     assert ids(auth_client, tokens) == [parent.id, child.id]
 
 
+def test_a_child_on_another_passage_still_waits_for_its_parent(
+    auth_client, tokens, db_session, user, topic
+) -> None:
+    passage = make_passage(db_session, seeded_subject(db_session))
+    neighbour = make_question(db_session, topic, passage_id=passage.id)
+    parent = make_question(db_session, topic)
+    child = make_question(db_session, topic, passage_id=passage.id, depends_on=parent.id)
+    for minutes, question in enumerate((neighbour, child, parent)):
+        make_review(db_session, user, question, last_answer_at=at(minutes))
+
+    assert ids(auth_client, tokens) == [neighbour.id, parent.id, child.id]
+
+
 def test_questions_that_cannot_be_shown_wait_on_the_list(
     auth_client, tokens, db_session, user, topic
 ) -> None:

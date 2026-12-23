@@ -23,18 +23,18 @@ def asking_order(ids: Sequence[str], by_id: Mapping[str, PoolQuestion]) -> list[
     """``ids`` with questions on one passage together, next to the first of them.
 
     A question whose parent is also being asked comes after it, because it shows
-    the parent's answer.
+    the parent's answer. Such a chain is never split: as in an exam, it sits with
+    its first question's passage, even when a later one is on another passage.
     """
     chosen = set(ids)
-    ordered: dict[str, None] = {}
+    blocks: dict[str, dict[str, None]] = {}
     for question_id in ids:
         chain = [question_id]
         while (parent := by_id[chain[-1]].depends_on) in chosen and parent not in chain:
             chain.append(parent)
-        ordered.update(dict.fromkeys(reversed(chain)))
-    blocks: dict[str, list[str]] = {}
-    for question_id in ordered:
-        blocks.setdefault(by_id[question_id].passage_id or question_id, []).append(question_id)
+        root = chain[-1]
+        block = blocks.setdefault(by_id[root].passage_id or root, {})
+        block.update(dict.fromkeys(reversed(chain)))
     return [question_id for block in blocks.values() for question_id in block]
 
 
