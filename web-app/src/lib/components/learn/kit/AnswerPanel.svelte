@@ -62,7 +62,7 @@
 	bind:offsetHeight={height}
 	inert={!open}
 	class={[
-		'panel fixed inset-x-0 bottom-0 z-40 max-h-[60dvh] flex-col rounded-t-3xl border-t-2 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lift',
+		'panel fixed inset-x-0 bottom-0 z-40 max-h-[60dvh] flex-col rounded-t-3xl border-t-2 pb-[max(1rem,env(safe-area-inset-bottom))]',
 		view.right ? 'border-success/30 bg-success-soft' : 'border-danger/30 bg-danger-soft',
 		open && 'open'
 	]}
