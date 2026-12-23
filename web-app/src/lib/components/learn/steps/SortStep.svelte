@@ -393,7 +393,7 @@
 		{#if grade}
 			{rightCount} of {step.items.length} in the right group
 		{:else if held !== null}
-			Now tap its group.
+			Now choose its group.
 		{:else if tray.length}
 			Drag, or tap an item, then a group.
 		{:else}
@@ -481,9 +481,10 @@
 			onpointerdown={(event) => grab(item, event)}
 			{@attach ownTouch}
 			class={cn(
-				'min-h-12 w-auto max-w-full transition-[scale] duration-100',
+				'min-h-12 w-auto max-w-full min-w-12 transition-[scale] duration-100',
 				// The page scrolls from anywhere but an item.
 				!grade && 'cursor-grab touch-none',
+				// Lifted is up again, not pressed
 				lifted === item &&
 					'z-50 scale-104 cursor-grabbing [&>.key-face]:[transform:translateY(-4px)] [&>.key-face]:shadow-lift',
 				// While an item is picked up, a tap on a placed one goes through to its box.
