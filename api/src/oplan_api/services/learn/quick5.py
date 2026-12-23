@@ -126,7 +126,8 @@ def _new_set(
         session.rollback()
         used = questions_used(session, user_id, today)
         raise DailyLimitError(used, max(settings.daily_limit - used, 0))
-    mark_seen(session, user_id, picked, now)
+    # By id: each row locks its question, and a bank load locks them in that order.
+    mark_seen(session, user_id, sorted(picked), now)
     quick = QuickSet(
         user_id=user_id,
         id=set_id,

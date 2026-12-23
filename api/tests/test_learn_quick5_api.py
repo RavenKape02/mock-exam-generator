@@ -429,6 +429,27 @@ def test_quick_5_and_an_exam_start_at_once_share_no_question(db_engine: Engine) 
         assert in_exam.isdisjoint(q.id for q in quick.questions)
 
 
+def test_a_quick_5_waits_for_a_bank_load_without_a_deadlock(db_engine: Engine) -> None:
+    """The load locks questions in id order, so a Quick 5 must take them in that order too."""
+    with committed_bank(db_engine, "user_quickrace4", 2) as bank:
+        first_id, last_id = bank.question_ids
+        with Session(db_engine) as session:
+            # A chain is given out root first: here, the other way round than by id.
+            session.get_one(Question, first_id).depends_on = last_id
+            session.commit()
+        with Session(db_engine) as loading:
+            for question_id in bank.question_ids:
+                loading.execute(
+                    select(Question.id).where(Question.id == question_id).with_for_update()
+                )
+                if question_id == first_id:
+                    finish = in_threads(lambda: quick_on(db_engine, bank.topic, bank.user_id))
+                    wait_for_lock_waits(db_engine)
+        [quick] = finish()
+
+    assert [q.id for q in quick.questions] == [last_id, first_id]
+
+
 def test_a_quick_5_during_deletion_is_404_no_account(db_engine: Engine) -> None:
     with committed_bank(db_engine, "user_quickrace3", 5) as bank:
         with Session(db_engine) as deleting:
