@@ -11,14 +11,13 @@ function stored(): ExamLevel {
 		const value = localStorage.getItem(KEY);
 		if (value && (LEVEL_ORDER as readonly string[]).includes(value)) return value as ExamLevel;
 	} catch {
-		// Blocked storage: start from the first level.
+		// No storage, or a browser that blocks it: start from the first level.
 	}
 	return LEVEL_ORDER[0];
 }
 
 class StudyLevel {
-	// Per-user pages render in the browser only (ssr = false), so localStorage is there.
-	#current = $state<ExamLevel>(typeof localStorage === 'undefined' ? LEVEL_ORDER[0] : stored());
+	#current = $state<ExamLevel>(stored());
 
 	get current(): ExamLevel {
 		return this.#current;
