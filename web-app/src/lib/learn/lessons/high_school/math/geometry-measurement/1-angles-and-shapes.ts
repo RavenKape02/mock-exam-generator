@@ -213,7 +213,7 @@ export default {
 			},
 			body: [
 				'The name tells you a rule. A **rectangle** has four right angles. A **rhombus** has four equal sides.',
-				'**Parallel** lines always stay the same distance apart, like the two rails of a train. A **trapezoid** has one pair of parallel sides. In a **parallelogram**, both pairs are parallel.',
+				'**Parallel** lines always stay the same distance apart, like the two rails of a train. A **trapezoid** has only one pair of parallel sides. In a **parallelogram**, both pairs are parallel.',
 				'Check the rule, not the look. If you turn a shape, its name stays the same.'
 			]
 		},
