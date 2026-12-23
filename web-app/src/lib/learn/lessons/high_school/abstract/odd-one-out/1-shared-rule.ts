@@ -286,6 +286,50 @@ export default {
 				},
 				{
 					cell: {
+						alt: 'An empty square with 5 dots inside',
+						shapes: [
+							{
+								kind: 'square',
+								x: 50,
+								y: 50,
+								size: 80
+							},
+							{
+								kind: 'dot',
+								x: 32,
+								y: 32,
+								size: 13
+							},
+							{
+								kind: 'dot',
+								x: 68,
+								y: 32,
+								size: 13
+							},
+							{
+								kind: 'dot',
+								x: 50,
+								y: 50,
+								size: 13
+							},
+							{
+								kind: 'dot',
+								x: 32,
+								y: 68,
+								size: 13
+							},
+							{
+								kind: 'dot',
+								x: 68,
+								y: 68,
+								size: 13
+							}
+						]
+					},
+					group: 1
+				},
+				{
+					cell: {
 						alt: 'An empty pentagon with 4 dots inside',
 						shapes: [
 							{
@@ -362,44 +406,6 @@ export default {
 				},
 				{
 					cell: {
-						alt: 'An empty triangle with 4 dots inside',
-						shapes: [
-							{
-								kind: 'triangle',
-								x: 50,
-								y: 57,
-								size: 100
-							},
-							{
-								kind: 'dot',
-								x: 50,
-								y: 36,
-								size: 13
-							},
-							{
-								kind: 'dot',
-								x: 32,
-								y: 68,
-								size: 13
-							},
-							{
-								kind: 'dot',
-								x: 50,
-								y: 68,
-								size: 13
-							},
-							{
-								kind: 'dot',
-								x: 68,
-								y: 68,
-								size: 13
-							}
-						]
-					},
-					group: 1
-				},
-				{
-					cell: {
 						alt: 'An empty pentagon with 5 dots inside',
 						shapes: [
 							{
@@ -444,35 +450,29 @@ export default {
 				},
 				{
 					cell: {
-						alt: 'An empty square with 5 dots inside',
+						alt: 'An empty triangle with 4 dots inside',
 						shapes: [
 							{
-								kind: 'square',
+								kind: 'triangle',
 								x: 50,
-								y: 50,
-								size: 80
-							},
-							{
-								kind: 'dot',
-								x: 32,
-								y: 32,
-								size: 13
-							},
-							{
-								kind: 'dot',
-								x: 68,
-								y: 32,
-								size: 13
+								y: 57,
+								size: 100
 							},
 							{
 								kind: 'dot',
 								x: 50,
-								y: 50,
+								y: 36,
 								size: 13
 							},
 							{
 								kind: 'dot',
 								x: 32,
+								y: 68,
+								size: 13
+							},
+							{
+								kind: 'dot',
+								x: 50,
 								y: 68,
 								size: 13
 							},
@@ -578,7 +578,7 @@ export default {
 			type: 'card',
 			title: 'Test the rule on all four',
 			body: [
-				'It works with words too. Look at dog, goat, bangus and carabao.',
+				'It works with words too. Look at pig, goat, bangus and cow.',
 				'“They are animals” fits all four, so nobody breaks it. That rule is too wide.',
 				'“They have horns” fits only two. That rule is too narrow. “They have four legs” fits all but the bangus, so the bangus is the odd one out.'
 			],
@@ -596,15 +596,19 @@ export default {
 					group: 1
 				},
 				{
-					text: 'Plate',
-					group: 2
-				},
-				{
 					text: 'Saw',
 					group: 0
 				},
 				{
+					text: 'Plate',
+					group: 2
+				},
+				{
 					text: 'Ruler',
+					group: 1
+				},
+				{
+					text: 'Thermometer',
 					group: 1
 				},
 				{
@@ -614,10 +618,6 @@ export default {
 				{
 					text: 'Scissors',
 					group: 0
-				},
-				{
-					text: 'Thermometer',
-					group: 1
 				}
 			],
 			why: 'A clock and a ruler do not look alike, but both measure: one time, the other length. With words, the shared rule is often what things do.'
