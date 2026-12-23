@@ -5,6 +5,8 @@
 
 	let { value, params }: { value: number; params: SceneParams } = $props();
 
+	const id = $props.id();
+
 	/** The paper goes from -6 to 6, and one unit is 7.5 wide */
 	const LIMIT = 6;
 	const x = (n: number) => 50 + n * 7.5;
@@ -55,7 +57,15 @@
 		/>
 	{/if}
 	{#if curve}
-		<path d="M{curve[0]}Q{curve[1]} {curve[2]}" class="stroke-chalk" stroke-width="2.4" />
+		<!-- A curve whose lowest point is below the paper leaves it and comes back: only the parts on the
+		     paper show, with half a line's width to spare. -->
+		<clipPath id="{id}-paper"><path d="M3.8 3.8H96.2V96.2H3.8z" /></clipPath>
+		<path
+			d="M{curve[0]}Q{curve[1]} {curve[2]}"
+			clip-path="url(#{id}-paper)"
+			class="stroke-chalk"
+			stroke-width="2.4"
+		/>
 	{/if}
 	{#if onPaper}
 		<circle cx={x(value)} cy={y(k)} r="3" class="fill-sidebar-primary" />
