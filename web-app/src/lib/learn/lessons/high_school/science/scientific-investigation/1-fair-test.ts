@@ -33,11 +33,11 @@ export default {
 				{ text: 'Change: temperature', note: 'One cup is hot and one is cold' },
 				{
 					text: 'Measure: time',
-					note: 'Stop the clock when no sugar is left',
+					note: 'Stop the clock when you see no more grains',
 					ask: {
 						options: ['Measure: sugar', 'Measure: time', 'Measure: temperature'],
 						answer: 1,
-						hint: 'Which word in the question tells you what to compare?',
+						hint: 'At the end, how will you know which cup was faster?',
 						why: '“Faster” is about time, so you need a clock. The temperature is what you change, and the amount of sugar must be equal in both cups.'
 					}
 				},
@@ -146,7 +146,7 @@ export default {
 			id: 'roses',
 			type: 'question',
 			title: 'What is missing?',
-			hint: 'Would the roses be fresh without the sugar too? How could she find out?',
+			hint: 'What could she compare these roses with? Change only the thing she wants to test.',
 			board: [
 				'A vendor puts 10 roses in water with sugar. After 3 days they are still fresh. She says the sugar did it.'
 			],
