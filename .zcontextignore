@@ -1,0 +1,20 @@
+# For the claude-context code index only (local tool; not used by the app, Docker or git).
+# The indexer also reads .dockerignore, whose "*" hides the whole repo, so this file
+# lets everything back in, then skips what must stay out. It must load last: keep the "z".
+# Rules are worded differently from .gitignore on purpose: the indexer drops duplicates.
+!*
+**/node_modules/**
+**/build/**
+**/dist/**
+**/coverage/**
+**/htmlcov/**
+**/__pycache__/**
+**/.*/**
+**/.env*
+/Question Bank PDF/**
+/**/*.zip
+/**/*.pem
+/**/*.key
+/**/*.min.js
+/**/*.map
+/**/*.log
