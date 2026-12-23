@@ -32,7 +32,7 @@ export default {
 			step: 45,
 			start: 45,
 			accept: { values: [180] },
-			why: 'The shadow of Earth points away from the Sun. There the Moon is a Full Moon, so only then can we see a **lunar eclipse**. The other phases are not made by our shadow.'
+			why: 'The shadow of Earth points away from the Sun. There the Moon is a Full Moon, so only then can we see a **lunar eclipse**. But our shadow does not make the phases: they come from how much of the lit half we see.'
 		},
 		{
 			id: 'not-each-month',
