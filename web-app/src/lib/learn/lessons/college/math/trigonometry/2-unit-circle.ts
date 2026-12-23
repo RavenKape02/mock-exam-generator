@@ -35,17 +35,21 @@ export default {
 			},
 			body: [
 				'Cut a triangle with equal sides of 2 in half. One half has the angles 60° and 30°, a bottom side of 1 and a height of √3, because 2^2 − 1^2 = 3.',
-				'Across from 30° is the 1, so sin 30° = 1/2. Across from 60° is √3, so sin 60° = √3/2.',
-				'Half of a square has two angles of 45° and gives √2/2. Now there is an easy pattern: 1, 2, 3 under the root, always over 2.'
+				'Across from 30° is the 1, so sin 30° = 1/2. Across from 60° is √3, so sin 60° = $\\frac{\\sqrt{3}}{2}$.',
+				'Half of a square has two angles of 45° and gives $\\frac{\\sqrt{2}}{2}$. Now there is an easy pattern: 1, 2, 3 under the root, always over 2.'
 			],
-			board: ['sin 30° = √1/2 = $\\frac{1}{2}$', 'sin 45° = √2/2', 'sin 60° = √3/2']
+			board: [
+				'sin 30° = $\\frac{\\sqrt{1}}{2}$ = $\\frac{1}{2}$',
+				'sin 45° = $\\frac{\\sqrt{2}}{2}$',
+				'sin 60° = $\\frac{\\sqrt{3}}{2}$'
+			]
 		},
 		{
 			id: 'cos-thirty',
 			type: 'flashcard',
 			title: 'Say it, then turn the card',
 			front: 'cos 30°',
-			back: '√3/2',
+			back: '$\\frac{\\sqrt{3}}{2}$',
 			note: 'The side next to 30° is √3 and the longest side is 2. Cosine takes the pattern backwards: cos 30° = sin 60° and cos 60° = sin 30°.'
 		},
 		{
@@ -59,10 +63,10 @@ export default {
 			},
 			body: [
 				'Let a point go around a circle of radius 1. It starts at the right and goes **counterclockwise**.',
-				'The cosine is how far **across** the point is, and the sine is how far **up**. This also works past 90°.',
+				'The cosine is how far **across** the point is, and the sine is how far **up**. The tangent is up divided by across. This also works past 90°.',
 				'On the left side the cosine is negative. Below the middle the sine is negative.'
 			],
-			board: ['across: cos θ', 'up: sin θ']
+			board: ['cos θ = across', 'sin θ = up', 'tan θ = up ÷ across']
 		},
 		{
 			id: 'other-angle',
@@ -90,7 +94,7 @@ export default {
 			id: 'watch',
 			type: 'solve',
 			title: 'Watch: size first, then sign',
-			hint: 'Measure from the flat axis, never from the upright one.',
+			hint: 'First the size from the small angle, then the sign from the side.',
 			picture: {
 				alt: 'The circle of radius 1 with a point at 225 degrees, on the left and below the middle.',
 				scene: 'unit-circle',
@@ -98,10 +102,13 @@ export default {
 			},
 			problem: 'sin 225°',
 			lines: [
-				{ text: '225 − 180 = 45', note: 'The point is 45° past the left end of the flat axis' },
-				{ text: 'sin 45° = √2/2', note: 'That gives the size' },
+				{
+					text: '225 − 180 = 45',
+					note: 'Always measure from the flat axis. The point is 45° past its left end'
+				},
+				{ text: 'sin 45° = $\\frac{\\sqrt{2}}{2}$', note: 'That gives the size' },
 				{ text: 'The point is below', note: 'Sine is how far up, so it is negative' },
-				{ text: 'sin 225° = −√2/2', note: 'Size and sign together' }
+				{ text: 'sin 225° = −$\\frac{\\sqrt{2}}{2}$', note: 'Size and sign together' }
 			]
 		},
 		{
@@ -160,12 +167,12 @@ export default {
 						hint: 'Cosine is how far across. Is the point on the left or on the right?',
 						options: [
 							'cos 300° = −$\\frac{1}{2}$',
-							'cos 300° = −√3/2',
-							'cos 300° = √3/2',
+							'cos 300° = −$\\frac{\\sqrt{3}}{2}$',
+							'cos 300° = $\\frac{\\sqrt{3}}{2}$',
 							'cos 300° = $\\frac{1}{2}$'
 						],
 						answer: 3,
-						why: 'The size is cos 60° = 1/2, and on the right the cosine is positive. The point is below the middle, but that changes only the sine: −√3/2.'
+						why: 'The size is cos 60° = 1/2, and on the right the cosine is positive. The point is below the middle, but that changes only the sine: −$\\frac{\\sqrt{3}}{2}$.'
 					}
 				}
 			]
@@ -219,7 +226,7 @@ export default {
 			id: 'tangent',
 			type: 'question',
 			title: 'What is tan 135°?',
-			hint: 'Tangent is up divided by across, sin over cos. What is the sign of each one here?',
+			hint: 'What is the sign of up here? And of across?',
 			picture: {
 				alt: 'The circle of radius 1 with a point at 135 degrees.',
 				draw: [
@@ -249,9 +256,9 @@ export default {
 					{ label: '135°', at: [62, 31] }
 				]
 			},
-			options: ['1', '0', '−1', '−√2/2'],
+			options: ['1', '0', '−1', '−$\\frac{\\sqrt{2}}{2}$'],
 			answer: 2,
-			why: '135° is 45° from the left end, so up is √2/2 and across is −√2/2. Equal sizes with opposite signs divide to −1. −√2/2 is only the cosine.'
+			why: '135° is 45° from the left end, so up is $\\frac{\\sqrt{2}}{2}$ and across is −$\\frac{\\sqrt{2}}{2}$. Equal sizes with opposite signs divide to −1. −$\\frac{\\sqrt{2}}{2}$ is only the cosine.'
 		},
 		{
 			id: 'ferris-wheel',
@@ -293,7 +300,7 @@ export default {
 						soft: true
 					},
 					{ label: '10 m', at: [65, 37.5] },
-					{ label: '12 m', at: [39.5, 59] }
+					{ label: '12 m', at: [37, 59] }
 				]
 			},
 			board: ['Lito starts at the dot. The wheel turns 210°.'],
