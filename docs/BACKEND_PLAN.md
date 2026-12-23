@@ -737,6 +737,7 @@ RETURNING questions;
 ```
 
   No row back means the limit would be passed: roll back and answer 409. Two tabs creating exams at the same moment cannot both slip past, because the row lock serializes them.
+- **Learn:** a new Quick 5 is charged the same way when it is given out, for the questions it really has (at most 5, fewer when less is left). Opening the same set again, Daily review and lessons are not charged.
 - `resetsAt` is the next Manila midnight as an ISO timestamp. `services/timeutil.py` uses `zoneinfo.ZoneInfo('Asia/Manila')`. The container installs `tzdata` (the PyPI package), so this also works on Windows.
 
 ---
