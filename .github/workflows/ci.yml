@@ -80,6 +80,8 @@ jobs:
         run: bun run check
       - name: Lint and format check
         run: bun run lint
+      - name: Lesson checks
+        run: bun run check:learn
       - name: Build
         run: bun run build
 
