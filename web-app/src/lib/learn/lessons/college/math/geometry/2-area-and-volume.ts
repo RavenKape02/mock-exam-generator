@@ -348,7 +348,7 @@ export default {
 			id: 'paper-left',
 			type: 'question',
 			title: 'How much paper is left?',
-			hint: 'What do you start with, and what do you take away? Use 3.14 for π.',
+			hint: 'What do you start with, and what do you take away?',
 			picture: {
 				alt: 'A square with sides of 10 centimeters. A circle inside it touches all four sides.',
 				draw: [
@@ -365,7 +365,7 @@ export default {
 					{ label: '10 cm', at: [48, 95] }
 				]
 			},
-			board: ['You cut the circle out of the square.'],
+			board: ['You cut the circle out of the square. Use 3.14 for π.'],
 			options: ['21.5 cm^2', '78.5 cm^2', '68.6 cm^2', '31.4 cm^2'],
 			answer: 0,
 			why: 'The square is 100 and the circle is 3.14 · 5^2 = 78.5, so 21.5 cm^2 are left. The radius is half of the side, 5 cm. 68.6 comes from taking away the way around, 2πr.'
@@ -399,6 +399,7 @@ export default {
 					{ label: '3 m', at: [92, 40] }
 				]
 			},
+			board: ['Each tile is a square with sides of 50 cm.'],
 			options: ['12', '24', '2,400', '48'],
 			answer: 3,
 			why: '8 tiles fit along 4 m and 6 along 3 m: 8 · 6 = 48. One square meter needs 4 tiles, not 2, because a tile is half a meter on both sides.'
