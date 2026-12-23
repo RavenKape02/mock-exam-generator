@@ -87,6 +87,11 @@ out of unseen questions, it repeats the ones seen longest ago.
   also serves the built pages, on Heroku. Clerk log-in, Cloudflare Turnstile
   before an exam starts, figures on Cloudflare R2. Admins are the Clerk ids
   in `ADMIN_CLERK_IDS`.
+- **When answers are sent:** a mock exam or practice paper never carries the
+  right answers; a mock shows them after it is submitted, a practice after each
+  Check. Learn is the exception (changed 2026-12-23): its questions arrive with
+  their answers, so feedback is instant on slow data. Results are saved in the
+  background, and the API grades every bank question itself.
 - Kept out of search engines (robots noindex) while the study runs.
 - Pages must be light: ≤ 100 KB JS (gzipped) per page, Tailwind-only
   animation, no extra libraries without approval.
