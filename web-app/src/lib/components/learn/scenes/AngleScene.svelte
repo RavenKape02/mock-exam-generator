@@ -22,6 +22,10 @@
 		const r = clamp(10 + 5.2 / Math.sin(Math.min(half, Math.PI / 2) || 0.01), 24, 49);
 		return { x: corner.x + r * Math.cos(half), y: corner.y - r * Math.sin(half) };
 	});
+	/** The square of the right angle, and the arc of the moving one. In a narrow triangle both shrink,
+	    so that they never touch. */
+	const square = $derived(Math.min(6, (end.x - corner.x) / 3, (corner.y - end.y) / 2));
+	const arc = $derived(triangle ? Math.min(12, end.x - corner.x - square - 1) : 12);
 	const isRight = $derived(!triangle && degrees === 90);
 </script>
 
@@ -35,7 +39,6 @@
 	class="block aspect-square w-full overflow-visible tracking-normal"
 >
 	{#if triangle}
-		{@const square = Math.min(6, (end.x - corner.x) / 2, (corner.y - end.y) / 2)}
 		{#if square > 0.5}
 			<path
 				d="M{end.x - square} {corner.y}v{-square}h{square}"
@@ -51,9 +54,9 @@
 		<path d="M{corner.x + 9} {corner.y}v-9h-9" class="stroke-chalk-soft" stroke-width="1.6" />
 	{:else if degrees >= 360}
 		<circle cx={corner.x} cy={corner.y} r="12" class="stroke-chalk-soft" stroke-width="1.6" />
-	{:else if degrees > 0}
+	{:else if degrees > 0 && arc > 2.5}
 		<path
-			d={arcPath(corner.x, corner.y, 12, degrees)}
+			d={arcPath(corner.x, corner.y, arc, degrees)}
 			class="stroke-chalk-soft"
 			stroke-width="1.6"
 		/>
