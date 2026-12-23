@@ -59,7 +59,7 @@
 		<span aria-hidden={!open} class="rotate-y-180 border-2 border-key-edge bg-card">
 			<span class="relative">
 				<!-- The place of the first line. The whole answer can be taller than the screen. -->
-				<span bind:this={answer} class="absolute top-0 h-[1lh] w-px scroll-mt-6"></span>
+				<span bind:this={answer} class="absolute top-0 h-[1lh] w-px scroll-mt-1"></span>
 				<Words text={step.back} />
 			</span>
 			{#if step.note !== undefined}
