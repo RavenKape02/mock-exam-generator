@@ -300,7 +300,7 @@ Right and wrong use the app's `success` and `danger` with their washes.
 
 **Desktop and tablet (768px and up):** a fixed-height shell. A 64px icon rail sits on the left inside a 14px outer gutter, with a 16px gap to the main area. The main area scrolls on its own (with Lenis smooth scrolling) and is capped at 1440px. App screens are a card grid with 16px gaps. The dashboard is a 3-column grid: the hero card spans two columns, the daily meter sits beside it, three cards fill the next row, and recent exams spans the full width.
 
-**Phone (under 768px):** the rail is replaced by a sticky top bar (logo and avatar, solid ground) and a fixed bottom tab bar with five tabs (Home, Learn, New exam, History, Progress), each at least 56px tall. The admin bar has fewer. With five tabs the label uses the small size, so all of them fit on one line at 320px. Cards stack in one column with a 16px side gutter, and the page leaves room at the bottom for the tab bar and the safe area.
+**Phone (under 768px):** the rail is replaced by a sticky top bar (logo and avatar, solid ground) and a fixed bottom tab bar with five tabs (Home, Learn, New exam, History, Progress), each at least 56px tall. On the narrowest phones (under 22rem) five or more tabs use a smaller label, so every label fits on one line at 320px. Cards stack in one column with a 16px side gutter, and the page leaves room at the bottom for the tab bar and the safe area.
 
 **Focus screens (Take exam):** no rail. A top bar holds the exam name, subject tabs (a segmented control), the timer and "Save and leave". The question card takes most of the width; the answer sheet card sits on the right on desktop and becomes a "0 / 28" pill in the bottom bar on phones. On a short screen below laptop width (a phone held sideways, a laptop at 200% zoom) the top bar scrolls away with the page and the phone subject strip hides, while the status strip (time warnings, offline, not saved) and the bottom bar stay. The bar comes back while keyboard focus is in it.
 
@@ -392,7 +392,7 @@ The Learn tab itself keeps the ink pills. In the player, the main button, answer
 - **Size:** 54px tall. A smaller one is never under 44px, or 48px for an answer option.
 
 ### Chalkboard
-A `board` surface with a 22px radius, holding worked lines, drawings, graphs and the finish screen. Writing is `chalk`, small writing `chalk-soft`, grid lines `chalk-line`, axes `chalk-axis`. The board does not carry buttons, and it is not used as a background for a whole screen.
+A `board` surface with a 22px radius, holding examples, drawings and graphs. Writing is `chalk`, small writing `chalk-soft`, grid lines `chalk-line`, axes `chalk-axis`.
 
 ### Right and wrong
 The row the student chose is marked in place: a chalk check or cross is drawn on it, its colour changes, and hidden words say it for screen readers. A wrong row shakes once. The answer panel then slides over the bottom with "Right" or "Not quite", the reason, and Continue. Colour is never the only sign.
