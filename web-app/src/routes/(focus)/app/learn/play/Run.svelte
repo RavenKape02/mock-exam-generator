@@ -58,6 +58,7 @@
 	let view = $state.raw<View>({ kind: 'loading' });
 	let streak = $state.raw<{ days: number; todayDone: boolean } | null>(null);
 	let loggedOut = $state(false);
+	let logInButton = $state<HTMLButtonElement>();
 	/** Files that failed on this visit: the second time, only a reload can find the new ones. */
 	let fileFailures = $state(0);
 
@@ -69,7 +70,13 @@
 
 	onMount(() => {
 		start();
-		const stop = onLoggedOut((now) => (loggedOut = now));
+		const stop = onLoggedOut((now) => {
+			// The line goes, and the focus with it: the heading takes it, as at the start of a step.
+			if (!now && logInButton && document.activeElement === logInButton) {
+				document.querySelector<HTMLElement>('main h2')?.focus({ preventScroll: true });
+			}
+			loggedOut = now;
+		});
 		return () => {
 			gone = true;
 			stop();
@@ -271,6 +278,7 @@
 {/snippet}
 {#snippet logIn()}
 	<button
+		bind:this={logInButton}
 		type="button"
 		onclick={sendToLogin}
 		class="min-h-11 touch-manipulation text-left text-sm font-medium text-muted-foreground underline"
