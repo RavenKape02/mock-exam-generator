@@ -1,6 +1,6 @@
 <script lang="ts">
 	// Bars and a dashed line at their mean. The last bar moves, and the mean moves with it, but less.
-	import { barsOf, meanOf, show, topOf } from '#lib/learn/scenes.js';
+	import { barsOf, fontFor, meanOf, numberOf, show, topOf } from '#lib/learn/scenes.js';
 	import type { SceneParams } from '#lib/learn/types.js';
 
 	let { value, params }: { value: number; params: SceneParams } = $props();
@@ -10,6 +10,12 @@
 	const scale = $derived(82 / Math.max(1, topOf(value, params), ...bars));
 	const mean = $derived(88 - meanOf(bars) * scale);
 	const size = $derived(78 / bars.length);
+	/** The numbers fit under their bars, and also the longest one the slider can give (99.5 or 100), so
+	    they keep one size while it moves. */
+	const font = $derived.by(() => {
+		const top = topOf(value, params);
+		return fontFor([...bars, top, top - numberOf(params, 'step')].map(show), size - 1.5, 8.5);
+	});
 </script>
 
 <svg
@@ -30,7 +36,7 @@
 		<text
 			x={1 + (i + 0.5) * size}
 			y="95"
-			font-size={bars.length > 5 ? 7.5 : 8.5}
+			font-size={font}
 			text-anchor="middle"
 			dominant-baseline="central"
 			class="fill-chalk font-medium">{show(bar)}</text
