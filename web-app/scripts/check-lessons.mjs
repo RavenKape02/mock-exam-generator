@@ -481,7 +481,15 @@ async function main(/** @type {string[]} */ args) {
 	const prefixes = args.filter((arg) => !arg.startsWith('--'));
 	const wanted = (/** @type {string} */ lessonId) =>
 		!prefixes.length || prefixes.some((prefix) => lessonId.startsWith(prefix));
-	const ids = lessonFiles().filter(wanted).sort();
+	const files = lessonFiles();
+	const known = [...files, ...LESSONS.map((lesson) => lesson.id)];
+	const unknown = prefixes.filter((prefix) => !known.some((id) => id.startsWith(prefix)));
+	if (unknown.length) {
+		// A mistyped name would check nothing and still pass.
+		for (const prefix of unknown) console.error(`No lesson starts with ${prefix}`);
+		return 1;
+	}
+	const ids = files.filter(wanted).sort();
 	let failed = 0;
 	for (const lessonId of ids) {
 		/** @type {ReturnType<typeof checkLesson>} */

@@ -5,6 +5,7 @@
 //   bun scripts/check-learn.mjs
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import {
 	bankRun,
@@ -746,6 +747,18 @@ await check('the validator finds each mistake', () => {
 			`expected "${expected}", found ${JSON.stringify(problems)}`
 		);
 	}
+});
+
+await check('a mistyped lesson name fails instead of checking nothing', () => {
+	const run = (/** @type {string} */ prefix) =>
+		spawnSync(process.execPath, ['check-lessons.mjs', prefix], {
+			cwd: import.meta.dirname,
+			encoding: 'utf8'
+		});
+	const typo = run('college/maths');
+	assert.equal(typo.status, 1);
+	assert.match(typo.stderr, /No lesson starts with college\/maths/);
+	assert.doesNotMatch(run('college/math').stderr, /No lesson starts/);
 });
 
 await check('a Filipino lesson must mark its Filipino words', () => {
