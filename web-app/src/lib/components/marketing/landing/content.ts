@@ -190,7 +190,7 @@ export const FAQ = {
 		},
 		{
 			q: 'Will it teach me the lessons?',
-			a: 'Not the lessons themselves. Practice mode shows the right answer after each question, with an explanation where we have one. Use it beside your books and notebooks to learn each topic.'
+			a: 'Yes, the main ideas. Learn has short lessons of about five minutes for every topic, with examples to try, and it brings back questions you got wrong. For the full lessons, keep your books and notebooks beside you.'
 		},
 		{
 			q: 'Do I need to download anything?',
