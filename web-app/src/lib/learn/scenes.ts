@@ -109,7 +109,7 @@ export function stepsApart(slope: number, compare: number, intercept: number, li
 		places.filter(
 			(x) => m && [x, x + 1].every((end) => Math.abs(m * end + intercept) <= limit + 1e-9)
 		);
-	const firsts = room(slope, [-2, 1, -3, 2]);
+	const firsts = room(slope, [-3, -2, 1, 2]);
 	const seconds = room(compare, [1, -2, 2, -3]);
 	// A steep line has few places, so the other one makes way.
 	const second = seconds.find((x) => firsts.some((y) => y !== x)) ?? seconds[0] ?? null;
