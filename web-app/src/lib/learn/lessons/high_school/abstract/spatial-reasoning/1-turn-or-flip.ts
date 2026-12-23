@@ -55,7 +55,7 @@ export default {
 				]
 			},
 			body: [
-				'Write b on paper and turn the paper upside down. You see q. That is a **turn**.',
+				'Write b on paper and lay it flat on the table. Give the paper half a turn and you see q. That is a **turn**.',
 				'Now hold the b up to a mirror. You see d. That is a **flip**: left and right trade places.',
 				'You can turn the paper any way you like, but b never becomes d. Only a flip can do that.'
 			]
@@ -63,8 +63,8 @@ export default {
 		{
 			id: 'pole-down',
 			type: 'slider',
-			title: 'Put the pole at the bottom',
-			hint: 'A quarter turn is 90 degrees. Stop at each one and see where the pole is.',
+			title: 'Lay the pole flat, cloth up',
+			hint: 'A quarter turn is 90 degrees. Stop at each one and look at the pole and the cloth.',
 			scene: 'turn',
 			params: {
 				kind: 'flag'
@@ -77,7 +77,7 @@ export default {
 			accept: {
 				values: [270]
 			},
-			why: 'Clockwise means the way clock hands go. Three quarter turns make 270 degrees. One quarter turn the other way ends in the same place.'
+			why: 'After one quarter turn the pole is flat, but the cloth hangs down. Three quarter turns, 270 degrees clockwise, put the cloth on top. Clockwise means the way clock hands go.'
 		},
 		{
 			id: 'follow-the-foot',
@@ -254,7 +254,7 @@ export default {
 				}
 			],
 			answer: 1,
-			why: 'Turn B upside down and the cloth is at the top, pointing right, like the first flag. Turn the others until the cloth is at the top, and it points left. They are flipped.'
+			why: 'Give B half a turn and the cloth is at the top, pointing right, like the first flag. Turn the others until the cloth is at the top, and it points left. They are flipped.'
 		},
 		{
 			id: 'fold-a-net',
@@ -445,7 +445,7 @@ export default {
 			id: 'which-net',
 			type: 'pattern',
 			title: 'Which one folds into a box?',
-			hint: 'A box needs 6 different faces. Look for two squares that would land on the same face.',
+			hint: 'Find four squares in a row that go around the box. Is there one square left for the top and one for the bottom?',
 			frames: [],
 			columns: 1,
 			options: [
@@ -543,7 +543,7 @@ export default {
 				}
 			],
 			answer: 1,
-			why: 'In B, four squares go around, one closes the top and one the bottom. In A both flaps close the top. In D the fifth square lands on the first. In C four squares meet at one point, so they cannot fold up.'
+			why: 'B has four sides, a top and a bottom. A has two tops, and in D the fifth square lands on the first. C cannot fold, because four squares meet at one point.'
 		},
 		{
 			id: 'do-the-same',
@@ -604,14 +604,13 @@ export default {
 					]
 				},
 				{
-					alt: 'An empty shape with a long part and a short foot. The long part lies flat. The foot is at its left end and points up',
+					alt: 'An empty shape with a long part and a short foot. The long part stands up. The foot is at its bottom and points left',
 					shapes: [
 						{
 							kind: 'ell',
 							x: 50,
 							y: 50,
 							size: 68,
-							turn: 90,
 							flip: true
 						}
 					]
@@ -703,13 +702,13 @@ export default {
 				}
 			],
 			answer: 3,
-			why: 'A, B and C are one shape, only turned. Stand them up with the foot at the bottom, and it points right. Turn D upside down and its foot points left. D is the mirror picture.'
+			why: 'A, B and C are one shape, only turned. Stand them up with the foot at the bottom, and it points right. Give D half a turn and its foot points left, so D is flipped.'
 		},
 		{
 			id: 'what-is-on-top',
 			type: 'question',
-			title: 'Which face is on top?',
-			hint: 'Top and bottom are opposite faces. Find Q in its straight line.',
+			title: 'The box sits on Q. Top face?',
+			hint: 'Fold the net in your mind. Top and bottom are opposite faces. Find Q in its straight line.',
 			picture: {
 				alt: 'Six squares. Three in a row at the top, marked L, M and N from left to right. Below M come O, P and Q in a straight line down.',
 				draw: [
@@ -793,10 +792,9 @@ export default {
 					}
 				]
 			},
-			board: ['Fold the net into a box.', 'The box stands on face Q.'],
 			options: ['M', 'P', 'O', 'N'],
 			answer: 2,
-			why: 'M, O, P and Q are in a straight line. Skip one from Q and you get O. P is right beside Q. M touches Q too, because the line goes all the way around the box.'
+			why: 'M, O, P and Q are in a straight line. Skip one from Q and you get O. P and M both touch Q, because the line goes all the way around the box.'
 		}
 	]
 } satisfies Lesson;
