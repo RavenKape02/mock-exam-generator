@@ -216,7 +216,7 @@ export function gradeStep(step: PlayStep, value: StepValue): Grade {
 		case 'mistake':
 			return grade(value === step.answer, step.why, `The mistake is in line ${step.answer + 1}.`);
 		case 'sentence':
-			return grade(value === step.answer, step.why, `The proof is sentence ${step.answer + 1}.`);
+			return grade(value === step.answer, step.why, `The answer is sentence ${step.answer + 1}.`);
 		case 'bank': {
 			const { key, explanation } = step.question;
 			return grade(value === key, explanation ?? 'No explanation yet.', letterAnswer(key));
