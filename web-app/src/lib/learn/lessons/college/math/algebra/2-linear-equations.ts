@@ -76,7 +76,7 @@ export default {
 			id: 'two-missing',
 			type: 'solve',
 			title: 'Fill in two lines',
-			hint: 'Undo one thing at a time, and do it to every part of both sides.',
+			hint: 'Open the bracket first: the 3 belongs to everything inside it. After that, undo one thing at a time on both sides.',
 			problem: '3(x − 2) = x + 8',
 			lines: [
 				{
