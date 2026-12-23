@@ -151,7 +151,7 @@
 			style:--i={0}
 			aria-labelledby="hero-title"
 		>
-			<div class="relative z-10 flex max-w-[25rem] flex-col items-start gap-2.5">
+			<div class="relative z-10 flex max-w-[25rem] min-w-0 flex-col items-start gap-2.5">
 				{#if saved}
 					<h1 id="hero-title" class={heading}>
 						Continue your {LEVELS[saved.level].short.toLowerCase()}
@@ -210,7 +210,7 @@
 
 		<!-- Questions left today -->
 		<Panel title="Questions left today" i={1} class="lg:col-span-4">
-			<p class="flex items-baseline gap-1.5">
+			<p class="flex flex-wrap items-baseline gap-1.5">
 				<!-- The screen's one chalk-yellow mark: a marker stroke under today's number -->
 				<span
 					class="relative isolate inline-block text-[2.5rem] leading-none font-semibold tracking-[-0.035em]"
