@@ -24,16 +24,19 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- callers pass a resolved href -->
 <a
 	{href}
-	class="group flex min-h-16 items-center gap-3 rounded-[14px] px-2 py-2.5 transition-colors duration-150 hover:bg-muted focus-visible:bg-muted"
+	class="group flex min-h-16 flex-wrap items-center gap-3 rounded-[14px] px-2 py-2.5 transition-colors duration-150 hover:bg-muted focus-visible:bg-muted"
 >
 	<span
 		class="grid h-9 w-[3.75rem] flex-none place-items-center rounded-[50%] border-[1.5px] border-brand bg-brand-soft text-xs font-semibold whitespace-nowrap text-accent-foreground tabular"
 	>
 		{score.percent}%
 	</span>
-	<span class="flex min-w-0 flex-1 flex-col gap-0.5">
+	<!-- With large text on a small phone it goes under the score, with the arrow beside it. -->
+	<span class="flex min-w-[min(100%-1.75rem,9rem)] flex-1 flex-col gap-0.5">
 		<!-- The subject or topic ends the title, so it wraps on a phone instead of being cut off -->
-		<span class="line-clamp-3 text-sm leading-snug font-medium">{examTitle(exam)}</span>
+		<span class="line-clamp-3 text-sm leading-snug font-medium wrap-anywhere"
+			>{examTitle(exam)}</span
+		>
 		<span class="text-xs text-muted-foreground tabular">{examMeta(exam)}</span>
 		{#if showSubjects && exam.subjects.length > 1}
 			<span class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
