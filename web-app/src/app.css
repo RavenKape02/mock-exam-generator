@@ -150,6 +150,21 @@
 	--hero-gradient: linear-gradient(115deg, #173326 0%, #1c3d2e 55%, #39331a 100%);
 }
 
+/* Contrast themes replace every colour but those of an SVG, so the board turns white or black under
+   the chalk. The drawings take the theme's own colours too. */
+@media (forced-colors: active) {
+	:root {
+		--board: Canvas;
+		--chalk: CanvasText;
+		--chalk-soft: CanvasText;
+		--chalk-line: GrayText;
+		--chalk-axis: CanvasText;
+	}
+	[data-learn] {
+		--sidebar-primary: Highlight;
+	}
+}
+
 /* ------------------------------------------------------------------ */
 /*  Tailwind theme: colours, radius, fonts, motion                     */
 /* ------------------------------------------------------------------ */
