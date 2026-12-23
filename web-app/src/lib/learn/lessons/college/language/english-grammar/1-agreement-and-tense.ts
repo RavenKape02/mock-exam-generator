@@ -8,9 +8,9 @@ export default {
 			type: 'card',
 			title: 'Find the real subject',
 			body: [
-				'“The box of mangoes is heavy.” What is heavy? The box. So the verb is singular, even though mangoes stands right beside it.',
-				'“Of mangoes” only tells you which box. Words that start with of, in, with or together with do not change the subject.',
-				'Cross them out, then match the verb to what is left.'
+				'“The box of mangoes is heavy.” What is heavy? The box. So the verb is singular, even with mangoes right beside it.',
+				'Word groups that start with of, in, with or together with usually do not change the subject. Cross them out, then match the verb to what is left.',
+				'“Some”, “most” and “all” are different: most of the rice is, most of the boys are.'
 			],
 			board: ['The box (of mangoes)', 'is heavy.']
 		},
@@ -24,14 +24,14 @@ export default {
 				{ text: 'The prices of rice', note: 'Cross out “in this market”. It tells where' },
 				{ text: 'The prices', note: 'Cross out “of rice”. It tells which prices' },
 				{ text: 'prices = more than one', note: 'Now look at the number' },
-				{ text: 'The prices are too high.', note: 'A plural subject takes are' }
+				{ text: 'The prices are too high.', note: 'A plural subject takes “are”' }
 			]
 		},
 		{
 			id: 'sort-subjects',
 			type: 'sort',
 			title: 'Is it one, or more than one?',
-			hint: 'Cross out the words that start with of. For each and every, think of the people one by one.',
+			hint: 'Cross out the word groups that start with of, in or to. For “each” and “every”, think of the people one by one.',
 			groups: ['is', 'are'],
 			items: [
 				{ text: 'A list of names', group: 0 },
@@ -41,7 +41,7 @@ export default {
 				{ text: 'Everyone in class', group: 0 },
 				{ text: 'The keys to the gate', group: 1 }
 			],
-			why: 'Each and everyone look at people one by one, so they take is. “And” joins two people into a plural subject. In the others, the first noun decides: list, causes, keys.'
+			why: '“Each” and “everyone” look at people one by one, so they take “is”. “And” joins two people into a plural subject. In the others, the first noun decides: list, causes, keys.'
 		},
 		{
 			id: 'time-words',
@@ -87,7 +87,7 @@ export default {
 						],
 						answer: 2,
 						hint: 'You need a form that is singular and that reaches from six until now.',
-						why: '“Since six” reaches up to now, so use has or have. The coach is one person, so it is has.'
+						why: '“Since six” reaches up to now, so use “has” or “have”. The coach is one person, so it is “has”.'
 					}
 				}
 			]
@@ -105,7 +105,7 @@ export default {
 			],
 			answer: 2,
 			fix: 'The pile of old tires was taken away.',
-			why: 'The subject is pile, which is one. The word tires stands beside the verb and pulls you toward were.'
+			why: 'The subject is pile, which is one. The word tires stands beside the verb and pulls you toward “were”.'
 		},
 		{
 			id: 'after-the-verb',
@@ -125,7 +125,7 @@ export default {
 			board: ['By the time the firefighters arrived, the neighbors ___ the fire.'],
 			options: ['have put out', 'had put out', 'are putting out', 'will put out'],
 			answer: 1,
-			why: 'The fire was out before the firefighters arrived. For the earlier of two past events, use had. “Have put out” would connect it to now.'
+			why: 'The fire was out before the firefighters arrived. For the earlier of two past events, use “had”. “Have put out” would connect it to now.'
 		},
 		{
 			id: 'the-number-of',
@@ -135,7 +135,7 @@ export default {
 			board: ['The number of senior high school students in our town ___ since 2020.'],
 			options: ['have grown', 'are growing', 'has grown', 'grow'],
 			answer: 2,
-			why: 'Cross out “of senior high school students in our town”. The number is one thing, and “since 2020” reaches up to now, so it is has grown.'
+			why: 'Cross out “of senior high school students in our town”. The number is one thing, and “since 2020” reaches up to now, so it is “has grown”. But “a number of students” means several students, so it takes “have”.'
 		}
 	]
 } satisfies Lesson;
