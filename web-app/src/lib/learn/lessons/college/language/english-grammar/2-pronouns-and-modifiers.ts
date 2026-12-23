@@ -18,12 +18,12 @@ export default {
 			id: 'watch',
 			type: 'solve',
 			title: 'Watch: who or whom?',
-			hint: 'Turn the question into an answer that uses he or him.',
+			hint: 'Turn the question into an answer that uses “he” or “him”.',
 			problem: '(Who / Whom) did you\nsee at the terminal?',
 			lines: [
 				{ text: 'You saw ___ at the terminal.', note: 'Turn the question into an answer' },
-				{ text: 'You saw him.', note: 'Try he and him. “You saw he” is wrong' },
-				{ text: 'him → whom', note: 'He goes with who, him goes with whom' },
+				{ text: 'You saw him.', note: 'Try “he” and “him”. “You saw he” is wrong' },
+				{ text: 'him → whom', note: '“He” goes with “who”, “him” with “whom”' },
 				{ text: 'Whom did you see?', note: 'This is the formal form that tests ask for' }
 			]
 		},
@@ -33,7 +33,7 @@ export default {
 			title: 'Who is doing it?',
 			body: [
 				'“Walking to school, the rain soaked Ana.” Who was walking? This sentence says that the rain was.',
-				'Opening words like these describe the first noun after the comma. So the person who was walking must come right there.',
+				'Opening words like these describe the first noun or pronoun after the comma. So the person who was walking must come right there.',
 				'It is the same for every describing word: put it next to the thing it describes.'
 			],
 			board: ['✗ Walking to school,\nthe rain soaked Ana.', '✓ Walking to school,\nAna got soaked.']
@@ -69,7 +69,7 @@ export default {
 						],
 						answer: 0,
 						hint: 'Look only at the first noun after each comma.',
-						why: 'Now the runner comes right after the comma. In “Leo’s bus left”, the noun is bus. Leo’s only tells whose bus it is.'
+						why: 'Now the runner comes right after the comma. In “Leo’s bus left”, the noun is “bus”. “Leo’s” just tells whose bus it is.'
 					}
 				}
 			]
@@ -97,17 +97,17 @@ export default {
 			board: ['The prize was shared by him and ___.'],
 			options: ['I', 'myself', 'me', 'mine'],
 			answer: 2,
-			why: '“Shared by me” is right, so “by him and me” is right too. Use myself only when I is already in the sentence, as in “I hurt myself.”'
+			why: '“Shared by me” is right, so “by him and me” is right too. Use “myself” only when “I” is already in the sentence, as in “I hurt myself.”'
 		},
 		{
 			id: 'hired',
 			type: 'question',
 			title: 'Pick the formal form',
-			hint: 'Make a sentence with the last part: “The city hired …” Is it he or him?',
+			hint: 'Make a sentence with the last part: “The city hired …” Is it “he” or “him”?',
 			board: ['The engineer ___ the city hired is from Iloilo.'],
 			options: ['whom', 'who', 'which', 'whose'],
 			answer: 0,
-			why: 'The city hired him, so the formal word is whom. Who would be right in “the engineer who built the bridge”, because he built it.'
+			why: 'The city hired him, so the formal word is “whom”. “Who” would be right in “the engineer who built the bridge”, because he built it.'
 		},
 		{
 			id: 'after-reading',
@@ -122,13 +122,13 @@ export default {
 				'Mia began to cry.'
 			],
 			answer: 3,
-			why: 'Mia read the letter, not her eyes, her tears or the news. In “Mia’s eyes”, the noun that does the reading would be eyes.'
+			why: 'Mia is the one who read the letter. Eyes, tears and news cannot read. In “Mia’s eyes”, the noun after the comma is “eyes”, not Mia.'
 		},
 		{
 			id: 'only-rice',
 			type: 'question',
 			title: 'Which one says the same?',
-			hint: 'Only describes the word that comes right after it.',
+			hint: '“Only” describes the word that comes right after it.',
 			board: ['Nena bought rice and nothing else.'],
 			options: [
 				'Only Nena bought rice.',
@@ -152,7 +152,7 @@ export default {
 				'Ana told Joy that she was crying.'
 			],
 			answer: 2,
-			why: 'In the other three, she could be Ana or Joy. A pronoun must point to one person. If it can point to two, use the name.'
+			why: 'In the other three, “she” could be Ana or Joy. A pronoun must point to one person. If it can point to two, use the name.'
 		}
 	]
 } satisfies Lesson;
