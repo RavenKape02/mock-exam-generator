@@ -34,7 +34,7 @@ from oplan_api.services.reports import my_reports_for
 from oplan_api.services.saved import saved_ids
 
 
-def _question(
+def review_question(
     question: Question,
     topic: str,
     figure: Figure | None,
@@ -42,6 +42,7 @@ def _question(
     key: str,
     base_url: str,
 ) -> ReviewQuestion:
+    """``question`` with ``key``, its explanation and its source. Learn uses it too."""
     # Only an uploaded figure has a working URL.
     shown = figure if figure is not None and figure.uploaded_at is not None else None
     return ReviewQuestion(
@@ -113,7 +114,7 @@ def load_review(session: Session, exam: Exam, settings: Settings) -> Review:
                 index=item.position,
                 n=item.number,
                 subject=subject,
-                question=_question(
+                question=review_question(
                     question, topic, figure, source, answer.key, settings.figures_base_url
                 ),
                 chosen=answer.chosen,
