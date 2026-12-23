@@ -112,7 +112,7 @@ export default {
 			type: 'question',
 			title: 'What does the word mean?',
 			hint: 'The root vol means wish or will, as in volunteer.',
-			board: ['The villain gave a malevolent smile.'],
+			board: ['The villain gave a **malevolent** smile.'],
 			options: ['Full of pain', 'Wishing harm', 'Wishing well', 'Without meaning'],
 			answer: 1,
 			why: 'Mal- is bad and vol is wish, so a malevolent person wishes bad things on others. “Wishing well” is benevolent.'
@@ -132,10 +132,10 @@ export default {
 			type: 'question',
 			title: 'What does the word mean?',
 			hint: 'Do the parts first, then read the sentence again. Is the writer thankful or not?',
-			board: ['“Your help was invaluable. We could not have finished without you.”'],
+			board: ['“Your help was **invaluable**. We could not have finished without you.”'],
 			options: ['Extremely useful', 'Of little use', 'Given for free', 'Not expected'],
 			answer: 0,
-			why: 'In- does mean not, but here it says that the value cannot be measured, because it is so great. The second sentence proves it. The word for “of little use” is valueless.'
+			why: 'In- does mean not, but here it says that the value cannot be measured, because it is so great. The second sentence proves it. The word for something with no value is worthless.'
 		}
 	]
 } satisfies Lesson;
