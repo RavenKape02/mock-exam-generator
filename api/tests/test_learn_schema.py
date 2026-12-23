@@ -40,7 +40,7 @@ def question(db_session: Session, topic):
     ("fields", "constraint"),
     [
         ({"stage": 4}, "review_items_stage_check"),
-        ({"stage": 3}, "review_items_due_on_check"),  # done, but still due today
+        ({"stage": 3, "due_on": today()}, "review_items_due_on_check"),  # done, but still due today
     ],
 )
 def test_a_bad_review_item_is_refused(db_session, user, question, fields, constraint) -> None:

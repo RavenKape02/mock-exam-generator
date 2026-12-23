@@ -24,10 +24,13 @@ def today() -> date:
 def make_review(
     session: Session, user: User, question: Question, due_on: date | None = None, **fields: Any
 ) -> ReviewItem:
-    """A question on the review list, at the first rung and due today unless told."""
+    """A question on the review list, at the first rung and due today unless told.
+
+    At stage 3 (done) it has no due date unless one is given.
+    """
     values: dict[str, Any] = {
         "stage": 0,
-        "due_on": due_on or today(),
+        "due_on": due_on if fields.get("stage") == 3 else due_on or today(),
         "last_answer_at": datetime(2026, 1, 1, tzinfo=TZ),
     }
     values.update(fields)
