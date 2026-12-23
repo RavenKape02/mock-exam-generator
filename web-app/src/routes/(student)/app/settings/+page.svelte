@@ -1,6 +1,7 @@
 <script lang="ts">
 	// S8 Settings and D4 Delete account. Settings save to the API as soon as they change, so New
-	// exam (S2) picks up the default count and timer. "Your reports" lists the questions the
+	// exam (S2) picks up the default count and timer, and Learn the exam date.
+	// "Your reports" lists the questions the
 	// student reported. Help and legal has the feedback email and the privacy and terms pages.
 	// Account links to Email and password (Clerk's own screen) and downloads the
 	// student's data as a file. Delete removes the account, logs out and goes to the landing page; a study
@@ -27,6 +28,7 @@
 	import { deleteAccount, exportMyData, updateSettings, type UserSettings } from '#lib/api/me.js';
 	import { resource } from '#lib/api/resource.svelte.js';
 	import { CONTACT_EMAIL, feedbackHref } from '#lib/data/contact.js';
+	import { EXAM_DATE_HELP, examDateRange } from '#lib/data/exam-date.js';
 	import { QUESTION_COUNTS } from '#lib/data/subjects.js';
 	import { account, forgetAdmin, loadMe, setMe } from '#lib/state/account.svelte.js';
 	import { clearAllBackups } from '#lib/state/exam-backup.js';
@@ -50,6 +52,8 @@
 	const TIMER_LABEL = 'Timer on by default';
 	const TIMER_HELP =
 		'New exams start timed. You can turn the timer off when you set up an exam or during it.';
+	const DATE_LABEL = 'Exam date';
+	const DATE_HELP = 'Learn counts the days, and plans mock exams more often in the last month.';
 
 	/** The terms' list of sources. */
 	const SOURCES_HREF = `${resolve('terms')}#sources`;
@@ -68,7 +72,10 @@
 	// ---- Settings: shown at once, saved in the background, put back if the save fails ----
 	let saveState = $state<'idle' | 'saving' | 'saved' | 'error'>('idle');
 	let saveError = $state('');
+	/** What the last save changed: its card shows how it went */
+	let saveKey = $state<keyof UserSettings>();
 	let saveCount = 0;
+	const savedInLearn = $derived(saveKey === 'examDate');
 
 	async function save(changes: Partial<UserSettings>) {
 		const current = account.me;
@@ -77,6 +84,7 @@
 		const ticket = ++saveCount;
 		setMe({ ...current, settings: { ...before, ...changes } });
 		saveState = 'saving';
+		saveKey = Object.keys(changes)[0] as keyof UserSettings;
 		try {
 			const saved = await updateSettings(changes);
 			if (ticket !== saveCount || !account.me) return; // a later change is on its way
@@ -94,6 +102,41 @@
 				saveError = failure(error);
 			}
 		}
+	}
+
+	// ---- Exam date: saved when it is a whole date in range. While 2027 is typed, the field already
+	// reports the years 0002, 0020 and 0202, so what is wrong with a date shows only on leaving it. ----
+	const dateRange = examDateRange();
+	/** What the field holds; each save, and each one put back, sets it again */
+	let examDate = $derived(settings?.examDate ?? '');
+	let dateWrong = $state(false);
+	let dateInput = $state<HTMLInputElement | null>(null);
+	const dateError = $derived(
+		dateWrong
+			? EXAM_DATE_HELP
+			: saveState === 'error' && saveKey === 'examDate'
+				? `${saveError} Your change was not saved.`
+				: ''
+	);
+
+	function saveDate() {
+		if (!examDate || !dateInput?.validity.valid) return;
+		dateWrong = false;
+		if (examDate !== settings?.examDate) save({ examDate });
+	}
+
+	function leaveDate() {
+		dateWrong = !dateInput?.validity.valid;
+		// Emptied, but only "Remove date" removes it.
+		if (!examDate && !dateWrong) examDate = settings?.examDate ?? '';
+	}
+
+	function removeDate() {
+		dateWrong = false;
+		examDate = '';
+		save({ examDate: null });
+		// The button goes away with the date.
+		dateInput?.focus();
 	}
 
 	// ---- Download my data: the API's answer, saved as a file from the browser ----
@@ -184,6 +227,15 @@
 	>
 {/snippet}
 
+{#snippet saveStatus(shown: boolean)}
+	<span class="text-xs text-muted-foreground" role="status">
+		{shown && saveState === 'saving' ? 'Saving…' : shown && saveState === 'saved' ? 'Saved' : ''}
+	</span>
+{/snippet}
+{#snippet saveFailed()}
+	<p class="mb-4 text-sm text-destructive" role="alert">{saveError} Your change was not saved.</p>
+{/snippet}
+
 <svelte:head>
 	<title>Settings · Oplan Aral</title>
 </svelte:head>
@@ -193,11 +245,7 @@
 <div class="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-12">
 	<!-- Exam defaults -->
 	<Panel title="Exam defaults" i={1} class="md:col-span-2 lg:col-span-7">
-		{#snippet action()}
-			<span class="text-xs text-muted-foreground" role="status">
-				{saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : ''}
-			</span>
-		{/snippet}
+		{#snippet action()}{@render saveStatus(!savedInLearn)}{/snippet}
 		{#if me.error && !settings}
 			<LoadError
 				class="py-8 shadow-none"
@@ -240,11 +288,7 @@
 				<span class="sr-only" role="status">Loading your settings</span>
 			</div>
 		{:else}
-			{#if saveState === 'error'}
-				<p class="mb-4 text-sm text-destructive" role="alert">
-					{saveError} Your change was not saved.
-				</p>
-			{/if}
+			{#if saveState === 'error' && !savedInLearn}{@render saveFailed()}{/if}
 			<Field.Group class="gap-6">
 				<Field.Set>
 					<Field.Legend variant="label">{COUNT_LABEL}</Field.Legend>
@@ -273,8 +317,54 @@
 		{/if}
 	</Panel>
 
+	<!-- Learn. When the settings fail to load, the card above says so and tries again. -->
+	{#if settings || !me.error}
+		<Panel title="Learn" i={2} class="lg:col-span-5">
+			{#snippet action()}{@render saveStatus(savedInLearn)}{/snippet}
+			{#if !settings}
+				<div aria-busy="true" aria-hidden="true">
+					<Field.Group class="gap-6">
+						<Field.Field>
+							<Field.Label>{@render grey(DATE_LABEL)}</Field.Label>
+							<Field.Description>{@render grey(DATE_HELP)}</Field.Description>
+							<div class="h-11 max-w-56 rounded-lg bg-muted motion-safe:animate-pulse"></div>
+						</Field.Field>
+					</Field.Group>
+				</div>
+			{:else}
+				<Field.Group class="gap-6">
+					<Field.Field data-invalid={dateError ? true : undefined}>
+						<Field.Label for="exam-date">{DATE_LABEL}</Field.Label>
+						<Field.Description id="exam-date-help">{DATE_HELP}</Field.Description>
+						<div class="flex flex-wrap items-center gap-2">
+							<Input
+								bind:ref={dateInput}
+								bind:value={examDate}
+								id="exam-date"
+								type="date"
+								min={dateRange.min}
+								max={dateRange.max}
+								class="h-11 w-56"
+								aria-describedby={dateError ? 'exam-date-help exam-date-error' : 'exam-date-help'}
+								aria-invalid={dateError ? true : undefined}
+								onchange={saveDate}
+								onblur={leaveDate}
+							/>
+							{#if settings.examDate}
+								<Button variant="ghost" class={pill} onclick={removeDate}>Remove date</Button>
+							{/if}
+						</div>
+						{#if dateError}
+							<Field.Error id="exam-date-error">{dateError}</Field.Error>
+						{/if}
+					</Field.Field>
+				</Field.Group>
+			{/if}
+		</Panel>
+	{/if}
+
 	<!-- Appearance -->
-	<Panel title="Appearance" i={2} class="lg:col-span-5">
+	<Panel title="Appearance" i={3} class="lg:col-span-12">
 		<Field.Set>
 			<Field.Legend variant="label">Theme</Field.Legend>
 			<Field.Description>Dark is easier on the eyes at night.</Field.Description>
@@ -293,12 +383,12 @@
 
 	<!-- Your reports (the questions this student reported, and what happened to each), then Help and
 	     legal. Both before the account row, so Delete account stays the last thing on the page. -->
-	<MyReports i={3} class="md:col-span-2 lg:col-span-12" />
+	<MyReports i={4} class="md:col-span-2 lg:col-span-12" />
 
 	<Panel
 		title="Help and legal"
 		titleId="help-legal-title"
-		i={4}
+		i={5}
 		class="md:col-span-2 lg:col-span-12"
 	>
 		<ul
@@ -340,7 +430,7 @@
 	</Panel>
 
 	<!-- Account -->
-	<Panel title="Account" i={5} class="lg:col-span-7">
+	<Panel title="Account" i={6} class="lg:col-span-7">
 		<Field.Field>
 			<Field.Label for="email">Email</Field.Label>
 			{#if account.email}
@@ -397,7 +487,7 @@
 	</Panel>
 
 	<!-- Delete account -->
-	<Panel title="Delete account" i={6} class="md:col-span-2 lg:col-span-5">
+	<Panel title="Delete account" i={7} class="md:col-span-2 lg:col-span-5">
 		{#if studyAccount}
 			<p class="text-sm leading-relaxed text-muted-foreground">
 				This is a study account, so it can't be deleted here. To leave the study and delete it,
