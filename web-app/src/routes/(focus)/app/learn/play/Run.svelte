@@ -62,6 +62,8 @@
 	let userId = '';
 	/** The student went to another page. */
 	let gone = false;
+	/** The newest answer of a review or a Quick 5, when this device knows it. */
+	let newest: LearnAnswer | undefined;
 
 	onMount(() => {
 		start();
@@ -91,9 +93,9 @@
 			if (next.kind === 'playing') await needFiles(preloadSteps(next.run.steps));
 			if (gone) return;
 			view = next;
-			// Everything was answered before this visit, but maybe the app closed before the end was
-			// saved. Saving it again changes nothing: a day counts once, and so does a set.
-			if (next.kind === 'playing' && !next.run.steps.length) onfinish();
+			// Everything was answered before this visit, maybe on two phones, so its end may not be saved.
+			// If it is, this changes nothing: it has the same id again.
+			if (next.kind === 'playing' && !next.run.steps.length) finishQuestions();
 		} catch (error) {
 			if (gone) return;
 			if (error instanceof FileError) fileFailures++;
@@ -147,6 +149,7 @@
 		await settle();
 		const [review, answers] = await withWaiting(() => getReview(level));
 		const waiting = waitingFor(answers, { kind: 'review' });
+		newest = answers.filter(({ kind }) => kind === 'review').pop();
 		const { steps, before } = bankRun({ ...review, level, waiting });
 		if (!steps.length && !before.asked) return { kind: 'nothing' };
 		return { kind: 'playing', run: { kind: 'review', title, steps, before } };
@@ -164,6 +167,7 @@
 		const ask = async () => {
 			const [set, answers] = await withWaiting(() => startQuick5({ id, level, subject, topic }));
 			const waiting = waitingFor(answers, { kind: 'quick5', setId: set.id });
+			newest = answers.filter((a) => a.kind === 'quick5' && a.setId === set.id).pop();
 			return { set, ...bankRun({ ...set, level, waiting }) };
 		};
 		await settle();
@@ -216,7 +220,12 @@
 	const playing = $derived(view.kind === 'playing' ? view.run : null);
 
 	function onanswer(step: PlayStep, value: StepValue, grade: Grade) {
-		saveAnswer(answerFor(step, value, grade));
+		const answer = answerFor(step, value, grade);
+		saveAnswer(answer);
+		if (answer.kind === 'lesson' || step !== playing?.steps.at(-1)) return;
+		// The last question is the end of the work: closing the app before "Finish" loses nothing.
+		newest = answer;
+		finishQuestions();
 	}
 
 	function answerFor(step: PlayStep, value: StepValue, grade: Grade): LearnAnswer {
@@ -235,20 +244,26 @@
 		if (playing?.lessonId) writePlace(userId, playing.lessonId, place);
 	}
 
+	/**
+	 * A review or a Quick 5 is done. Its id is always the same one, so the outbox and the server keep
+	 * it once: a set's own id, and for a review one made from its last answer's. The time is that
+	 * answer's: sent the next day, it still counts for the day of the work.
+	 */
+	function finishQuestions() {
+		const { at } = newest ?? stamp();
+		if (playing?.setId) saveFinish({ kind: 'quick5', id: playing.setId, at });
+		else if (newest)
+			saveFinish({ kind: 'review', id: twinOf(newest.id), at, level: request.level });
+	}
+
+	/** Another id that always goes with this one: its first digit is moved by 8. */
+	const twinOf = (id: string) => (parseInt(id[0], 16) ^ 8).toString(16) + id.slice(1);
+
+	/** The finish screen. Questions were finished by their last answer already. */
 	function onfinish() {
-		if (playing?.lessonId) {
-			clearPlace(userId, playing.lessonId);
-			saveFinish({ ...stamp(), kind: 'lesson', lessonId: playing.lessonId });
-		} else if (playing?.setId) {
-			saveFinish({ ...stamp(), kind: 'quick5', id: playing.setId });
-		} else {
-			// Opened again the next day, it still counts for the day of the last answer.
-			const last = waitingAnswers()
-				.filter(({ kind }) => kind === 'review')
-				.pop();
-			const { at } = last ?? stamp();
-			saveFinish({ ...stamp(), at, kind: 'review', level: request.level });
-		}
+		if (!playing?.lessonId) return;
+		clearPlace(userId, playing.lessonId);
+		saveFinish({ ...stamp(), kind: 'lesson', lessonId: playing.lessonId });
 	}
 
 	// ---- When there is nothing to play ----------------------------------------------------------
