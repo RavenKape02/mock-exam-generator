@@ -2,9 +2,10 @@
 
 Every query is limited to the student's own rows. Questions are named by id only:
 their text, options, right answers and explanations are bank content, not the
-student's data. Answers come from submitted exams only. An exam in progress can
+student's data. Exam answers come from submitted exams only. An exam in progress can
 already hold graded rows (a practice Check writes them), so this rule keeps the
-file from saying anything about its key.
+file from saying anything about its key. Learn answers are all listed: the student
+saw the right answer as soon as they gave them.
 
 The admin audit log is left out. Its rows about a student only record the
 test-account mark, which ``account.isTestAccount`` already shows.
@@ -25,8 +26,12 @@ from oplan_api.models import (
     Answer,
     Exam,
     ExamItem,
+    LearnAnswer,
+    LearnFinish,
     Level,
     QuestionReport,
+    QuickSet,
+    ReviewItem,
     SavedQuestion,
     SeenQuestion,
     Subject,
@@ -40,7 +45,11 @@ from oplan_api.schemas.my_data import (
     ExportAnswer,
     ExportDiscardedExam,
     ExportExam,
+    ExportLearnAnswer,
+    ExportLearnFinish,
+    ExportQuickSet,
     ExportReport,
+    ExportReview,
     ExportSaved,
     ExportSeen,
     ExportUsageDay,
@@ -258,6 +267,81 @@ def _reports(session: Session, user_id: str) -> list[ExportReport]:
     ]
 
 
+def _reviews(session: Session, user_id: str) -> list[ExportReview]:
+    rows = session.scalars(
+        select(ReviewItem)
+        .where(ReviewItem.user_id == user_id)
+        .order_by(ReviewItem.last_answer_at.desc(), ReviewItem.question_id)
+    )
+    return [ExportReview.model_validate(item) for item in rows]
+
+
+def _quick_sets(session: Session, user_id: str) -> list[ExportQuickSet]:
+    rows = session.execute(
+        select(QuickSet.id, Subject.slug, Topic.slug, QuickSet.question_ids, QuickSet.created_at)
+        .join(Subject, Subject.id == QuickSet.subject_id)
+        .join(Topic, Topic.id == QuickSet.topic_id)
+        .where(QuickSet.user_id == user_id)
+        .order_by(QuickSet.created_at.desc(), QuickSet.id.desc())
+    )
+    return [
+        ExportQuickSet(
+            id=set_id,
+            subject=subject,
+            topic=topic,
+            question_ids=question_ids,
+            created_at=created_at,
+        )
+        for set_id, subject, topic, question_ids, created_at in rows
+    ]
+
+
+def _learn_answers(session: Session, user_id: str) -> list[ExportLearnAnswer]:
+    rows = session.execute(
+        select(LearnAnswer, Subject.slug, Topic.slug)
+        .join(Subject, Subject.id == LearnAnswer.subject_id)
+        .join(Topic, Topic.id == LearnAnswer.topic_id)
+        .where(LearnAnswer.user_id == user_id)
+        .order_by(LearnAnswer.answered_at.desc(), LearnAnswer.id.desc())
+    )
+    return [
+        ExportLearnAnswer(
+            kind=answer.kind,
+            subject=subject,
+            topic=topic,
+            question_id=answer.question_id,
+            lesson_id=answer.lesson_id,
+            step_id=answer.step_id,
+            chosen=answer.chosen,
+            correct=answer.is_correct,
+            answered_at=answer.answered_at,
+        )
+        for answer, subject, topic in rows
+    ]
+
+
+def _learn_finishes(session: Session, user_id: str) -> list[ExportLearnFinish]:
+    rows = session.execute(
+        select(LearnFinish, Level.slug, Subject.slug, Topic.slug)
+        .join(Level, Level.id == LearnFinish.level_id)
+        .outerjoin(Subject, Subject.id == LearnFinish.subject_id)
+        .outerjoin(Topic, Topic.id == LearnFinish.topic_id)
+        .where(LearnFinish.user_id == user_id)
+        .order_by(LearnFinish.finished_at.desc(), LearnFinish.id.desc())
+    )
+    return [
+        ExportLearnFinish(
+            kind=finish.kind,
+            level=level,
+            subject=subject,
+            topic=topic,
+            lesson_id=finish.lesson_id,
+            finished_at=finish.finished_at,
+        )
+        for finish, level, subject, topic in rows
+    ]
+
+
 def build_my_data(session: Session, user: User, tz: ZoneInfo, now: datetime) -> MyData:
     """Everything the download holds about ``user``, in a fixed number of queries."""
     user_id = user.clerk_id
@@ -276,4 +360,8 @@ def build_my_data(session: Session, user: User, tz: ZoneInfo, now: datetime) -> 
         seen_questions=_seen_questions(session, user_id),
         saved_questions=_saved_questions(session, user_id),
         reports=_reports(session, user_id),
+        reviews=_reviews(session, user_id),
+        quick_sets=_quick_sets(session, user_id),
+        learn_answers=_learn_answers(session, user_id),
+        learn_finishes=_learn_finishes(session, user_id),
     )

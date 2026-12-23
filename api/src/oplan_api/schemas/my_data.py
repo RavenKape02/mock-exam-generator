@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import uuid
+from typing import Literal
 
 from oplan_api.schemas.base import ApiModel
 from oplan_api.schemas.exam_record import ExamRecord
@@ -104,6 +105,57 @@ class ExportReport(MyReport):
     exam_id: uuid.UUID
 
 
+class ExportReview(ApiModel):
+    """A question on the review list. ``dueOn`` is null once it is done with (stage 3)."""
+
+    question_id: str
+    stage: int
+    due_on: dt.date | None
+    last_answer_at: dt.datetime
+
+
+class ExportQuickSet(ApiModel):
+    """A Quick 5 as it was given out."""
+
+    id: uuid.UUID
+    subject: SubjectSlug
+    topic: str
+    question_ids: list[str]
+    created_at: dt.datetime
+
+
+LearnKind = Literal["review", "quick5", "lesson"]
+
+
+class ExportLearnAnswer(ApiModel):
+    """One answer given in Learn.
+
+    A lesson step has ``lessonId`` and ``stepId``; the others have ``questionId``
+    and ``chosen``.
+    """
+
+    kind: LearnKind
+    subject: SubjectSlug
+    topic: str
+    question_id: str | None
+    lesson_id: str | None
+    step_id: str | None
+    chosen: str | None
+    correct: bool
+    answered_at: dt.datetime
+
+
+class ExportLearnFinish(ApiModel):
+    """A finished lesson, Quick 5 or Daily review. A Daily review has no subject or topic."""
+
+    kind: LearnKind
+    level: ExamLevel
+    subject: SubjectSlug | None
+    topic: str | None
+    lesson_id: str | None
+    finished_at: dt.datetime
+
+
 class MyData(ApiModel):
     """Everything in the download. Every list is newest first."""
 
@@ -116,3 +168,7 @@ class MyData(ApiModel):
     seen_questions: list[ExportSeen]
     saved_questions: list[ExportSaved]
     reports: list[ExportReport]
+    reviews: list[ExportReview]
+    quick_sets: list[ExportQuickSet]
+    learn_answers: list[ExportLearnAnswer]
+    learn_finishes: list[ExportLearnFinish]

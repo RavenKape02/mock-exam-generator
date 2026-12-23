@@ -33,6 +33,13 @@ from tests.factories import (
     make_user,
     seeded_subject,
 )
+from tests.learn_factory import (
+    make_answer,
+    make_finish,
+    make_lesson_answer,
+    make_review,
+    make_set,
+)
 from tests.papers import PaperExam
 from tests.reports_factory import make_report
 from tests.results_factory import answered_exam
@@ -58,6 +65,10 @@ TOP_KEYS = {
     "seenQuestions",
     "savedQuestions",
     "reports",
+    "reviews",
+    "quickSets",
+    "learnAnswers",
+    "learnFinishes",
 }
 # Bank content and admin-only fields: none of these may be a field anywhere in the file.
 FORBIDDEN_KEYS = {
@@ -460,6 +471,110 @@ def test_every_report_is_included_past_the_fifty_shown_in_settings(
     assert len(export(auth_client, tokens).json()["reports"]) == 51
 
 
+def test_learn_data_is_newest_first(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User, topic: Topic
+) -> None:
+    first, second = questions(db_session, topic, 2)
+    lesson = "college/math/algebra/1-like-terms"
+    level_id = seeded_subject(db_session).level_id
+    make_review(db_session, user, first, due_on=date(2026, 12, 4), last_answer_at=DAY)
+    make_review(db_session, user, second, stage=3, last_answer_at=DAY + timedelta(days=1))
+    old = make_set(db_session, user, topic, [first], created_at=DAY)
+    new = make_set(db_session, user, topic, [second, first], created_at=DAY + timedelta(days=1))
+    make_answer(db_session, user, second, "A", kind="quick5", set_id=new.id, answered_at=DAY)
+    make_lesson_answer(db_session, user, topic, answered_at=DAY + timedelta(days=1))
+    make_answer(db_session, user, first, answered_at=DAY + timedelta(days=2))
+    make_finish(db_session, user, level_id, finished_at=DAY)
+    make_finish(
+        db_session,
+        user,
+        level_id,
+        topic,
+        kind="lesson",
+        lesson_id=lesson,
+        finished_at=DAY + timedelta(days=1),
+    )
+
+    body = export(auth_client, tokens).json()
+
+    assert body["reviews"] == [
+        {
+            "questionId": second.id,
+            "stage": 3,
+            "dueOn": None,
+            "lastAnswerAt": "2026-12-02T02:00:00Z",
+        },
+        {
+            "questionId": first.id,
+            "stage": 0,
+            "dueOn": "2026-12-04",
+            "lastAnswerAt": "2026-12-01T02:00:00Z",
+        },
+    ]
+    place = {"subject": "math", "topic": "algebra"}
+    assert body["quickSets"] == [
+        {
+            "id": str(new.id),
+            **place,
+            "questionIds": [second.id, first.id],
+            "createdAt": "2026-12-02T02:00:00Z",
+        },
+        {
+            "id": str(old.id),
+            **place,
+            "questionIds": [first.id],
+            "createdAt": "2026-12-01T02:00:00Z",
+        },
+    ]
+    nothing = {"questionId": None, "lessonId": None, "stepId": None, "chosen": None}
+    assert body["learnAnswers"] == [
+        {
+            **nothing,
+            **place,
+            "kind": "review",
+            "questionId": first.id,
+            "chosen": "B",
+            "correct": True,
+            "answeredAt": "2026-12-03T02:00:00Z",
+        },
+        {
+            **nothing,
+            **place,
+            "kind": "lesson",
+            "lessonId": lesson,
+            "stepId": "s1",
+            "correct": True,
+            "answeredAt": "2026-12-02T02:00:00Z",
+        },
+        {
+            **nothing,
+            **place,
+            "kind": "quick5",
+            "questionId": second.id,
+            "chosen": "A",
+            "correct": False,
+            "answeredAt": "2026-12-01T02:00:00Z",
+        },
+    ]
+    assert body["learnFinishes"] == [
+        {
+            "kind": "lesson",
+            "level": "college",
+            **place,
+            "lessonId": lesson,
+            "finishedAt": "2026-12-02T02:00:00Z",
+        },
+        {
+            "kind": "review",
+            "level": "college",
+            "subject": None,
+            "topic": None,
+            "lessonId": None,
+            "finishedAt": "2026-12-01T02:00:00Z",
+        },
+    ]
+
+
 def fill(db_session: Session, user: User, asked: list[Question]) -> list[Exam]:
     """One row of everything the file covers for ``user``, over the same questions."""
     done = answered_exam(db_session, user, DAY, [(q, "B") for q in asked])
@@ -480,7 +595,12 @@ def fill(db_session: Session, user: User, asked: list[Question]) -> list[Exam]:
             ),
         ]
     )
-    db_session.flush()
+    make_review(db_session, user, asked[0])
+    topic = db_session.get(Topic, asked[0].topic_id)
+    assert topic is not None
+    quick = make_set(db_session, user, topic, asked)
+    make_answer(db_session, user, asked[0], kind="quick5", set_id=quick.id)
+    make_finish(db_session, user, done.level_id, topic, id=quick.id)
     return [done, running, dropped]
 
 
@@ -503,6 +623,9 @@ def test_another_students_data_never_appears(
         assert len(body["seenQuestions"]) == 1
         assert [s["examId"] for s in body["savedQuestions"]] == [str(own[0].id)]
         assert [r["note"] for r in body["reports"]] == [f"Note by {sub}"]
+        assert len(body["quickSets"][0]["questionIds"]) == answers
+        for name in ("reviews", "quickSets", "learnAnswers", "learnFinishes"):
+            assert len(body[name]) == 1, name
         for exam in foreign:
             assert str(exam.id) not in response.text
 
