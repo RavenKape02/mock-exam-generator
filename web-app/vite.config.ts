@@ -22,23 +22,55 @@ const clerkJsVersion = (
 // grouped by the pages that share them it was about thirty per page. Phones on a slow network get
 // those in waves, one round trip apart, so the last file (and the page's first paint) arrives late,
 // and Lighthouse counts the queue as server time on every request to the site. So a page now loads
-// about ten: code used by three or more pages goes into one "core" file that every page shares, and
-// what fewer pages share goes into larger groups (sets under 24 KB join their nearest neighbour).
-// Only the browser build: the server build is just for prerendering.
+// about twelve: code used by three or more pages goes into one "core" file that every page shares,
+// and what fewer pages share goes into larger groups (sets under 24 KB join their nearest
+// neighbour). Only the browser build: the server build is just for prerendering.
+//
+// Code that many pages use but most do not stays out of core, in the files below. Each file is a
+// set of parts that the same pages need: a page that uses one part loads the whole file, and each
+// extra file costs a page some size too. Without them, Learn's own needs would push core, and with
+// it every page, over the limits that scripts/page-size.mjs checks. Run it after any change here.
 //
 // Learn is shared by three pages and more (its page, the player, and the account menu, which sends
-// waiting answers), so "core" would put it on every page of the site. It gets files of its own,
-// which other pages never load. (state/learn-storage and learn-session are tiny and used by every
-// page behind log-in, so they stay in core.) Lessons, step types and scenes match no group below
-// on purpose: each stays one file, loaded when a lesson needs it.
-const LEARN =
-	/[\\/]src[\\/]lib[\\/](?:components[\\/]learn[\\/]|learn[\\/]|state[\\/]learn-(?:outbox|place|queue)|api[\\/]learn\.)/;
-// Form fields weigh about 8 KB with bits-ui, and few pages have a form. The admin's study account
-// switch goes with them, or its Switch would pull them into a file students load. The radio group
-// stays out: only New exam and the question editor use it.
-const FIELDS =
-	/[\\/]node_modules[\\/](?:bits-ui(?!.*(?:radio-group|roving-focus))|svelte-toolbelt|runed|style-to-object|inline-style-parser)[\\/]|[\\/]components[\\/](?:admin[\\/]StudyAccountSwitch|ui[\\/](?:switch|field|input|textarea|label|separator)[\\/])/;
+// waiting answers), so core refuses it as well. (state/learn-storage is tiny and used by every page
+// behind log-in, so it stays in core.) Lessons, step types and scenes match no group on purpose:
+// each stays one file, loaded when a lesson needs it. Svelte's own code always lands in core, so a
+// block only Learn uses, such as {#await}, would add to every page.
+const PARTS: Record<string, RegExp> = {
+	// The sidebar, tab bar and account menu
+	shell: /[\\/]components[\\/]shell[\\/]/,
+	// Landing, legal and log-in pages
+	public:
+		/[\\/]components[\\/](?:auth[\\/](?:ClerkAuth|AuthHeading)|legal[\\/]|marketing[\\/]|common[\\/]SocialMeta)/,
+	// A question as on the exam paper: Take exam, the answer review and the player's bank questions.
+	// The player itself imports figure.js with import(), or every lesson would load all of this
+	question:
+		/[\\/]components[\\/]exam[\\/](?:figure|QuestionStem|FigureZoom|AnswerSheet|OptionBubble|PassagePanel)\.|[\\/]icons[\\/](?:archive-x|zoom-in|zoom-out|maximize-2)\./,
+	// Form fields weigh about 8 KB with bits-ui
+	fields:
+		/[\\/]node_modules[\\/](?:bits-ui(?!.*(?:radio-group|roving-focus))|svelte-toolbelt|runed|style-to-object|inline-style-parser)[\\/]|[\\/]components[\\/]ui[\\/](?:switch|field|input|textarea|label|separator)[\\/]/,
+	// Only New exam and the question editor
+	radio: /radio-group|roving-focus/,
+	charts: /[\\/]data-viz[\\/](?!TrendChart)|[\\/]CountUp\./,
+	// Lists of exams and questions, and starting an exam
+	lists:
+		/[\\/]components[\\/](?:student[\\/](?:DailyMeter|ExamListItem)|common[\\/]NativeSelect)\.|[\\/]lib[\\/]api[\\/]exams\./,
+	// Dashboard, progress, results, review and saved questions
+	history:
+		/[\\/](?:data-viz[\\/]TrendChart|student[\\/](?:LevelSwitch|WeakTopicList)|lib[\\/]api[\\/](?:saved|insights)|lib[\\/]data[\\/]sources)\.|[\\/]icons[\\/](?:bookmark|hourglass|list-checks|plus)\./,
+	// The admin question list is large, and "shared" would join it to a file students load
+	'question-list': /[\\/]components[\\/]admin[\\/]QuestionList\.svelte/,
+	// What the Learn page and the player share: today's plan, the lesson list and the chalk marks.
+	// Before the kit, which would take the marks along, so that the Learn page would load the whole
+	// kit for them
+	learn:
+		/[\\/]src[\\/]lib[\\/](?:components[\\/]learn[\\/]\w+\.svelte|learn[\\/](?!lessons[\\/](?:college|high_school)[\\/]))/,
+	'learn-kit': /[\\/]components[\\/]learn[\\/]kit[\\/]/,
+	'learn-save': /[\\/]src[\\/]lib[\\/](?:state[\\/]learn-(?:outbox|place|queue)|api[\\/]learn\.)/
+};
+const LEARN_REST = /[\\/]src[\\/]lib[\\/](?:components[\\/]learn|learn)[\\/]/;
 const CLIENT_ENTRY = /[\\/]runtime[\\/]client[\\/]client-entry\.js$/;
+const NOT_CORE = [...Object.values(PARTS), LEARN_REST, CLIENT_ENTRY];
 const sharedChunks = {
 	// The CSS of a shared chunk is named after every page that shares it ("shared~nodes/1~..."),
 	// which would nest folders; it is called "shared" instead.
@@ -61,39 +93,16 @@ const sharedChunks = {
 			// runtime's own entry, which SvelteKit needs as a separate file that start imports later.
 			{
 				name: 'core',
-				test: (id: string) => !CLIENT_ENTRY.test(id) && !LEARN.test(id) && !FIELDS.test(id),
+				test: (id: string) => !NOT_CORE.some((part) => part.test(id)),
 				minShareCount: 3,
 				priority: 2
 			},
-			{ name: 'fields', test: FIELDS, minShareCount: 2, priority: 1 },
-			// The admin question list is large, and "shared" would join it to a file students load.
-			{
-				name: 'question-list',
-				test: /[\\/]components[\\/]admin[\\/]QuestionList\.svelte/,
+			...Object.entries(PARTS).map(([name, test]) => ({
+				name,
+				test,
 				minShareCount: 2,
 				priority: 1
-			},
-			// What the Learn page and the player share: today's plan, the lesson list and the chalk
-			// marks. Before the kit, which would take the marks along, so that the Learn page would
-			// load the whole kit for them.
-			{
-				name: 'learn',
-				test: /[\\/]src[\\/]lib[\\/](?:components[\\/]learn[\\/]\w+\.svelte|learn[\\/](?!lessons[\\/](?:college|high_school)[\\/]))/,
-				minShareCount: 2,
-				priority: 1
-			},
-			{
-				name: 'learn-kit',
-				test: /[\\/]components[\\/]learn[\\/]kit[\\/]/,
-				minShareCount: 2,
-				priority: 1
-			},
-			{
-				name: 'learn-save',
-				test: /[\\/]src[\\/]lib[\\/](?:state[\\/]learn-(?:outbox|place|queue)|api[\\/]learn\.)/,
-				minShareCount: 2,
-				priority: 1
-			},
+			})),
 			{
 				name: 'shared',
 				minShareCount: 2,
