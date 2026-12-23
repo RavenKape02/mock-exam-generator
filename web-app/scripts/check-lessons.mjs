@@ -32,6 +32,9 @@ const COMMANDS = new Set(
 /** Learn never names a real exam or school. "UP" only in capitals: "up" is a word. */
 const BANNED = /\b(?:UPCAT|PSHS|NCE|DOST|UP)\b/;
 
+/** The start of a table as RichText finds one (TABLE in components/exam/exam.ts): |-5| is none. */
+const TABLE = /^[ \t]*\|.+\|[ \t]*\n[ \t]*\|(?:[ \t]*:?-+:?[ \t]*\|)+[ \t]*$/m;
+
 const SHAPES = 'circle square triangle diamond pentagon hexagon star arrow flag ell bar dot'.split(
 	' '
 );
@@ -100,7 +103,7 @@ function* textProblems(/** @type {string} */ text) {
 	if (/\\sqrt\s*\[/.test(text)) yield 'uses \\sqrt[ ]: only square roots show';
 	if ((text.match(/(?<!\\)\$/g)?.length ?? 0) % 2) yield 'has a $ without its pair';
 	if (/\n\s*\n/.test(text)) yield 'has a blank line: use one text for each paragraph';
-	if (/^\s*\|.*\|\s*$/m.test(text)) yield 'has a table';
+	if (TABLE.test(text)) yield 'has a table';
 }
 
 const outside = (/** @type {number[]} */ ...values) =>

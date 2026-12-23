@@ -645,6 +645,12 @@ await check('the list has 59 lessons, each with its own id in the server’s for
 
 await check('the validator passes a good lesson', () => {
 	assert.deepEqual(checked(() => {}).problems, []);
+	// Absolute values are not a table.
+	const bars = checked((l) => {
+		stepOf(l, 's5').options = ['|-5|', '|5|'];
+		l.steps[0].body = ['|x + 2| = |3|\n|x + 2| = 3'];
+	});
+	assert.deepEqual(bars.problems, []);
 });
 
 await check('the validator finds each mistake', () => {
