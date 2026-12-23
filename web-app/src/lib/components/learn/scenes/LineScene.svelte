@@ -2,7 +2,16 @@
 	// A straight line on graph paper, its slope moving. The small steps show the slope: one across,
 	// then that many up or down. `compare` is a second slope, dashed, through the same point, and
 	// `point` is a place to reach.
-	import { lineEnds, numberOf, pointOf, stepsApart, stepStart } from '#lib/learn/scenes.js';
+	import {
+		gapBetween,
+		lineEnds,
+		numberOf,
+		pointOf,
+		stepsApart,
+		stepStart,
+		widthOf,
+		type Box
+	} from '#lib/learn/scenes.js';
 	import type { SceneParams } from '#lib/learn/types.js';
 
 	let { value, params }: { value: number; params: SceneParams } = $props();
@@ -24,21 +33,41 @@
 	);
 	const point = $derived(pointOf(params));
 
-	/** The numbers on the axes, without one that the ring of the point would run through */
-	const numbers = $derived(
-		(
-			[
-				['4', x(4), 56.5],
-				['−4', x(-4), 56.5],
-				['4', 44.5, y(4)],
-				['−4', 43.5, y(-4)]
-			] as const
-		).filter(([, left, top]) => !point || Math.hypot(x(point[0]) - left, y(point[1]) - top) > 5)
-	);
-
 	/** One across, then as far up or down as the line goes in that one */
 	const stepPath = (start: number, slope: number) =>
 		`M${x(start)} ${y(slope * start + intercept)}h7.5V${y(slope * (start + 1) + intercept)}`;
+	/** The two lines of that step */
+	function stepBoxes(start: number, slope: number): Box[] {
+		const [from, to] = [start, start + 1].map((n) => y(slope * n + intercept));
+		return [
+			{ at: [x(start + 0.5), from], reach: [3.75, 0] },
+			{ at: [x(start + 1), (from + to) / 2], reach: [0, Math.abs(to - from) / 2] }
+		];
+	}
+
+	const SIZE = 7.5;
+	/** The numbers on the axes, without one that would cut into the ring of the point or into a step */
+	const numbers = $derived.by(() => {
+		const steps = [
+			...(from !== null && value ? stepBoxes(from, value) : []),
+			...(otherFrom !== null && compare !== null ? stepBoxes(otherFrom, compare) : [])
+		];
+		const all: [text: string, left: number, top: number][] = [
+			['4', x(4), 56.5],
+			['−4', x(-4), 56.5],
+			['4', 44.5, y(4)],
+			['−4', 43.5, y(-4)]
+		];
+		return all.filter(([text, left, top]) => {
+			// With the edge around it
+			const number: Box = { at: [left, top], reach: [(widthOf(text) * SIZE) / 2 + 1.25, 4] };
+			return (
+				steps.every((line) => gapBetween(number, line) > 1) &&
+				// The ring's radius and half its line
+				(!point || gapBetween(number, { at: [x(point[0]), y(point[1])], reach: [0, 0] }) > 3.75)
+			);
+		});
+	});
 </script>
 
 <svg
@@ -92,7 +121,7 @@
 	{/if}
 	<!-- Last, with an edge in the board's colour, so no line runs through a number -->
 	<g
-		font-size="7.5"
+		font-size={SIZE}
 		text-anchor="middle"
 		dominant-baseline="central"
 		stroke-width="2.5"
