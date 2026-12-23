@@ -97,7 +97,10 @@ is live, only the health check and the static pages are worth testing there: Cle
 production and Turnstile accept `oplanaral.tech` only.
 
 Roll back with `heroku releases:rollback -a oplanaral`. A rollback does not undo
-migrations; write a new migration instead.
+migrations. It also runs the release phase of the old image, which fails when the
+database is at a migration that image does not have ("Can't locate revision"), and the
+newer release keeps serving. So if the bad release added a migration, fix the code and
+deploy again.
 
 ## 4. Seed the database from the laptop
 
