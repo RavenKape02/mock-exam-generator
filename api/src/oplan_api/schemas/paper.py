@@ -1,8 +1,9 @@
 """The exam paper a student answers, and the progress saved while they work.
 
 Nothing here carries a key or explanation, except ``checks``: the practice
-answers the student has already locked with Check. Otherwise keys and
-explanations only leave the server in the review, after the exam is submitted.
+answers the student has already locked with Check. An exam's other keys and
+explanations leave the server only in its review, after it is submitted. Learn
+sends keys with its own questions, but never one that is in the open exam.
 """
 
 from __future__ import annotations

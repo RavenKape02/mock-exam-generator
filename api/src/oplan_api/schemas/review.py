@@ -1,7 +1,8 @@
 """The review of a graded exam: every question with its key, explanation and the answer given.
 
-This is the only place keys and explanations leave the server for a
-student, and only once the exam is done.
+An exam's keys and explanations leave the server only here, once the exam is
+done (a practice Check shows one answer early). Learn sends its own questions
+with their keys (``schemas/learn.py``), never one from the student's open exam.
 """
 
 from __future__ import annotations

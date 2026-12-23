@@ -81,8 +81,9 @@ class Question(Base):
     """A multiple-choice question from the bank or, later, the batch pipeline.
 
     ``options`` is a list of ``{"label": "A", "text": "..."}``. ``flags`` and
-    ``key`` are never sent to a student before grading. Questions are never
-    hard-deleted; ``status = 'removed'`` is the admin soft delete.
+    ``key`` are never sent to a student in an exam before it is graded; Learn sends
+    the key with each question it gives (never one in the student's open exam).
+    Questions are never hard-deleted; ``status = 'removed'`` is the admin soft delete.
     """
 
     __tablename__ = "questions"
