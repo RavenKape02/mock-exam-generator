@@ -17,17 +17,17 @@ export default {
 		{
 			id: 'through-point',
 			type: 'slider',
-			title: 'Pass through the point (2, 5)',
-			hint: 'The line starts at 1 on the y-axis. How much must it climb in 2 steps to reach 5?',
+			title: 'Pass through the point (4, 4)',
+			hint: 'The line starts at 2 on the y-axis. How much must it climb in 4 steps to reach 4?',
 			scene: 'line',
-			params: { intercept: 1 },
+			params: { intercept: 2 },
 			label: 'Slope',
 			min: -3,
 			max: 3,
 			step: 0.5,
 			start: 0,
-			accept: { values: [2] },
-			why: 'From (0, 1) to (2, 5) the line climbs 4 in 2 steps. That is 2 for each step, so the slope is 2.'
+			accept: { values: [0.5] },
+			why: 'From (0, 2) to (4, 4) the line climbs 2 in 4 steps. That is 0.5 for each step. A slope of 2 comes from dividing the other way, 4 by 2.'
 		},
 		{
 			id: 'two-points',
@@ -61,7 +61,7 @@ export default {
 			},
 			body: [
 				'The **rise** is the change in y. The **run** is the change in x. Divide them to get the change for one step.',
-				'Start from the same point both times. A line that falls has a negative rise, so its slope is negative.'
+				'Start from the same point both times. Going from left to right, a line that falls has a negative rise, so its slope is negative.'
 			],
 			board: ['m = $\\frac{rise}{run}$']
 		},
@@ -117,9 +117,9 @@ export default {
 			min: -3,
 			max: 3,
 			step: 0.5,
-			start: 1,
+			start: -2,
 			accept: { values: [-0.5] },
-			why: 'The slope 2 turns into −1/2: flip the fraction and change the sign. That holds for all lines at a right angle. **Parallel** lines have equal slopes.'
+			why: 'Write 2 as 2/1, flip it and change the sign: −1/2. This works for any slanted line. Lines at a right angle are **perpendicular**, and **parallel** lines have equal slopes.'
 		},
 		{
 			id: 'find-mistake',
