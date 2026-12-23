@@ -190,9 +190,13 @@
 		class="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden print:hidden"
 		aria-label="Main"
 	>
+		<!-- --label-fit keeps the longest label on one line inside its tab on the narrowest phones, and
+		     when the student asks for larger text: "New exam" is about 4.9 times as wide as its font
+		     size, "Overview" 4.4 times, and five or six tabs share 100vw. -->
 		<ul
 			class="mx-auto grid max-w-md"
 			style:grid-template-columns="repeat({items.length}, minmax(0, 1fr))"
+			style:--label-fit={items.length > 5 ? '3.5vw' : '3.9vw'}
 		>
 			{#each items as item, i (item.path)}
 				{@const Icon = item.icon}
@@ -201,19 +205,14 @@
 					<a
 						href={item.href}
 						class={cn(
-							'flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors duration-150',
-							// Five student tabs or six admin ones: a 13px "New exam" or "Overview" is about 57px
-							// wide, most of a fifth of a 320px bar and more than a sixth of it. Below 22rem
-							// (352px, a little room to spare) the labels drop to 11px; 360px and wider phones
-							// keep 13px.
-							items.length > 4 && 'max-[22rem]:text-[0.6875rem]',
+							'flex min-h-14 flex-col items-center justify-center gap-1 text-[length:min(var(--text-xs),var(--label-fit))] font-medium transition-colors duration-150',
 							i === active ? 'text-brand-strong' : 'text-muted-foreground'
 						)}
 						aria-current={i === active ? 'page' : undefined}
 					>
 						<span
 							class={cn(
-								'relative grid h-7 w-12 place-items-center rounded-full transition-colors duration-150',
+								'relative grid h-7 w-12 max-w-full place-items-center rounded-full transition-colors duration-150',
 								i === active && 'bg-brand-soft'
 							)}
 						>
