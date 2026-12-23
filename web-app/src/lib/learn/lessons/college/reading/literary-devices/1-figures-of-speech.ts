@@ -84,7 +84,7 @@ export default {
 		{
 			id: 'four-names',
 			type: 'card',
-			title: 'Four that tests often ask',
+			title: 'Four figures to know',
 			body: [
 				'**Simile:** compares with like or as. Her hands were like ice.',
 				'**Metaphor:** says that one thing is another. Her hands were ice.',
@@ -136,7 +136,7 @@ export default {
 		{
 			id: 'closed-door',
 			type: 'question',
-			title: 'What does this line tell you?',
+			title: 'What does his silence say?',
 			hint: 'What does a closed door say to someone who comes near?',
 			text: 'fiesta',
 			board: ['“his silence was a closed door”'],
@@ -155,8 +155,8 @@ export default {
 			title: 'Irony: the opposite happens',
 			body: [
 				'**Irony** is a gap between what you expect and what you get.',
-				'It can be in events: the fire station burns down. It can also be in words: “Lovely weather,” she said, and poured the rain out of her shoes.',
-				'Bad luck alone is not irony. The result must go against what you had reason to expect.'
+				'It can be in events: the fire station burns down. It can also be in words, when someone says the opposite of what they mean: “Lovely weather,” she said, and poured the rain out of her shoes.',
+				'In events, bad luck alone is not irony. The result must go against what you had reason to expect.'
 			]
 		},
 		{
@@ -177,18 +177,18 @@ export default {
 		{
 			id: 'exaggerate',
 			type: 'question',
-			title: 'Why exaggerate like this?',
+			title: 'Why joke about fishing?',
 			hint: 'What does the letter ask for in its last line? How do the jokes help with that?',
 			text: 'hole',
 			board: ['“deep enough for a fishing contest”'],
 			options: [
 				'To make an old problem hard to ignore',
 				'To show that the hole is only a joke',
-				'To tell the town how deep the hole is',
+				'To give the exact depth of the hole',
 				'To invite readers to a fishing contest'
 			],
 			answer: 0,
-			why: 'Nobody could fish there, but the picture makes you see how bad the hole is. The accident shows that the writer is serious, and the last line asks for repairs.'
+			why: 'Nobody could fish there, so the line does not measure the hole. The picture makes readers notice it and remember it. The accident and the request for a crew show that the writer is serious.'
 		}
 	]
 } satisfies Lesson;
