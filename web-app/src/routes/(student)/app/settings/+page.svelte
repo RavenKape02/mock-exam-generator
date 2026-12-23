@@ -28,7 +28,7 @@
 	import { deleteAccount, exportMyData, updateSettings, type UserSettings } from '#lib/api/me.js';
 	import { resource } from '#lib/api/resource.svelte.js';
 	import { CONTACT_EMAIL, feedbackHref } from '#lib/data/contact.js';
-	import { EXAM_DATE_HELP, examDateRange } from '#lib/data/exam-date.js';
+	import { DATE_FIELD, EXAM_DATE_HELP, examDateRange } from '#lib/data/exam-date.js';
 	import { QUESTION_COUNTS } from '#lib/data/subjects.js';
 	import { account, forgetAdmin, loadMe, setMe } from '#lib/state/account.svelte.js';
 	import { clearAllBackups } from '#lib/state/exam-backup.js';
@@ -372,7 +372,7 @@
 								type="date"
 								min={dateRange.min}
 								max={dateRange.max}
-								class="h-11 w-56"
+								class="{DATE_FIELD} w-56"
 								aria-describedby={dateError ? 'exam-date-help exam-date-error' : 'exam-date-help'}
 								aria-invalid={dateError ? true : undefined}
 								onchange={saveDate}

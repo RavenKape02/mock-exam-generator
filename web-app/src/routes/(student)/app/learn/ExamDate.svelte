@@ -9,7 +9,7 @@
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
-	import { EXAM_DATE_HELP, daysUntil, examDateRange } from '#lib/data/exam-date.js';
+	import { DATE_FIELD, EXAM_DATE_HELP, daysUntil, examDateRange } from '#lib/data/exam-date.js';
 	import { account, setMe } from '#lib/state/account.svelte.js';
 
 	interface Props {
@@ -90,7 +90,7 @@
 				type="date"
 				min={range.min}
 				max={range.max}
-				class="h-11"
+				class={DATE_FIELD}
 				aria-invalid={error ? true : undefined}
 				aria-describedby={error ? `${id}-error` : undefined}
 				oninput={() => (error = '')}
