@@ -273,7 +273,7 @@
 			tabindex={footer && footer.action !== 'check' ? 0 : undefined}
 			style:padding-bottom={covered ? `${covered}px` : undefined}
 			style:scroll-padding-bottom={covered ? `${covered}px` : undefined}
-			class="overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-3 pb-6 -outline-offset-2"
+			class="overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-3 pb-6 -outline-offset-2 transition-none"
 		>
 			<!-- By position, not by step id: a card asked again right away is a new one. -->
 			{#key `${round}.${at}`}
