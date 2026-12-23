@@ -4,17 +4,21 @@ Everything runs inside the test's transaction (Postgres DDL is transactional),
 so the shared test schema is untouched afterwards.
 """
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 from alembic import command
 from alembic.script import ScriptDirectory
 from sqlalchemy import Connection, bindparam, text
+from sqlalchemy.orm import Session
 
 from oplan_api.loader.manifest import load_manifest
 from oplan_api.loader.pipeline import prepare_bank, write_bank
 from oplan_api.models import Base
 from tests import bank_factory
 from tests.conftest import alembic_config
+from tests.factories import make_question, make_topic, make_user, seeded_subject
+from tests.results_factory import answered_exam
 
 MODELS_SCHEMA = "models_check"
 
@@ -472,4 +476,101 @@ def test_0030_adds_figure_copies_empty(db_connection: Connection) -> None:
 
     assert variant_widths() == ("NO", "'{}'::smallint[]")
     assert "figures_variant_widths_check" in checks()
+    command.upgrade(config, "head")
+
+
+def test_0031_adds_the_learn_tables(db_connection: Connection) -> None:
+    tables = ["review_items", "quick_sets", "learn_answers", "learn_finishes"]
+    config = alembic_config(db_connection)
+    command.downgrade(config, "0030")
+    assert app_tables(db_connection).isdisjoint(tables)
+    db_connection.execute(text("INSERT INTO users (clerk_id) VALUES ('user_beforeLearn')"))
+
+    command.upgrade(config, "0031")
+
+    assert set(tables) <= app_tables(db_connection)
+    # An account deletion cascades in creation order, which the lock order relies on.
+    created = db_connection.execute(
+        text("SELECT relname FROM pg_class WHERE relname IN :names ORDER BY oid").bindparams(
+            bindparam("names", expanding=True)
+        ),
+        {"names": tables},
+    ).scalars()
+    assert list(created) == tables
+    cascades = db_connection.execute(
+        text(
+            "SELECT conrelid::regclass::text FROM pg_constraint"
+            " WHERE confrelid = 'users'::regclass AND contype = 'f' AND confdeltype = 'c'"
+        )
+    ).scalars()
+    assert set(tables) <= set(cascades)
+    user = db_connection.execute(
+        text("SELECT exam_date, buzz FROM users WHERE clerk_id = 'user_beforeLearn'")
+    ).one()
+    assert tuple(user) == (None, True)
+    command.upgrade(config, "head")
+
+
+def test_0032_seeds_the_45_newest_mistakes(db_connection: Connection) -> None:
+    session = Session(bind=db_connection, join_transaction_mode="create_savepoint")
+    topic = make_topic(session, seeded_subject(session))
+    user = make_user(session, clerk_id="user_seeded1")
+    questions = [make_question(session, topic, id=f"seed-{n:02d}") for n in range(49)]
+    fixed, blank_only, wrong_then_blank, running = (
+        make_question(session, topic, id=f"seed-{name}")
+        for name in ("fixed", "blank", "wrong-then-blank", "running")
+    )
+    retired = make_question(session, topic, id="seed-retired", status="inactive")
+    old, new = datetime(2026, 12, 1, 9, tzinfo=UTC), datetime(2026, 12, 8, 9, tzinfo=UTC)
+    # 21 wrong in the older exam, then 29 in the newer one: 50 in all. The five oldest are
+    # the lowest positions of the older exam.
+    answered_exam(
+        session,
+        user,
+        old,
+        [(q, "A") for q in questions[:20]] + [(fixed, "A"), (wrong_then_blank, "A")],
+    )
+    answered_exam(
+        session,
+        user,
+        new,
+        [(q, "A") for q in questions[20:]]
+        + [(fixed, "B"), (blank_only, None), (wrong_then_blank, None), (retired, "A")],
+        mode="practice",
+        source="fresh",
+        timed=False,
+        type="subject",
+        subject_id=topic.subject_id,
+    )
+    answered_exam(
+        session,
+        user,
+        new,
+        [(running, "A")],
+        status="in_progress",
+        mode="practice",
+        source="fresh",
+        timed=False,
+        type="subject",
+        subject_id=topic.subject_id,
+    )
+    session.commit()
+    config = alembic_config(db_connection)
+    command.downgrade(config, "0030")
+
+    command.upgrade(config, "0032")
+
+    rows = db_connection.execute(
+        text(
+            "SELECT question_id, stage, last_answer_at,"
+            " due_on = (now() AT TIME ZONE 'Asia/Manila')::date AS today FROM review_items"
+            " WHERE user_id = 'user_seeded1'"
+        )
+    ).all()
+    # The wrong answer that was later left blank is the older exam's newest place.
+    expected = {q.id for q in questions[5:]} | {wrong_then_blank.id}
+    assert len(rows) == 45
+    assert {row.question_id for row in rows} == expected
+    assert all(row.stage == 0 and row.today for row in rows)
+    assert {row.last_answer_at for row in rows} == {old, new}
     command.upgrade(config, "head")
