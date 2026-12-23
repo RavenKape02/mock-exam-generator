@@ -1432,7 +1432,7 @@ await checkBox('a lesson opens where it was left, for a week', () => {
 console.log(`check-learn: ${count} checks pass`);
 
 // Checks of single step types, when they are there.
-for (const file of ['check-sort.mjs', 'check-scenes.mjs']) {
+for (const file of ['check-sort.mjs', 'check-scenes.mjs', 'check-formulas.mjs']) {
 	const url = new URL(file, import.meta.url);
 	if (existsSync(url)) await import(url.href);
 }
