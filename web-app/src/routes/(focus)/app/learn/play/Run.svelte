@@ -7,12 +7,7 @@
 	import { navigating, page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { api, ApiError } from '#lib/api/client.js';
-	import {
-		getReview,
-		startQuick5,
-		type LearnAnswer,
-		type LearnHome
-	} from '#lib/api/learn.js';
+	import { getReview, startQuick5, type LearnAnswer, type LearnHome } from '#lib/api/learn.js';
 	import { getClerk } from '#lib/auth/clerk.js';
 	import { sendToLogin } from '#lib/auth/login.js';
 	import Player from '#lib/components/learn/Player.svelte';
@@ -248,7 +243,10 @@
 			saveFinish({ ...stamp(), kind: 'quick5', id: playing.setId });
 		} else {
 			// Opened again the next day, it still counts for the day of the last answer.
-			const { at } = waitingAnswers().findLast(({ kind }) => kind === 'review') ?? stamp();
+			const last = waitingAnswers()
+				.filter(({ kind }) => kind === 'review')
+				.pop();
+			const { at } = last ?? stamp();
 			saveFinish({ ...stamp(), at, kind: 'review', level: request.level });
 		}
 	}
