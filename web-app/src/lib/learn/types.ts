@@ -30,8 +30,9 @@ export interface Lesson {
 
 export interface LessonText {
 	title?: Txt;
+	/** Paragraphs of sentences */
 	paragraphs: Txt[][];
-} // paragraphs of sentences
+}
 
 interface Base {
 	/** Unique in the lesson and never reused: ^[a-z0-9-]{1,28}$ */
@@ -42,7 +43,8 @@ interface Base {
 	hint?: Txt;
 }
 interface Graded extends Base {
-	/** Shown after Check: 1 to 3 short sentences */ why: Txt;
+	/** Shown after Check: 1 to 3 short sentences */
+	why: Txt;
 }
 
 /** One part of a drawing on a 100 x 100 box, y down. `soft` is the quieter chalk. */
@@ -82,6 +84,7 @@ export interface SolveStep extends Base, Pictured {
 export interface QuestionStep extends Graded, Pictured {
 	type: 'question';
 	board?: Txt[];
+	/** A key of the lesson's `texts` */
 	text?: string;
 	options: Txt[];
 	answer: number;
@@ -101,8 +104,10 @@ export interface FlashcardStep extends Base {
 }
 export interface SentenceStep extends Graded {
 	type: 'sentence';
+	/** A key of the lesson's `texts` */
 	text: string;
-	/** index counted across all paragraphs, from 0 */ answer: number;
+	/** Index counted across all paragraphs, from 0 */
+	answer: number;
 }
 
 export interface PatternShape {
@@ -173,7 +178,8 @@ export interface SliderStep extends Graded {
 	max: number;
 	step: number;
 	start: number;
-	accept: { min?: number; max?: number } | { values: number[] }; // inclusive
+	/** Both ends count as right */
+	accept: { min?: number; max?: number } | { values: number[] };
 }
 export interface SortItem {
 	text?: Txt;
@@ -249,7 +255,8 @@ export type StepValue = number | string | (number | null)[];
 export interface Grade {
 	right: boolean;
 	why: Txt;
-	/** On a wrong answer: "The answer is B." */ answer?: string;
+	/** On a wrong answer: "The answer is B." */
+	answer?: string;
 }
 
 export type RunKind = 'review' | 'quick5' | 'lesson';
@@ -275,9 +282,14 @@ export interface LessonPlace {
 /** What every step component takes. A step draws only its body: the player owns the rest. */
 export interface StepProps<S extends PlayStep = PlayStep> {
 	step: S;
-	value: StepValue | undefined; // $bindable: the student's answer so far
-	shown: number; // how many lines or frames are visible
-	grade: Grade | null; // set after Check: lock inputs and draw marks on the SAME nodes
-	headingId: string; // the player's <h2>; use it for aria-labelledby
-	onself?: (gotIt: boolean) => void; // flashcard only
+	/** `$bindable`: the student's answer so far */
+	value: StepValue | undefined;
+	/** How many lines or frames are visible */
+	shown: number;
+	/** Set after Check: lock inputs and draw marks on the SAME nodes */
+	grade: Grade | null;
+	/** The player's <h2>, for aria-labelledby */
+	headingId: string;
+	/** Flashcard only */
+	onself?: (gotIt: boolean) => void;
 }
