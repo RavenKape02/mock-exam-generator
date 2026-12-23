@@ -49,6 +49,11 @@
 		onpick(i);
 		list.querySelectorAll('input')[i].focus();
 	}
+
+	/** With the keyboard the browser only brings the hidden radio into view, not its row. */
+	function showRow({ currentTarget: radio }: FocusEvent & { currentTarget: HTMLInputElement }) {
+		if (radio.matches(':focus-visible')) radio.labels?.[0].scrollIntoView({ block: 'nearest' });
+	}
 </script>
 
 <svelte:window {onkeydown} />
@@ -74,7 +79,7 @@
 			data-mark={mark}
 			data-locked={right !== null ? '' : undefined}
 			class={cn(
-				'key justify-start text-left has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring',
+				'key scroll-my-2 justify-start text-left has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring',
 				mark === 'wrong' && !wasGraded && 'animate-shake'
 			)}
 		>
@@ -85,6 +90,7 @@
 				value={i}
 				checked={picked}
 				disabled={right !== null}
+				onfocus={showRow}
 				onchange={() => onpick(i)}
 			/>
 			<span
