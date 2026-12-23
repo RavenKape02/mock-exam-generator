@@ -1,5 +1,6 @@
 // Checks the Learn tab's rules: how a lesson or a set of bank questions becomes player steps, how
-// each step is graded, and what today's plan shows. Run by bun, which reads TypeScript as it is:
+// each step is graded, what today's plan shows, and how answers are kept and sent. Run by bun,
+// which reads TypeScript as it is:
 //
 //   bun scripts/check-learn.mjs
 
@@ -18,6 +19,10 @@ import {
 	waitingFor
 } from '../src/lib/learn/play.ts';
 import { planToday, streakAfterFinish } from '../src/lib/learn/plan.ts';
+import { clearPlace, readPlace, writePlace } from '../src/lib/state/learn-place.ts';
+import { createOutbox } from '../src/lib/state/learn-queue.ts';
+import { endLearn, wakeOutbox } from '../src/lib/state/learn-session.ts';
+import { learnKey, readJson, removeKey, writeJson } from '../src/lib/state/learn-storage.ts';
 
 /** @typedef {import('../src/lib/learn/types.ts').Lesson} Lesson */
 /** @typedef {import('../src/lib/learn/types.ts').Step} Step */
@@ -609,6 +614,528 @@ await check('the mock exam: not due, due, open and done', () => {
 await check('the streak after a finish', () => {
 	assert.equal(streakAfterFinish({ days: 6, todayDone: false }), 7);
 	assert.equal(streakAfterFinish({ days: 6, todayDone: true }), 6);
+});
+
+// ---- The outbox ----
+
+/** localStorage for bun, which has none. `blocked` throws on any use, `full` only on writes. */
+const storage = {
+	/** @type {Map<string, string>} */
+	map: new Map(),
+	blocked: false,
+	full: false,
+	reset() {
+		this.map.clear();
+		this.blocked = this.full = false;
+	},
+	use() {
+		if (this.blocked) throw new Error('blocked');
+	},
+	get length() {
+		this.use();
+		return this.map.size;
+	},
+	key(/** @type {number} */ i) {
+		return [...this.map.keys()][i] ?? null;
+	},
+	getItem(/** @type {string} */ key) {
+		this.use();
+		return this.map.get(key) ?? null;
+	},
+	setItem(/** @type {string} */ key, /** @type {string} */ value) {
+		this.use();
+		if (this.full) throw new Error('full');
+		this.map.set(key, value);
+	},
+	removeItem(/** @type {string} */ key) {
+		this.use();
+		this.map.delete(key);
+	}
+};
+Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true });
+
+/** @typedef {import('../src/lib/state/learn-queue.ts').Batch} Batch */
+/** @typedef {import('../src/lib/api/learn.ts').SyncResult} SyncResult */
+
+const time = (/** @type {number} */ second) =>
+	new Date(Date.UTC(2026, 11, 23, 10, 0, second)).toISOString();
+/** @returns {import('../src/lib/api/learn.ts').LearnAnswer} */
+const answerOf = (/** @type {string} */ id, second = 0) => ({
+	kind: 'review',
+	id,
+	questionId: `q-${id}`,
+	chosen: 'A',
+	at: time(second)
+});
+/** @returns {import('../src/lib/api/learn.ts').LearnFinish} */
+const finishOf = (/** @type {string} */ id, second = 0) => ({
+	kind: 'review',
+	id,
+	level: 'college',
+	at: time(second)
+});
+const idsOf = (/** @type {Batch} */ batch) =>
+	[...batch.answers, ...batch.finishes].map((item) => item.id);
+/** @returns {SyncResult} */
+const allSaved = (/** @type {Batch} */ batch) => ({ saved: idsOf(batch), rejected: [] });
+const apiError = (/** @type {number} */ status, code = 'x') =>
+	Object.assign(new Error(code), { status, code });
+/** Let every promise that can settle do so. */
+const settled = () => new Promise((resolve) => setImmediate(resolve));
+
+/** One browser tab: an outbox on the shared storage, with a clock and a server to play with. */
+function tab() {
+	/** @type {{ user: string, ids: string[], batch: Batch, keepalive: boolean }[]} */
+	const requests = [];
+	/** @type {{ run: () => void, at: number }[]} */
+	let timers = [];
+	let now = 0;
+	const t = {
+		requests,
+		/** @type {(batch: Batch) => SyncResult | Promise<SyncResult>} */
+		server: allSaved,
+		sentIds: () => requests.map((r) => r.ids),
+		async pass(/** @type {number} */ ms) {
+			now += ms;
+			const due = timers.filter((timer) => timer.at <= now);
+			timers = timers.filter((timer) => timer.at > now);
+			for (const timer of due) timer.run();
+			await settled();
+		},
+		outbox: createOutbox({
+			read: (user) => readJson(learnKey(user, 'outbox')),
+			write(user, box) {
+				if (idsOf(box).length) return writeJson(learnKey(user, 'outbox'), box);
+				removeKey(learnKey(user, 'outbox'));
+				return true;
+			},
+			async send(user, batch, { keepalive }) {
+				requests.push({ user, ids: idsOf(batch), batch, keepalive });
+				return t.server(batch);
+			},
+			later(run, ms) {
+				const timer = { run, at: now + ms };
+				timers.push(timer);
+				return () => void (timers = timers.filter((other) => other !== timer));
+			}
+		})
+	};
+	return t;
+}
+const never = () => /** @type {Promise<SyncResult>} */ (new Promise(() => {}));
+const storedFor = (/** @type {string} */ user) =>
+	/** @type {Batch | null} */ (readJson(learnKey(user, 'outbox')));
+const storeBox = (/** @type {string} */ user, /** @type {Batch} */ box) =>
+	void writeJson(learnKey(user, 'outbox'), { v: 1, ...box });
+/** A check that starts with empty storage. */
+const checkBox = (/** @type {string} */ name, /** @type {() => unknown} */ run) =>
+	check(name, () => {
+		storage.reset();
+		return run();
+	});
+
+await checkBox('answers are stored at once and sent together after a pause', async () => {
+	const t = tab();
+	t.outbox.openOutbox('ana');
+	t.outbox.saveAnswer(answerOf('a'));
+	await t.pass(1000);
+	t.outbox.saveAnswer(answerOf('b', 1));
+	assert.deepEqual(idsOf(/** @type {Batch} */ (storedFor('ana'))), ['a', 'b']);
+	await t.pass(1000);
+	assert.equal(t.requests.length, 0);
+	await t.pass(500);
+	assert.deepEqual(t.sentIds(), [['a', 'b']]);
+	assert.equal(storedFor('ana'), null);
+	assert.equal(t.outbox.isWaiting(), false);
+});
+
+await checkBox('a lost reply is sent again with the same ids', async () => {
+	const t = tab();
+	t.outbox.openOutbox('ana');
+	t.server = () => Promise.reject(apiError(0, 'network'));
+	t.outbox.saveFinish(finishOf('f'));
+	await settled();
+	assert.equal(t.outbox.isWaiting(), true);
+	t.server = allSaved;
+	await t.pass(9_999);
+	assert.equal(t.requests.length, 1);
+	await t.pass(1);
+	assert.deepEqual(t.sentIds(), [['f'], ['f']]);
+	assert.equal(t.outbox.isWaiting(), false);
+});
+
+await checkBox(
+	'it waits longer after each failure, and a new answer does not hurry it',
+	async () => {
+		const t = tab();
+		t.server = () => Promise.reject(apiError(503));
+		t.outbox.openOutbox('ana');
+		t.outbox.saveFinish(finishOf('f'));
+		await settled();
+		for (const [i, wait] of [10_000, 30_000, 60_000, 60_000].entries()) {
+			t.outbox.saveAnswer(answerOf(`late-${i}`));
+			await t.pass(wait - 1);
+			assert.equal(t.requests.length, i + 1);
+			await t.pass(1);
+			assert.equal(t.requests.length, i + 2);
+		}
+	}
+);
+
+await checkBox('a rejected answer is dropped', async () => {
+	const t = tab();
+	t.server = () => ({ saved: ['a'], rejected: [{ id: 'b', code: 'not_on_list' }] });
+	t.outbox.openOutbox('ana');
+	t.outbox.saveAnswer(answerOf('a'));
+	t.outbox.saveAnswer(answerOf('b'));
+	assert.equal(await t.outbox.flush(), true);
+	assert.equal(storedFor('ana'), null);
+});
+
+await checkBox('a reply that settles nothing is not sent again at once', async () => {
+	const t = tab();
+	t.server = () => ({ saved: [], rejected: [] });
+	t.outbox.openOutbox('ana');
+	t.outbox.saveAnswer(answerOf('a'));
+	assert.equal(await t.outbox.flush(), false);
+	assert.equal(t.requests.length, 1);
+});
+
+await checkBox('a finish waits for the answers before it, 50 at a time', async () => {
+	const t = tab();
+	storeBox('ana', {
+		answers: Array.from({ length: 51 }, (_, i) => answerOf(`a${i}`, i)),
+		finishes: [finishOf('early', 49), finishOf('last', 50)]
+	});
+	t.outbox.openOutbox('ana');
+	await settled();
+	assert.equal(t.requests.length, 2);
+	assert.equal(t.requests[0].batch.answers.length, 50);
+	assert.deepEqual(
+		t.requests.map((r) => r.batch.finishes.map((f) => f.id)),
+		[['early'], ['last']]
+	);
+});
+
+await checkBox('a batch refused as a whole loses only its bad item', async () => {
+	const t = tab();
+	t.server = (batch) =>
+		idsOf(batch).includes('bad') ? Promise.reject(apiError(422, 'validation')) : allSaved(batch);
+	storeBox('ana', {
+		answers: [answerOf('a'), answerOf('bad'), answerOf('c')],
+		finishes: [finishOf('f')]
+	});
+	t.outbox.openOutbox('ana');
+	assert.equal(await t.outbox.flush(), true);
+	assert.deepEqual(t.sentIds(), [['a', 'bad', 'c', 'f'], ['a'], ['bad'], ['c'], ['f']]);
+	assert.equal(storedFor('ana'), null);
+});
+
+for (const how of /** @type {const} */ (['blocked', 'full'])) {
+	await checkBox(`with storage ${how} answers are kept in memory and sent`, async () => {
+		const t = tab();
+		storage[how] = true;
+		t.server = () => Promise.reject(apiError(0));
+		t.outbox.openOutbox('ana');
+		t.outbox.saveAnswer(answerOf('a'));
+		t.outbox.saveAnswer(answerOf('b'));
+		assert.equal(await t.outbox.flush(), false);
+		assert.deepEqual(
+			t.outbox.waitingAnswers().map((a) => a.id),
+			['a', 'b']
+		);
+		t.server = allSaved;
+		assert.equal(await t.outbox.flush(), true);
+		assert.equal(t.outbox.isWaiting(), false);
+	});
+}
+
+await checkBox('storage that fills up half-way does not bring sent answers back', async () => {
+	const t = tab();
+	storeBox('ana', { answers: [answerOf('a')], finishes: [] });
+	storage.full = true;
+	t.outbox.openOutbox('ana');
+	t.outbox.saveAnswer(answerOf('b'));
+	assert.equal(await t.outbox.flush(), true);
+	assert.equal(await t.outbox.flush(), true);
+	assert.deepEqual(t.sentIds().flat().sort(), ['a', 'b']);
+});
+
+await checkBox('two tabs do not lose each other’s answers', async () => {
+	const [one, two] = [tab(), tab()];
+	one.outbox.openOutbox('ana');
+	two.outbox.openOutbox('ana');
+	one.outbox.saveAnswer(answerOf('one'));
+	two.outbox.saveAnswer(answerOf('two'));
+	assert.deepEqual(idsOf(/** @type {Batch} */ (storedFor('ana'))), ['one', 'two']);
+	// An answer the other tab saves while this one is sending stays.
+	one.server = (batch) => {
+		two.outbox.saveAnswer(answerOf('three'));
+		one.server = never;
+		return allSaved(batch);
+	};
+	void one.outbox.flush();
+	await settled();
+	assert.deepEqual(idsOf(/** @type {Batch} */ (storedFor('ana'))), ['three']);
+});
+
+await checkBox('another user’s answers are never sent', async () => {
+	const t = tab();
+	t.server = () => Promise.reject(apiError(0));
+	t.outbox.openOutbox('ana');
+	t.outbox.saveAnswer(answerOf('a'));
+	await t.outbox.flush();
+	t.server = allSaved;
+	t.outbox.openOutbox('ben');
+	t.outbox.saveAnswer(answerOf('b'));
+	assert.deepEqual(
+		t.outbox.waitingAnswers().map((a) => a.id),
+		['b']
+	);
+	await t.pass(60_000);
+	assert.deepEqual(
+		t.requests.slice(1).map((r) => [r.user, ...r.ids]),
+		[['ben', 'b']]
+	);
+	assert.deepEqual(idsOf(/** @type {Batch} */ (storedFor('ana'))), ['a']);
+});
+
+await checkBox('opening it twice for one user sends once', async () => {
+	const t = tab();
+	storeBox('ana', { answers: [answerOf('a')], finishes: [] });
+	t.outbox.openOutbox('ana');
+	t.outbox.openOutbox('ana');
+	await t.pass(60_000);
+	assert.deepEqual(t.sentIds(), [['a']]);
+});
+
+await checkBox('the same id is not added twice, waiting or sent', async () => {
+	const t = tab();
+	t.outbox.openOutbox('ana');
+	t.outbox.saveAnswer(answerOf('a'));
+	t.outbox.saveAnswer(answerOf('a'));
+	assert.equal(t.outbox.waitingAnswers().length, 1);
+	await t.outbox.flush();
+	t.outbox.saveAnswer(answerOf('a'));
+	assert.equal(t.outbox.isWaiting(), false);
+});
+
+await checkBox('settle stops waiting on time while the send goes on', async () => {
+	const t = tab();
+	/** @type {() => void} */
+	let reply = () => {};
+	t.server = (batch) => new Promise((resolve) => (reply = () => resolve(allSaved(batch))));
+	t.outbox.openOutbox('ana');
+	assert.equal(await t.outbox.settle(), true); // nothing waits
+	t.outbox.saveFinish(finishOf('f'));
+	const first = t.outbox.settle();
+	await t.pass(2000);
+	assert.equal(await first, false);
+	let sent = 0;
+	const stop = t.outbox.onSent(() => sent++);
+	const second = t.outbox.settle();
+	reply();
+	assert.equal(await second, true);
+	assert.equal(t.requests.length, 1);
+	assert.equal(sent, 1);
+	stop();
+	t.server = allSaved;
+	t.outbox.saveFinish(finishOf('g'));
+	await settled();
+	assert.equal(sent, 1);
+});
+
+await checkBox('a page that is closing sends with keepalive, also what follows', async () => {
+	const t = tab();
+	t.outbox.openOutbox('ana');
+	t.server = (batch) => {
+		if (t.requests.length === 1) {
+			t.outbox.saveAnswer(answerOf('b'));
+			void t.outbox.flush({ keepalive: true });
+		}
+		return allSaved(batch);
+	};
+	t.outbox.saveFinish(finishOf('f'));
+	await settled();
+	assert.deepEqual(
+		t.requests.map((r) => r.keepalive),
+		[false, true]
+	);
+});
+
+await checkBox('a deleted account clears the queue; any other 404 does not', async () => {
+	const t = tab();
+	t.server = () => Promise.reject(apiError(404, 'not_found'));
+	t.outbox.openOutbox('ana');
+	t.outbox.saveFinish(finishOf('f'));
+	await settled();
+	assert.equal(t.outbox.isWaiting(), true);
+	t.server = () => Promise.reject(apiError(404, 'no_account'));
+	await t.pass(10_000);
+	assert.equal(storedFor('ana'), null);
+	t.outbox.saveAnswer(answerOf('a'));
+	await t.pass(60_000);
+	assert.equal(t.requests.length, 2);
+});
+
+await checkBox('a lost log-in is reported, and so is its return', async () => {
+	const t = tab();
+	/** @type {boolean[]} */
+	const told = [];
+	t.outbox.onLoggedOut((out) => told.push(out));
+	t.server = () => Promise.reject(apiError(401));
+	t.outbox.openOutbox('ana');
+	t.outbox.saveAnswer(answerOf('a'));
+	await t.outbox.flush();
+	await t.outbox.flush();
+	t.server = allSaved;
+	await t.outbox.flush();
+	assert.deepEqual(told, [false, true, false]);
+});
+
+await checkBox('unreadable storage counts as empty', () => {
+	const t = tab();
+	for (const bad of ['{', '[]', '{"v":2,"answers":[1]}', '{"v":1,"answers":[null,{"id":1}]}']) {
+		storage.map.set(learnKey('ana', 'outbox'), bad);
+		t.outbox.openOutbox('ana');
+		assert.equal(t.outbox.isWaiting(), false, bad);
+	}
+});
+
+// ---- Every page, and logging out ----
+
+const loaderFor = (/** @type {ReturnType<typeof tab>} */ t) => {
+	const load = async () => {
+		load.count++;
+		return t.outbox;
+	};
+	load.count = 0;
+	return load;
+};
+
+await checkBox('a page opens the outbox only when something waits', async () => {
+	const t = tab();
+	const load = loaderFor(t);
+	wakeOutbox('ana', load);
+	assert.equal(load.count, 0);
+	storeBox('ben', { answers: [answerOf('b')], finishes: [] });
+	wakeOutbox('ana', load);
+	assert.equal(load.count, 0);
+	storeBox('ana', { answers: [answerOf('a')], finishes: [] });
+	wakeOutbox('ana', load);
+	wakeOutbox('ana', load);
+	await settled();
+	assert.deepEqual(t.sentIds(), [['a']]);
+	storeBox('ana', { answers: [answerOf('c')], finishes: [] });
+	wakeOutbox('ana', () => Promise.reject(new Error('offline')));
+	await settled();
+});
+
+await checkBox('logging out sends what waits, then clears it', async () => {
+	const t = tab();
+	storeBox('ana', { answers: [answerOf('a')], finishes: [] });
+	storage.map.set('oplan:exam:1', '{}');
+	t.server = (batch) => {
+		assert.ok(storedFor('ana'));
+		return allSaved(batch);
+	};
+	await endLearn('ana', true, loaderFor(t));
+	assert.deepEqual(t.sentIds(), [['a']]);
+	assert.deepEqual([...storage.map.keys()], ['oplan:exam:1']);
+});
+
+await checkBox('logging out clears even when the send or the file hangs, within 2 s', async () => {
+	const realTimeout = globalThis.setTimeout;
+	/** @type {number[]} */
+	const waits = [];
+	// Real time, a hundred times faster.
+	globalThis.setTimeout = /** @type {any} */ (
+		(/** @type {() => void} */ fn, /** @type {number} */ ms) => {
+			waits.push(ms);
+			return realTimeout(fn, ms / 100);
+		}
+	);
+	try {
+		const t = tab();
+		storeBox('ana', { answers: [answerOf('a')], finishes: [] });
+		/** @type {() => void} */
+		let reply = () => {};
+		t.server = (batch) => new Promise((resolve) => (reply = () => resolve(allSaved(batch))));
+		await endLearn('ana', true, loaderFor(t));
+		assert.equal(t.requests.length, 1);
+		assert.equal(storage.map.size, 0);
+		reply(); // too late: it must not bring anything back
+		await settled();
+		assert.equal(storage.map.size, 0);
+
+		storeBox('ana', { answers: [answerOf('a')], finishes: [] });
+		/** @type {(outbox: any) => void} */
+		let loaded = () => {};
+		const other = tab();
+		await endLearn('ana', true, () => new Promise((resolve) => (loaded = resolve)));
+		assert.equal(storage.map.size, 0);
+		loaded(other.outbox);
+		await settled();
+		assert.equal(other.requests.length, 0);
+		assert.ok(Math.max(...waits) <= 2000);
+	} finally {
+		globalThis.setTimeout = realTimeout;
+	}
+});
+
+await checkBox(
+	'it clears without sending when asked, with no user, and after a failure',
+	async () => {
+		for (const [user, send] of /** @type {[string | null, boolean][]} */ ([
+			[null, false],
+			[null, true],
+			['ana', false]
+		])) {
+			const t = tab();
+			storeBox('ana', { answers: [answerOf('a')], finishes: [] });
+			await endLearn(user, send, loaderFor(t));
+			assert.equal(t.requests.length, 0);
+			assert.equal(storage.map.size, 0);
+		}
+		storeBox('ana', { answers: [answerOf('a')], finishes: [] });
+		await endLearn('ana', true, () => Promise.reject(new Error('offline')));
+		assert.equal(storage.map.size, 0);
+		storage.blocked = true;
+		await endLearn('ana', true, loaderFor(tab()));
+	}
+);
+
+// ---- The place in a lesson ----
+
+await checkBox('a lesson opens where it was left, for a week', () => {
+	const order = ['s1', 's2', 's3'];
+	/** @type {import('../src/lib/learn/types.ts').LessonPlace} */
+	const place = {
+		v: 1,
+		savedAt: Date.now(),
+		order: ['s1', 's2', 's3', 's2'],
+		at: 3,
+		done: { 0: { value: 1, right: true }, 2: { value: [0, 1], right: false } }
+	};
+	const read = (/** @type {any} */ saved, steps = order) => {
+		writePlace('ana', lesson.id, saved);
+		return readPlace('ana', lesson.id, steps);
+	};
+	assert.deepEqual(read(place), place);
+	assert.equal(readPlace('ben', lesson.id, order), null);
+	assert.equal(read({ ...place, savedAt: Date.now() - 7 * 86_400_000 - 1000 }), null);
+	assert.equal(storage.map.size, 0); // the old one is removed too
+	assert.equal(read(place, ['s1', 's2']), null); // a step was taken out
+	assert.equal(read(place, [...order, 's4']), null); // a step was added
+	assert.equal(read({ ...place, at: 4 }), null);
+	assert.equal(read({ ...place, done: { 0: { value: {}, right: true } } }), null);
+	assert.equal(read({ ...place, done: { 9: { value: 1, right: true } } }), null);
+	assert.equal(read('nonsense'), null);
+	read(place);
+	clearPlace('ana', lesson.id);
+	assert.equal(readPlace('ana', lesson.id, order), null);
+	storage.blocked = true;
+	assert.equal(read(place), null);
 });
 
 console.log(`check-learn: ${count} checks pass`);
