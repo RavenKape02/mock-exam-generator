@@ -1,5 +1,6 @@
 <script lang="ts">
-	// One subject's topics, weakest first, each with its level, its lessons and a Quick 5.
+	// One subject's topics, the one to work on first at the top, each with its level, its lessons and a
+	// Quick 5.
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import type { LearnHome, LearnTopic, TopicState } from '#lib/api/learn.js';
@@ -13,6 +14,7 @@
 	import { topicName } from '#lib/data/topics.js';
 	import { lessonsFor } from '#lib/learn/lessons/index.js';
 	import { AVAILABLE } from '#lib/learn/lessons/load.js';
+	import { quickOf } from '#lib/learn/plan.js';
 	import type { SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
 	import { playHref } from './links.js';
@@ -46,7 +48,7 @@
 				...t,
 				name: topicName(home.level, t.subject, t.topic),
 				lessons: lessonsFor(AVAILABLE, home.level, t.subject, t.topic),
-				quick: Math.min(5, t.newLeft, home.usage.left)
+				quick: quickOf(t, home.usage)
 			}))
 	);
 
@@ -59,7 +61,7 @@
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- every href here is built with resolve() -->
-<Panel title="Topics, weakest first" titleId="{id}-title" class={className}>
+<Panel title="Topics to work on first" titleId="{id}-title" class={className}>
 	{#if subjects.length}
 		<!-- With large text the subjects scroll sideways in their own row, not the page. -->
 		<div class="-m-1 overflow-x-auto p-1">
@@ -97,13 +99,18 @@
 							{share(topic)}
 						</p>
 					</div>
-					{#if topic.quick > 0}
+					{#if topic.quick}
+						{@const { size, left } = topic.quick}
 						<Button
 							href={playHref(`quick=${home.level}/${topic.subject}/${topic.topic}`)}
 							variant="secondary"
 							class={cn(pill, 'px-4')}
 						>
-							Quick {topic.quick}<span class="sr-only">: {topic.name}</span>
+							{#if left < size}
+								Continue<span class="sr-only"> Quick {size}: {topic.name}</span>
+							{:else}
+								Quick {size}<span class="sr-only">: {topic.name}</span>
+							{/if}
 						</Button>
 					{/if}
 				</div>
@@ -132,7 +139,7 @@
 						{/each}
 					</ul>
 				{/if}
-				{#if !topic.newLeft && home.usage.left}
+				{#if !topic.newLeft && !topic.openSet && home.usage.left}
 					<p class="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
 						No new questions right now
 						<a

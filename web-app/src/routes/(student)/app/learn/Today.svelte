@@ -80,10 +80,16 @@
 				done
 			};
 		}
+		const { size, left } = task;
+		const started = left < size;
 		return {
-			title: `Quick ${task.count}${name ? `: ${name}` : ''}`,
-			note: done ? 'Finished today' : `${questions(task.count)} you have not seen yet`,
-			action: `Start Quick ${task.count}`,
+			title: `Quick ${size}${name ? `: ${name}` : ''}`,
+			note: done
+				? 'Finished today'
+				: started
+					? `${questions(left)} left`
+					: `${questions(size)} you have not seen yet`,
+			action: `${started ? 'Continue' : 'Start'} Quick ${size}`,
 			href: playHref(`quick=${home.level}/${task.subject}/${task.topic}`),
 			done
 		};

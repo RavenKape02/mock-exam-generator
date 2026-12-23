@@ -11,7 +11,14 @@
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import Segmented from '#lib/components/common/Segmented.svelte';
 	import { LEVELS, LEVEL_ORDER } from '#lib/data/levels.js';
-	import { isWaiting, onSent, openOutbox, settle } from '#lib/state/learn-outbox.js';
+	import {
+		KEEP_OPEN,
+		isWaiting,
+		onAtRisk,
+		onSent,
+		openOutbox,
+		settle
+	} from '#lib/state/learn-outbox.js';
 	import { studyLevel } from '#lib/state/level.svelte.js';
 	import type { ExamLevel, SubjectSlug } from '#lib/types.js';
 	import type { PageProps } from './$types';
@@ -35,6 +42,8 @@
 	let error = $state.raw<unknown>(null);
 	/** Some answers could not be sent yet */
 	let unsaved = $state(false);
+	/** and they are lost if this page closes */
+	let atRisk = $state(false);
 	let dateOpen = $state(false);
 	let dateFailed = $state(false);
 	/** The date form comes after the page: its fields weigh as much as the rest of Learn. */
@@ -109,6 +118,7 @@
 			if (!settling) void reload();
 		})
 	);
+	onMount(() => onAtRisk((now) => (atRisk = now)));
 
 	function onpageshow(event: PageTransitionEvent) {
 		if (event.persisted) void reload();
@@ -169,9 +179,9 @@
 
 	<!-- Always there, so a screen reader hears a line when it comes. -->
 	<div role="status">
-		{#if unsaved}
+		{#if unsaved || atRisk}
 			<p class="mx-1 mb-3.5 text-sm text-muted-foreground">
-				Your last answers will be saved when you're back online.
+				{atRisk ? KEEP_OPEN : "Your last answers will be saved when you're back online."}
 			</p>
 		{/if}
 		{#if dateFailed}

@@ -23,6 +23,14 @@ export interface LearnTopic {
 	rank: number;
 	/** Questions Quick 5 can still give */
 	newLeft: number;
+	/** The topic's half-done Quick 5 from today: it goes on uncharged, also with nothing new left */
+	openSet: QuickSize | null;
+}
+
+/** How many questions a Quick 5 has, up to 5, and how many are still to answer */
+export interface QuickSize {
+	size: number;
+	left: number;
 }
 
 /** Everything the Learn tab shows for one level. */
@@ -46,6 +54,8 @@ export interface LearnHome {
 		subject: SubjectSlug;
 		topic: string;
 		lessonId: string | null;
+		/** How many questions the Quick 5 had; null for a lesson */
+		size: number | null;
 	} | null;
 	/** Manila day (YYYY-MM-DD) */
 	examDate: string | null;

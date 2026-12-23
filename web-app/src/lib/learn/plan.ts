@@ -1,8 +1,8 @@
 // Today's plan on the Learn tab: up to three tasks, worked out from GET /api/learn.
 // Pure, and only type imports from #lib, so scripts/check-learn.mjs can run it with bun.
 
-import type { LearnHome } from '#lib/api/learn.js';
-import type { SubjectSlug } from '#lib/types.js';
+import type { LearnHome, LearnTopic, QuickSize } from '#lib/api/learn.js';
+import type { SubjectSlug, Usage } from '#lib/types.js';
 import { lessonsFor } from './lessons/index.js';
 import type { LessonId, LessonInfo } from './types.js';
 
@@ -10,10 +10,20 @@ export type PlanTask =
 	/** `count` is what is left, or once done, how many were reviewed today */
 	| { kind: 'review'; count: number; done: boolean }
 	| { kind: 'lesson'; lesson: LessonInfo; subject: SubjectSlug; topic: string; done: boolean }
-	| { kind: 'quick5'; count: number; subject: SubjectSlug; topic: string; done: boolean }
+	| (QuickSize & { kind: 'quick5'; subject: SubjectSlug; topic: string; done: boolean })
 	| { kind: 'mock'; openExamId: string | null; done: boolean };
 
 const QUICK_SIZE = 5;
+
+/** The Quick 5 a topic gives now: the half-done one from today, else a new one, if it has any. */
+export function quickOf(
+	{ openSet, newLeft }: Pick<LearnTopic, 'openSet' | 'newLeft'>,
+	usage: Usage
+): QuickSize | null {
+	if (openSet) return openSet;
+	const size = Math.min(QUICK_SIZE, newLeft, usage.left);
+	return size > 0 ? { size, left: size } : null;
+}
 
 function reviewTask({ review }: LearnHome): PlanTask | null {
 	if (review.left > 0) return { kind: 'review', count: review.left, done: false };
@@ -30,7 +40,8 @@ function topicTask(home: LearnHome, lessons: readonly LessonInfo[]): PlanTask | 
 	if (topicDone) {
 		const { subject, topic, lessonId } = topicDone;
 		if (lessonId === null) {
-			return { kind: 'quick5', count: QUICK_SIZE, subject, topic, done: true };
+			const size = topicDone.size ?? QUICK_SIZE;
+			return { kind: 'quick5', size, left: 0, subject, topic, done: true };
 		}
 		// A lesson can leave the app after someone finished it.
 		const lesson = lessons.find((l) => l.id === lessonId) ?? {
@@ -40,11 +51,12 @@ function topicTask(home: LearnHome, lessons: readonly LessonInfo[]): PlanTask | 
 		return { kind: 'lesson', lesson, subject, topic, done: true };
 	}
 	const finished = new Set(home.finishedLessons);
-	for (const { subject, topic, newLeft } of home.topics.toSorted((a, b) => a.rank - b.rank)) {
+	for (const weak of home.topics.toSorted((a, b) => a.rank - b.rank)) {
+		const { subject, topic } = weak;
 		const lesson = lessonsFor(lessons, home.level, subject, topic).find((l) => !finished.has(l.id));
 		if (lesson) return { kind: 'lesson', lesson, subject, topic, done: false };
-		const count = Math.min(QUICK_SIZE, newLeft, usage.left);
-		if (count > 0) return { kind: 'quick5', count, subject, topic, done: false };
+		const quick = quickOf(weak, usage);
+		if (quick) return { kind: 'quick5', ...quick, subject, topic, done: false };
 	}
 	return null;
 }
