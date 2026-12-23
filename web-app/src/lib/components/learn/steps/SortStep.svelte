@@ -53,6 +53,7 @@
 
 	function stopGliding(el: HTMLElement) {
 		for (const run of el.getAnimations()) if (run.id === MOVE) run.cancel();
+		el.style.zIndex = '';
 	}
 
 	/** Plays the way from `before` to where everything is now. `lead` is the item being placed. */
@@ -70,20 +71,16 @@
 			const leads = el.dataset.move === `item-${lead}`;
 			const [x, y] = [from.x - to.x, from.y - to.y + (leads ? 0 : shift)];
 			if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5) continue;
-			// Above the others on its way
-			const zIndex = leads ? 30 : 0;
-			el.animate(
-				[
-					{ translate: `${x}px ${y}px`, zIndex },
-					{ translate: '0 0', zIndex }
-				],
-				{
-					id: MOVE,
-					duration: 180,
-					// --ease-drop for the item, --ease-out-quick for what makes room
-					easing: leads ? 'cubic-bezier(0.34, 1.3, 0.64, 1)' : 'cubic-bezier(0.16, 1, 0.3, 1)'
-				}
-			);
+			const run = el.animate([{ translate: `${x}px ${y}px` }, { translate: '0 0' }], {
+				id: MOVE,
+				duration: 180,
+				// --ease-drop for the item, --ease-out-quick for what makes room
+				easing: leads ? 'cubic-bezier(0.34, 1.3, 0.64, 1)' : 'cubic-bezier(0.16, 1, 0.3, 1)'
+			});
+			if (!leads) continue;
+			// Above the others on its way. Not a keyframe: that would keep the move off the compositor.
+			el.style.zIndex = '30';
+			run.onfinish = () => (el.style.zIndex = '');
 		}
 	}
 
