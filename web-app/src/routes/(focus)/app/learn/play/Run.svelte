@@ -11,8 +11,7 @@
 		getReview,
 		startQuick5,
 		type LearnAnswer,
-		type LearnHome,
-		type QuickSet
+		type LearnHome
 	} from '#lib/api/learn.js';
 	import { getClerk } from '#lib/auth/clerk.js';
 	import { sendToLogin } from '#lib/auth/login.js';
@@ -131,11 +130,21 @@
 		return { kind: 'playing', run: { kind: 'lesson', title, steps, lessonId: id, place } };
 	}
 
+	/**
+	 * A list of questions, with the answers it may not know of yet. Those are read before the request
+	 * too: one that gets in while the list is on its way is no longer waiting when the list arrives.
+	 */
+	async function withWaiting<T>(ask: () => Promise<T>): Promise<[T, LearnAnswer[]]> {
+		const sending = waitingAnswers();
+		const list = await ask();
+		return [list, [...sending, ...waitingAnswers()]];
+	}
+
 	async function loadReview({ level }: RunRequest): Promise<View> {
 		// What was just answered must be in first, or it would be asked again.
 		await settle();
-		const review = await getReview(level);
-		const waiting = waitingFor(waitingAnswers(), { kind: 'review' });
+		const [review, answers] = await withWaiting(() => getReview(level));
+		const waiting = waitingFor(answers, { kind: 'review' });
 		const { steps, before } = bankRun({ ...review, level, waiting });
 		if (!steps.length && !before.asked) return { kind: 'nothing' };
 		return { kind: 'playing', run: { kind: 'review', title, steps, before } };
@@ -151,8 +160,9 @@
 			await keepSet(quick, id);
 		}
 		const ask = async () => {
-			const set = await startQuick5({ id, level, subject, topic });
-			return { set, ...bankRunOf(set, level) };
+			const [set, answers] = await withWaiting(() => startQuick5({ id, level, subject, topic }));
+			const waiting = waitingFor(answers, { kind: 'quick5', setId: set.id });
+			return { set, ...bankRun({ ...set, level, waiting }) };
 		};
 		await settle();
 		let answer = await ask();
@@ -168,11 +178,6 @@
 		refreshMe().catch(() => {});
 		if (!steps.length && !before.asked) return { kind: 'nothing' };
 		return { kind: 'playing', run: { kind: 'quick5', title, steps, before, setId: set.id } };
-	}
-
-	function bankRunOf(set: QuickSet, level: RunRequest['level']) {
-		const waiting = waitingFor(waitingAnswers(), { kind: 'quick5', setId: set.id });
-		return bankRun({ ...set, level, waiting });
 	}
 
 	async function keepSet({ level, subject, topic }: RunRequest & { kind: 'quick5' }, id: string) {
