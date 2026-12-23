@@ -689,6 +689,14 @@ await check('the validator finds each mistake', () => {
 		['is not a stop', (l) => (stepOf(l, 's11').start = 0.05)],
 		['unknown scene', (l) => (stepOf(l, 's11').scene = 'rocket')],
 		['has no parameter "slope"', (l) => (stepOf(l, 's11').params = { slope: 1 })],
+		[
+			'leaves the 100 squares',
+			(l) => Object.assign(stepOf(l, 's11'), { scene: 'percent-grid', params: {}, max: 150 })
+		],
+		[
+			'pushes with less than 0',
+			(l) => Object.assign(stepOf(l, 's11'), { scene: 'force', params: { mass: 2 }, min: -5 })
+		],
 		['needs "mass"', (l) => (stepOf(l, 's11').scene = 'force')],
 		['uses \\log', (l) => (l.steps[0].body = ['$\\log x$'])],
 		['uses \\sqrt[ ]', (l) => (l.steps[0].body = ['$\\sqrt[3]{8}$'])],

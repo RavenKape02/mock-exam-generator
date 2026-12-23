@@ -214,6 +214,9 @@ function* sliderProblems(/** @type {SliderStep} */ step) {
 		yield 'its range is empty';
 		return;
 	}
+	// These pictures stop at their limits, so past them the slider would move and nothing change.
+	if (step.scene === 'percent-grid' && (min < 0 || max > 100)) yield 'leaves the 100 squares';
+	if (step.scene === 'force' && min < 0) yield 'pushes with less than 0';
 	const count = Math.floor((max - min) / by + 1e-9);
 	const values = Array.from({ length: count + 1 }, (_, i) => min + i * by);
 	// The browser moves a start that is between two stops to the nearest one.
