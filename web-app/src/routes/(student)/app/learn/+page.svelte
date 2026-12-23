@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The Learn tab: today's tasks, the study days and the exam date, then every topic of the chosen
 	// subject. See .impeccable/surfaces/web-app-src-routes-student-app-learn.md.
+	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -10,7 +11,7 @@
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import Segmented from '#lib/components/common/Segmented.svelte';
 	import { LEVELS, LEVEL_ORDER } from '#lib/data/levels.js';
-	import { openOutbox } from '#lib/state/learn-outbox.js';
+	import { isWaiting, onSent, openOutbox, settle } from '#lib/state/learn-outbox.js';
 	import { studyLevel } from '#lib/state/level.svelte.js';
 	import type { ExamLevel, SubjectSlug } from '#lib/types.js';
 	import type { PageProps } from './$types';
@@ -32,6 +33,8 @@
 	/** What the server last said, for each level opened on this visit */
 	let homes = $state.raw<Partial<Record<ExamLevel, LearnHome>>>({});
 	let error = $state.raw<unknown>(null);
+	/** Some answers could not be sent yet */
+	let unsaved = $state(false);
 	let dateOpen = $state(false);
 	let dateFailed = $state(false);
 	/** The date form comes after the page: its fields weigh as much as the rest of Learn. */
@@ -63,8 +66,10 @@
 		});
 	}
 
-	// ---- Loading: the first time, and "Try again" ----
+	// ---- Loading: the first time, "Try again", when the page is shown again, and after a send ----
 	let running: AbortController | undefined;
+	/** The reload that is waiting for answers to be sent, before it asks the server */
+	let settling: AbortController | null = null;
 
 	async function reload() {
 		running?.abort();
@@ -75,6 +80,14 @@
 			const clerk = await getClerk();
 			if (signal.aborted) return;
 			if (clerk.user) openOutbox(clerk.user.id);
+			// A task just finished is usually on its way: without it, today's list would be old.
+			if (isWaiting()) {
+				settling = mine;
+				await settle();
+				if (settling === mine) settling = null;
+				if (signal.aborted) return;
+			}
+			unsaved = isWaiting();
 			const next = await getLearnHome(level, signal);
 			const first = firstSubjects[next.level] ?? firstSubject(next);
 			firstSubjects = { ...firstSubjects, [next.level]: first };
@@ -90,6 +103,19 @@
 		void reload();
 		return () => running?.abort();
 	});
+
+	onMount(() =>
+		onSent(() => {
+			if (!settling) void reload();
+		})
+	);
+
+	function onpageshow(event: PageTransitionEvent) {
+		if (event.persisted) void reload();
+	}
+	function onvisibilitychange() {
+		if (document.visibilityState === 'visible') void reload();
+	}
 
 	// ---- Exam date -------------------------------------------------------------------------------
 	async function fetchDateForm() {
@@ -115,6 +141,8 @@
 	}
 </script>
 
+<svelte:window {onpageshow} />
+<svelte:document {onvisibilitychange} />
 <svelte:head>
 	<title>Learn · Oplan Aral</title>
 </svelte:head>
@@ -141,6 +169,11 @@
 
 	<!-- Always there, so a screen reader hears a line when it comes. -->
 	<div role="status">
+		{#if unsaved}
+			<p class="mx-1 mb-3.5 text-sm text-muted-foreground">
+				Your last answers will be saved when you're back online.
+			</p>
+		{/if}
 		{#if dateFailed}
 			<p class="mx-1 mb-3.5 text-sm text-muted-foreground">
 				The date form did not load. Check your connection, then try again.
