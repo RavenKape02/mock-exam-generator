@@ -28,9 +28,11 @@
 	style:--i={i}
 >
 	{#if title || action}
-		<div class="mb-3.5 flex min-h-8 items-center justify-between gap-2.5">
+		<div class="card-head">
 			{#if title}
-				<h2 id={titleId} class="text-sm font-semibold tracking-[-0.01em]">{title}</h2>
+				<h2 id={titleId} class="text-sm font-semibold tracking-[-0.01em]">
+					{title}
+				</h2>
 			{/if}
 			{#if action}
 				<div class="flex items-center gap-1.5">{@render action()}</div>

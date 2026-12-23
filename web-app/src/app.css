@@ -371,6 +371,11 @@
 		color: var(--foreground);
 	}
 
+	/* With large text on a small phone one long word can be wider than the screen. */
+	h1 {
+		overflow-wrap: anywhere;
+	}
+
 	input,
 	textarea {
 		caret-color: var(--brand);
@@ -444,6 +449,22 @@
 @layer components {
 	.card-surface {
 		@apply rounded-[var(--radius-card)] bg-card text-card-foreground shadow-card;
+	}
+
+	/* A card's title and its action. The action goes under the title only when there is no room beside
+	   it (large text). */
+	.card-head {
+		display: flex;
+		min-height: 2rem;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.625rem;
+		margin-bottom: 0.875rem;
+
+		> h2 {
+			flex: 1 1 5rem;
+		}
 	}
 
 	/* Staggered entrance: give children style="--i: n" (only the first ~6 stagger). */
@@ -554,6 +575,13 @@
 		--face: var(--danger-soft);
 		--edge: var(--danger);
 		--line: var(--danger);
+	}
+	/* Contrast themes take the border's own colour away, and with it the sign of what is chosen. */
+	@media (forced-colors: active) {
+		.key[data-on] > .key-face {
+			outline: 3px solid Highlight;
+			outline-offset: -3px;
+		}
 	}
 
 	.count {
