@@ -1,6 +1,7 @@
 // The step types of the lesson player. Each is its own file, so a lesson loads only the ones it uses.
 import type { Component } from 'svelte';
 import type { PlayStep, PlayType, SceneId, StepProps } from '#lib/learn/types.js';
+import type FinishScreen from '../Finish.svelte';
 import { loadScene } from '../scenes/load.js';
 
 export type StepComponent = Component<StepProps>;
@@ -37,6 +38,18 @@ export function loadedStep(type: PlayType): StepComponent {
 	return step;
 }
 
+let finish: typeof FinishScreen | undefined;
+
+/** The finish screen, at once. It comes with the steps, so the player's first download is smaller. */
+export function loadedFinish(): typeof FinishScreen {
+	if (!finish) throw new Error('The finish screen is not loaded: call preloadSteps first');
+	return finish;
+}
+
+async function loadFinish() {
+	finish = (await import('../Finish.svelte')).default;
+}
+
 /** The scene a step draws: a slider's own, or the one in its picture. */
 function sceneOf(step: PlayStep): SceneId | null {
 	if (step.type === 'slider') return step.scene;
@@ -45,11 +58,11 @@ function sceneOf(step: PlayStep): SceneId | null {
 }
 
 /**
- * Load everything the run draws with, so no step can open empty once the signal is gone. Rejects
+ * Load everything the run draws with, the finish screen too, so nothing can open empty once the signal is gone. Rejects
  * when one file does not load.
  */
 export async function preloadSteps(steps: PlayStep[]): Promise<void> {
 	const types = new Set(steps.map((step) => step.type));
 	const scenes = new Set(steps.map(sceneOf).filter((id) => id !== null));
-	await Promise.all([...[...types].map(loadStep), ...[...scenes].map(loadScene)]);
+	await Promise.all([...[...types].map(loadStep), ...[...scenes].map(loadScene), loadFinish()]);
 }

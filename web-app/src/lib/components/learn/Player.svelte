@@ -19,12 +19,11 @@
 	} from '#lib/learn/play.js';
 	import type { Grade, LessonPlace, PlayRun, PlayStep, StepValue } from '#lib/learn/types.js';
 	import { cn } from '#lib/utils.js';
-	import Finish from './Finish.svelte';
 	import AnswerPanel from './kit/AnswerPanel.svelte';
 	import HintButton from './kit/HintButton.svelte';
 	import PressButton from './kit/PressButton.svelte';
 	import StepProgress from './kit/StepProgress.svelte';
-	import { loadedStep } from './steps/load.js';
+	import { loadedFinish, loadedStep } from './steps/load.js';
 
 	interface Props {
 		/** Read once: the page renders a fresh player for another run. */
@@ -370,6 +369,7 @@
 			bind:height={panelHeight}
 		/>
 	{:else}
+		{@const Finish = loadedFinish()}
 		<Finish
 			{run}
 			right={before.right + results.filter(Boolean).length}
