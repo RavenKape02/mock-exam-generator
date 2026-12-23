@@ -93,15 +93,15 @@ export default {
 					},
 					{
 						line: [
-							[52, 40],
-							[98, 40]
+							[49.5, 47],
+							[98, 47]
 						],
 						dashed: true,
 						soft: true
 					},
 					{ label: 'volcano', at: [31, 15] },
-					{ label: 'sea', at: [90, 33], soft: true },
-					{ label: 'trench', at: [60, 31] }
+					{ label: 'sea', at: [90, 39], soft: true },
+					{ label: 'trench', at: [62, 39] }
 				]
 			},
 			body: [
