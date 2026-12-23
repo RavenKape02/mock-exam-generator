@@ -16,15 +16,17 @@ import {
 	isReady,
 	plainText,
 	revealCount,
+	reviewToday,
 	startShown,
 	waitingFor
 } from '../src/lib/learn/play.ts';
 import { LESSONS as PLANNED } from '../src/lib/learn/lessons/index.ts';
-import { planToday, streakAfterFinish } from '../src/lib/learn/plan.ts';
+import { planToday, quickOf, streakAfterFinish } from '../src/lib/learn/plan.ts';
 import { clearPlace, readPlace, writePlace } from '../src/lib/state/learn-place.ts';
 import { createOutbox } from '../src/lib/state/learn-queue.ts';
-import { endLearn, wakeOutbox } from '../src/lib/state/learn-session.ts';
+import { endLearn, settleLearn, wakeOutbox } from '../src/lib/state/learn-session.ts';
 import { learnKey, readJson, removeKey, writeJson } from '../src/lib/state/learn-storage.ts';
+import { sweepLearnStorage } from '../src/lib/state/learn-sweep.ts';
 import { blindLesson, checkLesson, compareAnswers } from './check-lessons.mjs';
 
 /** @typedef {import('../src/lib/learn/types.ts').Lesson} Lesson */
@@ -467,6 +469,32 @@ await check('only answers of this review or this set are waiting for it', () => 
 	assert.deepEqual(ids(waitingFor(waiting, { kind: 'quick5', setId: 'set-1' })), ['q2']);
 });
 
+await check('an answer from an earlier day does not stand for today’s', () => {
+	const at = { early: '2026-12-22T15:00:00.000Z', today: '2026-12-23T02:00:00.000Z' };
+	/** @returns {import('../src/lib/api/learn.ts').LearnAnswer} */
+	const review = (/** @type {string} */ q, /** @type {string} */ chosen, when = at.early) => ({
+		kind: 'review',
+		id: `${q}-${when}`,
+		questionId: q,
+		chosen,
+		at: when
+	});
+	const { questions, given } = reviewToday(
+		three,
+		[review('q1', 'A'), review('q2', 'B'), review('q3', 'A'), review('q3', 'B', at.today)],
+		(when) => when === at.today
+	);
+	// q1 was wrong yesterday, so it is due again; q2 was right; q3 was wrong, and answered today.
+	assert.deepEqual(
+		questions.map((q) => q.id),
+		['q1', 'q3']
+	);
+	assert.deepEqual(
+		given.map((a) => a.id),
+		[`q3-${at.today}`]
+	);
+});
+
 await check('a step carries its passages once, its parents’ first', () => {
 	const run = bankRun({
 		questions: [
@@ -518,6 +546,7 @@ const topic = (/** @type {any} */ more) => ({
 	correct: 0,
 	rank: 0,
 	newLeft: 40,
+	openSet: null,
 	...more
 });
 /** @returns {LearnHome} */
@@ -560,7 +589,7 @@ await check('the weakest topic gives its next lesson, then Quick 5', () => {
 	assert.ok(next[0].kind === 'lesson');
 	assert.equal(next[0].lesson.id, algebraDone[1]);
 	assert.deepEqual(planToday(home({ mock: noMock, finishedLessons: algebraDone }), LESSONS), [
-		{ kind: 'quick5', count: 5, subject: 'math', topic: 'algebra', done: false }
+		{ kind: 'quick5', size: 5, left: 5, subject: 'math', topic: 'algebra', done: false }
 	]);
 });
 
@@ -578,7 +607,7 @@ await check('with no new questions the next topic is used', () => {
 	const everyLesson = LESSONS.map((l) => l.id);
 	const quick = planToday(home({ mock: noMock, topics, finishedLessons: everyLesson }), LESSONS);
 	assert.deepEqual(quick, [
-		{ kind: 'quick5', count: 3, subject: 'science', topic: 'biology', done: false }
+		{ kind: 'quick5', size: 3, left: 3, subject: 'science', topic: 'biology', done: false }
 	]);
 });
 
@@ -590,7 +619,24 @@ await check('with no limit left Quick 5 is never offered', () => {
 	assert.deepEqual(all, []);
 	const two = planToday(home({ mock: noMock, usage: { ...usage, left: 2 } }), []);
 	assert.ok(two[0].kind === 'quick5');
-	assert.equal(two[0].count, 2);
+	assert.equal(two[0].size, 2);
+});
+
+await check('a half-done Quick 5 is offered with nothing new or no limit left', () => {
+	const openSet = { size: 5, left: 3 };
+	const usage = { usedToday: 1200, dailyLimit: 1200, left: 0, resetsAt: '' };
+	for (const more of [
+		{ topics: [topic({ newLeft: 0, openSet })] },
+		{ topics: [topic({ openSet })], usage }
+	]) {
+		assert.deepEqual(planToday(home({ mock: noMock, ...more }), []), [
+			{ kind: 'quick5', size: 5, left: 3, subject: 'math', topic: 'algebra', done: false }
+		]);
+	}
+	const { usage: today } = home();
+	assert.deepEqual(quickOf({ newLeft: 40, openSet: null }, today), { size: 5, left: 5 });
+	assert.equal(quickOf({ newLeft: 0, openSet: null }, today), null);
+	assert.equal(quickOf({ newLeft: 40, openSet: null }, usage), null);
 });
 
 await check('the finished topic task stays, marked done', () => {
@@ -599,7 +645,8 @@ await check('the finished topic task stays, marked done', () => {
 		kind: 'lesson',
 		subject: 'science',
 		topic: 'biology',
-		lessonId: 'college/science/biology/1-cells'
+		lessonId: 'college/science/biology/1-cells',
+		size: null
 	};
 	assert.deepEqual(planToday(home({ mock: noMock, topicDone: byLesson }), LESSONS), [
 		{ kind: 'lesson', lesson: LESSONS[2], subject: 'science', topic: 'biology', done: true }
@@ -610,11 +657,17 @@ await check('the finished topic task stays, marked done', () => {
 		planToday(
 			home({
 				mock: noMock,
-				topicDone: { kind: 'quick5', subject: 'math', topic: 'algebra', lessonId: null }
+				topicDone: {
+					kind: 'quick5',
+					subject: 'math',
+					topic: 'algebra',
+					lessonId: null,
+					size: 3
+				}
 			}),
 			LESSONS
 		),
-		[{ kind: 'quick5', count: 5, subject: 'math', topic: 'algebra', done: true }]
+		[{ kind: 'quick5', size: 3, left: 0, subject: 'math', topic: 'algebra', done: true }]
 	);
 });
 
@@ -894,13 +947,6 @@ const storage = {
 	use() {
 		if (this.blocked) throw new Error('blocked');
 	},
-	get length() {
-		this.use();
-		return this.map.size;
-	},
-	key(/** @type {number} */ i) {
-		return [...this.map.keys()][i] ?? null;
-	},
 	getItem(/** @type {string} */ key) {
 		this.use();
 		return this.map.get(key) ?? null;
@@ -915,7 +961,12 @@ const storage = {
 		this.map.delete(key);
 	}
 };
-Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true });
+// As in a browser, its own properties are what it stores.
+const asInBrowser = new Proxy(storage, {
+	ownKeys: () => (storage.use(), [...storage.map.keys()]),
+	getOwnPropertyDescriptor: () => ({ enumerable: true, configurable: true, value: '' })
+});
+Object.defineProperty(globalThis, 'localStorage', { value: asInBrowser, configurable: true });
 
 /** @typedef {import('../src/lib/state/learn-queue.ts').Batch} Batch */
 /** @typedef {import('../src/lib/api/learn.ts').SyncResult} SyncResult */
@@ -1142,6 +1193,46 @@ await checkBox('two tabs do not lose each other’s answers', async () => {
 	assert.deepEqual(idsOf(/** @type {Batch} */ (storedFor('ana'))), ['three']);
 });
 
+await checkBox('an answer another tab writes over is still sent', async () => {
+	const [one, two] = [tab(), tab()];
+	one.outbox.openOutbox('ana');
+	two.outbox.openOutbox('ana');
+	one.outbox.saveAnswer(answerOf('one'));
+	// Both read the empty box at the same moment, and the second one to write wins.
+	storage.reset();
+	two.outbox.saveAnswer(answerOf('two'));
+	assert.deepEqual(idsOf(/** @type {Batch} */ (storedFor('ana'))), ['two']);
+	await one.pass(1500);
+	await two.pass(1500);
+	assert.deepEqual(one.sentIds().flat().sort(), ['one', 'two']);
+	assert.equal(storedFor('ana'), null);
+});
+
+await checkBox('answers that only this page holds are reported once sending fails', async () => {
+	const t = tab();
+	/** @type {boolean[]} */
+	const told = [];
+	t.outbox.onAtRisk((risk) => told.push(risk));
+	t.outbox.openOutbox('ana');
+	t.server = () => Promise.reject(apiError(0));
+	t.outbox.saveAnswer(answerOf('a'));
+	await t.outbox.flush();
+	assert.deepEqual(told, [false]); // stored, so nothing is lost
+	storage.full = true;
+	t.outbox.saveAnswer(answerOf('b'));
+	assert.deepEqual(told, [false, true]);
+	t.server = allSaved;
+	assert.equal(await t.outbox.flush(), true);
+	assert.deepEqual(told, [false, true, false]);
+	// While sending works, a full device is no reason to worry the student.
+	t.outbox.saveAnswer(answerOf('c'));
+	assert.deepEqual(told, [false, true, false]);
+	t.server = () => Promise.reject(apiError(0));
+	await t.outbox.flush();
+	t.outbox.closeOutbox();
+	assert.deepEqual(told, [false, true, false, true, false]);
+});
+
 await checkBox('another user’s answers are never sent', async () => {
 	const t = tab();
 	t.server = () => Promise.reject(apiError(0));
@@ -1327,75 +1418,122 @@ await checkBox('logging out sends what waits, then clears it', async () => {
 	const t = tab();
 	storeBox('ana', { answers: [answerOf('a')], finishes: [] });
 	storage.map.set('oplan:exam:1', '{}');
-	t.server = (batch) => {
-		assert.ok(storedFor('ana'));
-		return allSaved(batch);
-	};
-	await endLearn('ana', true, loaderFor(t));
+	writePlace('ana', lesson.id, /** @type {any} */ ({ v: 1, savedAt: Date.now() }));
+	assert.equal(await settleLearn('ana', loaderFor(t)), true);
 	assert.deepEqual(t.sentIds(), [['a']]);
+	await endLearn('ana', loaderFor(t));
 	assert.deepEqual([...storage.map.keys()], ['oplan:exam:1']);
 });
 
-await checkBox('logging out clears even when the send or the file hangs, within 2 s', async () => {
-	const realTimeout = globalThis.setTimeout;
-	/** @type {number[]} */
-	const waits = [];
-	// Real time, a hundred times faster.
-	globalThis.setTimeout = /** @type {any} */ (
-		(/** @type {() => void} */ fn, /** @type {number} */ ms) => {
-			waits.push(ms);
-			return realTimeout(fn, ms / 100);
-		}
-	);
-	try {
-		const t = tab();
-		storeBox('ana', { answers: [answerOf('a')], finishes: [] });
-		/** @type {() => void} */
-		let reply = () => {};
-		t.server = (batch) => new Promise((resolve) => (reply = () => resolve(allSaved(batch))));
-		await endLearn('ana', true, loaderFor(t));
-		assert.equal(t.requests.length, 1);
-		assert.equal(storage.map.size, 0);
-		reply(); // too late: it must not bring anything back
-		await settled();
-		assert.equal(storage.map.size, 0);
-
-		storeBox('ana', { answers: [answerOf('a')], finishes: [] });
-		/** @type {(outbox: any) => void} */
-		let loaded = () => {};
-		const other = tab();
-		await endLearn('ana', true, () => new Promise((resolve) => (loaded = resolve)));
-		assert.equal(storage.map.size, 0);
-		loaded(other.outbox);
-		await settled();
-		assert.equal(other.requests.length, 0);
-		assert.ok(Math.max(...waits) <= 2000);
-	} finally {
-		globalThis.setTimeout = realTimeout;
-	}
+await checkBox('it says when answers would be lost, and keeps them until told', async () => {
+	const t = tab();
+	storeBox('ana', { answers: [answerOf('a')], finishes: [] });
+	t.server = () => Promise.reject(apiError(500));
+	assert.equal(await settleLearn('ana', loaderFor(t)), false);
+	assert.deepEqual(idsOf(/** @type {Batch} */ (storedFor('ana'))), ['a']);
+	// Also when the outbox itself can't be fetched
+	const offline = () => Promise.reject(new Error('offline'));
+	assert.equal(await settleLearn('ana', offline), false);
+	await endLearn('ana', offline);
+	assert.equal(storage.map.size, 0);
+	assert.equal(await settleLearn('ana', offline), true);
+	// and when only the page still holds them
+	const full = tab();
+	storage.full = true;
+	full.server = () => Promise.reject(apiError(0));
+	full.outbox.openOutbox('ana');
+	full.outbox.saveAnswer(answerOf('b'));
+	assert.equal(await settleLearn('ana', loaderFor(full)), false);
+	storage.blocked = true;
+	await endLearn('ana', loaderFor(full));
+	assert.equal(full.outbox.isWaiting(), false);
 });
 
 await checkBox(
-	'it clears without sending when asked, with no user, and after a failure',
+	'logging out never waits longer than 2 s for a send or a file that hangs',
 	async () => {
-		for (const [user, send] of /** @type {[string | null, boolean][]} */ ([
-			[null, false],
-			[null, true],
-			['ana', false]
-		])) {
+		const realTimeout = globalThis.setTimeout;
+		/** @type {number[]} */
+		const waits = [];
+		// Real time, a hundred times faster.
+		globalThis.setTimeout = /** @type {any} */ (
+			(/** @type {() => void} */ fn, /** @type {number} */ ms) => {
+				waits.push(ms);
+				return realTimeout(fn, ms / 100);
+			}
+		);
+		try {
 			const t = tab();
 			storeBox('ana', { answers: [answerOf('a')], finishes: [] });
-			await endLearn(user, send, loaderFor(t));
-			assert.equal(t.requests.length, 0);
+			/** @type {() => void} */
+			let reply = () => {};
+			t.server = (batch) => new Promise((resolve) => (reply = () => resolve(allSaved(batch))));
+			assert.equal(await settleLearn('ana', loaderFor(t)), false);
+			assert.equal(t.requests.length, 1);
+			await endLearn('ana', loaderFor(t));
 			assert.equal(storage.map.size, 0);
+			reply(); // too late: it must not bring anything back
+			await settled();
+			assert.equal(storage.map.size, 0);
+
+			storeBox('ana', { answers: [answerOf('a')], finishes: [] });
+			/** @type {(outbox: any) => void} */
+			let loaded = () => {};
+			const other = tab();
+			const hangs = () => new Promise((resolve) => (loaded = resolve));
+			assert.equal(await settleLearn('ana', /** @type {any} */ (hangs)), false);
+			loaded(other.outbox);
+			await settled();
+			assert.equal(other.requests.length, 0);
+			assert.ok(Math.max(...waits) <= 2000);
+		} finally {
+			globalThis.setTimeout = realTimeout;
 		}
-		storeBox('ana', { answers: [answerOf('a')], finishes: [] });
-		await endLearn('ana', true, () => Promise.reject(new Error('offline')));
-		assert.equal(storage.map.size, 0);
-		storage.blocked = true;
-		await endLearn('ana', true, loaderFor(tab()));
 	}
 );
+
+await checkBox('another student’s answers and places stay on a shared phone', async () => {
+	const t = tab();
+	storeBox('ana', { answers: [answerOf('a')], finishes: [] });
+	storeBox('ben', { answers: [answerOf('b')], finishes: [] });
+	await settleLearn('ben', loaderFor(t));
+	await endLearn('ben', loaderFor(t));
+	assert.deepEqual([...storage.map.keys()], [learnKey('ana', 'outbox')]);
+});
+
+await checkBox('what is over a week old goes, but never the student’s own answers', () => {
+	const daysAgo = (/** @type {number} */ days) => Date.now() - days * 86_400_000;
+	const answerAt = (/** @type {number} */ days) => ({
+		...answerOf('x'),
+		at: new Date(daysAgo(days)).toISOString()
+	});
+	const place = (/** @type {number} */ days) =>
+		/** @type {any} */ ({ v: 1, savedAt: daysAgo(days) });
+	storeBox('ana', { answers: [answerAt(9)], finishes: [] });
+	writePlace('ana', lesson.id, place(8));
+	storeBox('ben', { answers: [answerAt(9), answerAt(8)], finishes: [] });
+	storeBox('cora', {
+		answers: [answerAt(9)],
+		finishes: [{ ...finishOf('f'), at: new Date(daysAgo(6)).toISOString() }]
+	});
+	storeBox('dan', { answers: [answerAt(9), answerAt(6)], finishes: [] });
+	writePlace('dan', lesson.id, place(6));
+	storage.map.set(learnKey('eve', 'outbox'), '{');
+	storage.map.set('oplan-theme', 'dark');
+	sweepLearnStorage('ana');
+	assert.deepEqual(
+		[...storage.map.keys()].sort(),
+		[
+			learnKey('ana', 'outbox'),
+			learnKey('cora', 'outbox'),
+			learnKey('dan', 'outbox'),
+			learnKey('dan', `place:${lesson.id}`),
+			'oplan-theme'
+		].sort()
+	);
+	storage.blocked = true;
+	sweepLearnStorage('ana');
+});
 
 // ---- The place in a lesson ----
 
