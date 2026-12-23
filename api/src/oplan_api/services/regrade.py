@@ -11,6 +11,9 @@ The tallies (``exam_subject_scores``, ``exam_topic_results``) move by the
 change, and only exist for done exams, so in-progress rows (a practice Check)
 change no score. ``exams.regraded_at`` is stamped only on done exams: an exam
 in progress may be locked by its own submit, which waits on this question.
+
+Learn keeps answers of its own and a review list; both follow the fix too, after
+the exams (``services/learn/regrade.py``). They are not part of ``RegradeResult``.
 """
 
 from __future__ import annotations
@@ -23,6 +26,7 @@ from datetime import datetime
 from sqlalchemy import Connection, and_, bindparam, case, exists, select, update
 
 from oplan_api.models import Answer, Exam, ExamItem, ExamSubjectScore, ExamTopicResult
+from oplan_api.services.learn.regrade import apply_learn_regrade, learn_flips
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +47,8 @@ def regrade_question(
     deadlocking. In-progress exams are never locked: their own submit may hold
     them while it waits for this question.
     """
+    # Read first: a flip compares the new key with how each answer is marked now.
+    flips = learn_flips(conn, question_id, new_key)
     rows = conn.execute(
         select(
             Answer.exam_id,
@@ -64,6 +70,7 @@ def regrade_question(
         .order_by(Answer.exam_id, Answer.position)
     ).all()
     if not rows:
+        apply_learn_regrade(conn, question_id, new_key, flips, now)
         return RegradeResult(answers=0, exams=0, score_changes=0)
 
     done = sorted({row.exam_id for row in rows if row.status == "done"})
@@ -148,6 +155,7 @@ def regrade_question(
             .where(Exam.id.in_(done), Exam.status == "done")
             .values(regraded_at=case((still_regraded, now), else_=None))
         )
+    apply_learn_regrade(conn, question_id, new_key, flips, now)
     return RegradeResult(
         answers=len(rows),
         exams=len({row.exam_id for row in rows}),
