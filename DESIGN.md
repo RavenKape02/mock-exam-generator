@@ -28,6 +28,17 @@ colors:
   subject-science: "#b7791f"
   subject-reading: "#3d74d9"
   subject-language: "#c8519f"
+  press: "#1a7a4f"
+  press-edge: "#0f4d32"
+  press-foreground: "#ffffff"
+  key-edge: "#cfd8d2"
+  track: "#d6ded9"
+  danger-edge: "#74150e"
+  board: "#16352b"
+  chalk: "#f1f5ee"
+  chalk-soft: "#bcd0c4"
+  chalk-line: "#2c5444"
+  chalk-axis: "#8fb0a0"
 typography:
   display:
     fontFamily: "Geist Variable, ui-sans-serif, system-ui, sans-serif"
@@ -169,6 +180,22 @@ components:
     textColor: "{colors.warning}"
     rounded: "{rounded.pill}"
     padding: "2px 8px"
+  press-button:
+    backgroundColor: "{colors.press}"
+    textColor: "{colors.press-foreground}"
+    height: "54px"
+  press-button-plain:
+    backgroundColor: "{colors.paper-white}"
+    textColor: "{colors.ink}"
+    height: "54px"
+  press-button-danger:
+    backgroundColor: "{colors.danger}"
+    textColor: "{colors.press-foreground}"
+    height: "54px"
+  learn-board:
+    backgroundColor: "{colors.board}"
+    textColor: "{colors.chalk}"
+    rounded: "{rounded.card}"
 ---
 
 # Design System: Oplan Aral
@@ -203,7 +230,7 @@ A cool green-grey classroom with one chalkboard green, one chalk yellow, ink for
 - **Chalkboard Wash** (`chalkboard-green-wash`) and **Chalkboard Glow** (`chalkboard-green-glow`): soft green fills. The wash sits behind score badges and the active phone tab; the glow is the text-selection colour and the light end of the score ring.
 
 ### Secondary
-- **Rail Green** (`rail-green`): the desktop icon rail and nothing else, plus tooltips that come out of it. **Rail Raised** (`rail-green-raised`) marks the Settings button when it is current. **Rail Chalk Text** (`rail-chalk-text`) is the colour of idle rail icons.
+- **Rail Green** (`rail-green`): the desktop icon rail and nothing else, plus tooltips that come out of it. The Learn chalkboard has the same shade in light mode but its own token (`board`). **Rail Raised** (`rail-green-raised`) marks the Settings button when it is current. **Rail Chalk Text** (`rail-chalk-text`) is the colour of idle rail icons.
 
 ### Tertiary
 - **Chalk Yellow** (`chalk-yellow`): the sliding indicator on the rail, the account avatar, and at most one marker stroke per screen (the dashboard puts it under today's "questions left" number at 40% strength). It is the same in light and dark mode.
@@ -220,8 +247,27 @@ A cool green-grey classroom with one chalkboard green, one chalk yellow, ink for
 - **Subjects**: Math uses Chalkboard Green, Science amber (`subject-science`), Reading blue (`subject-reading`), Language pink (`subject-language`). The high school level reuses them: English takes the reading blue and Abstract Reasoning the language pink (each level has four subjects, so no two on one screen share a colour). They appear as 8px dots before subject names, as bar fills, and as chart lines.
 - **States**: `success`, `warning`, `danger`, each with a pale `-wash` partner for backgrounds. Right answers are success green, wrong answers danger red, flags and "Weak" chips are warning amber.
 
+### Learn colours
+Used only in Learn, with a light and a dark value under one name.
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `press` | `#1a7a4f` | `#4cc28a` | main Learn button, progress, finish ring |
+| `press-edge` | `#0f4d32` | `#2a7c55` | the lower edge of that button |
+| `press-foreground` | `#ffffff` | `#0b1a13` | text on it, and on the wrong panel's button |
+| `key-edge` | `#cfd8d2` | `#36433d` | edge and border of plain buttons |
+| `track` | `#d6ded9` | `#29342f` | progress track, and a button that is off |
+| `danger-edge` | `#74150e` | `#a4463c` | edge of the wrong panel's button |
+| `board` | `#16352b` | `#0d211a` | the chalkboard |
+| `chalk` | `#f1f5ee` | same | writing on the board |
+| `chalk-soft` | `#bcd0c4` | same | small writing on the board |
+| `chalk-line` | `#2c5444` | same | grid lines on the board |
+| `chalk-axis` | `#8fb0a0` | same | axes on the board |
+
+Right and wrong use the app's `success` and `danger` with their washes.
+
 ### Named Rules
-**The One Chalk Mark Rule.** Chalk yellow appears only on the rail indicator, the avatar, and at most one highlight stroke per screen. If a second yellow highlight shows up on the same screen, remove one.
+**The One Chalk Mark Rule.** Chalk yellow appears only on the rail indicator, the avatar, and at most one highlight stroke per screen. In Learn that stroke is the newest tally mark. If a second yellow highlight shows up on the same screen, remove one.
 
 **The Subject Owns Its Colour Rule.** A subject's colour means that subject and nothing else. Never use the science amber for a warning or the reading blue for a link.
 
