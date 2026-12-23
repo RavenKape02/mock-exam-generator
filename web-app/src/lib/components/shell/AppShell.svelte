@@ -200,10 +200,11 @@
 						href={item.href}
 						class={cn(
 							'flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors duration-150',
-							// Six admin tabs: a 13px "Overview" is about 57px wide, more than a sixth of the bar
-							// below about 342px. Below 22rem (352px, a little room to spare) the labels drop to
-							// 11px; 360px and wider phones keep 13px.
-							items.length > 5 && 'max-[22rem]:text-[0.6875rem]',
+							// Five student tabs or six admin ones: a 13px "New exam" or "Overview" is about 57px
+							// wide, most of a fifth of a 320px bar and more than a sixth of it. Below 22rem
+							// (352px, a little room to spare) the labels drop to 11px; 360px and wider phones
+							// keep 13px.
+							items.length > 4 && 'max-[22rem]:text-[0.6875rem]',
 							i === active ? 'text-brand-strong' : 'text-muted-foreground'
 						)}
 						aria-current={i === active ? 'page' : undefined}
