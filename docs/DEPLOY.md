@@ -221,6 +221,7 @@ never pass through the dyno.
 - The landing page loads; a reload on `/app/...` stays on the page (SPA fallback).
 - Log in, start a short exam (Turnstile shows and passes), answer, submit, see results.
 - Figures load from `figures.oplanaral.tech`.
+- The Learn tab opens; finish one short lesson, go back to Learn, and it is marked as done.
 - `/api/docs` is a 404 (docs are off in production).
 - If `og-image.png` or a page's preview text changed: in Facebook's Sharing Debugger, check `/` and
   `/terms`, then press "Scrape again" (Facebook keeps old cards).
