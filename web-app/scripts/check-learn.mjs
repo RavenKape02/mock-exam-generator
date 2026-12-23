@@ -692,6 +692,11 @@ await check('the validator finds each mistake', () => {
 		['has no text "tale"', (l) => (stepOf(l, 's8').text = 'tale')],
 		['no step uses the text "extra"', (l) => (l.texts.extra = l.texts.story)],
 		['has a table', (l) => (l.steps[0].body = ['| a | b |\n| - | - |'])],
+		// One backslash instead of two
+		['"\\frac"', (l) => (l.steps[0].body = ['$\frac{1}{2}$'])],
+		['"\\times"', (l) => (stepOf(l, 's5').options = ['$3 \times 4$', '7'])],
+		['"\\neq"', (l) => (l.steps[0].body = ['$x \neq 3$'])],
+		['line break between two $', (l) => (l.steps[0].body = ['$x =\n3$'])],
 		['has a blank line', (l) => (l.steps[0].body = ['One.\n\nTwo.'])],
 		['exactly one of shapes', (l) => delete stepOf(l, 's9').frames[0].text],
 		['notes for 3 frames', (l) => stepOf(l, 's9').notes.pop()],

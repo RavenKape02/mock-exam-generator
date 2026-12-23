@@ -104,6 +104,13 @@ function* textProblems(/** @type {string} */ text) {
 	if ((text.match(/(?<!\\)\$/g)?.length ?? 0) % 2) yield 'has a $ without its pair';
 	if (/\n\s*\n/.test(text)) yield 'has a blank line: use one text for each paragraph';
 	if (TABLE.test(text)) yield 'has a table';
+	// Typed with one backslash, \frac, \times and \rightarrow start with a control character, and \neq
+	// with a line break. No backslash is left to find.
+	const control = /[^\P{Cc}\n]\w*/u.exec(text) ?? /\neq\b/.exec(text);
+	if (control) yield `has ${JSON.stringify(control[0])}: write commands with two backslashes`;
+	else if (text.split(/(?<!\\)\$/).some((part, i) => i % 2 && part.includes('\n'))) {
+		yield 'has a line break between two $';
+	}
 }
 
 const outside = (/** @type {number[]} */ ...values) =>
