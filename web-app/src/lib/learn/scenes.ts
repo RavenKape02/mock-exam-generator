@@ -302,12 +302,14 @@ function withUnit(value: number, unit: number | string | undefined): string {
 function levelText(value: number, params: SceneParams): string {
 	const input = String(params.input);
 	const output = String(params.output);
+	// The same the other way: "temperature" becomes "Temperature", but "pH" stays.
+	const first = input.replace(/^[a-z]+\b/, (word) => word[0].toUpperCase() + word.slice(1));
 	// Inside the sentence: "Current" becomes "current", but "pH" and "DNA" stay.
 	const inside = /^[A-Z]([a-z]|$)/.test(output)
 		? output[0].toLowerCase() + output.slice(1)
 		: output;
 	return (
-		`${input[0].toUpperCase()}${input.slice(1)} ${withUnit(value, params.inputUnit)}: ` +
+		`${first} ${withUnit(value, params.inputUnit)}: ` +
 		`${inside} ${withUnit(levelOutput(value, params), params.outputUnit)}`
 	);
 }

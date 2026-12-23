@@ -125,6 +125,20 @@ const SAYS = [
 		{ input: 'Acid', inputUnit: 'drops', output: 'pH', outputUnit: '', rule: 'direct', k: 2 },
 		'Acid 3 drops: pH 6'
 	],
+	[
+		'level',
+		7,
+		{
+			input: 'pH',
+			inputUnit: '',
+			output: 'Enzyme activity',
+			outputUnit: '%',
+			rule: 'peak',
+			k: 20,
+			peak: 7
+		},
+		'pH 7: enzyme activity 100%'
+	],
 	['balance', 4, { left: '2,3', right: 11 }, 'Left 11, right 11: balanced'],
 	['balance', 3, { left: '2,3', right: 11 }, 'Left 9, right 11: the right is heavier'],
 	['balance', 5, { left: '2,3', right: 11 }, 'Left 13, right 11: the left is heavier'],
