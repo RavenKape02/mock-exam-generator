@@ -176,11 +176,11 @@ export default {
 				{ text: 'Rectangle: 8 × 5 = 40', note: 'With the dashed part' },
 				{
 					text: 'Triangle: 20 cm^2',
-					note: '40 ÷ 2',
+					note: '40 ÷ 2, not 8 + 5',
 					ask: {
 						options: ['Triangle: 40 cm^2', 'Triangle: 13 cm^2', 'Triangle: 20 cm^2'],
 						answer: 2,
-						why: 'The dashed half is just as big, so the triangle is half of 40. This works for every triangle: width × height ÷ 2. 13 adds 8 and 5 in place of multiplying.'
+						why: 'The dashed half is just as big, so the triangle is half of 40. This works for every triangle: **base** × height ÷ 2. The base is the side it stands on.'
 					}
 				}
 			]
@@ -308,7 +308,7 @@ export default {
 					{ label: '40 cm', at: [87, 51] }
 				]
 			},
-			problem: 'Volume of the tank?',
+			problem: 'Volume of the tank?\nStart with the bottom layer.',
 			lines: [
 				{
 					text: '50 × 30 = 1,500',
