@@ -179,7 +179,7 @@ components:
 
 Oplan Aral looks like a quiet classroom: a pale green-grey wall, a dark chalkboard-green rail down the side, and white cards pinned to it. The one thing every student already knows, the paper answer sheet with its row of ovals, is the product's signature. Answers are shaded into ovals, scores fill bars, and progress grows in from the left. The layout, shapes and motion come from the owner's reference dashboard (`design/reference/PremiumDashboard.jsx`). The colour comes from the owner's "Pisara" palette, which replaced the reference's purple.
 
-The mood is calm and serious, never playful. Density is medium: a dashboard shows five or six cards at once, each with one job and a small heading. Colour is spent on meaning. Green is the brand and progress, each subject has its own colour, red and green mark wrong and right, and chalk yellow appears only once or twice on a screen. Everything else is ink on white.
+The mood is calm and serious. Exams, results and the rest of the app are never playful; the Learn tab and its lesson player may be a little, by the rules in the Learn section. Density is medium: a dashboard shows five or six cards at once, each with one job and a small heading. Colour is spent on meaning. Green is the brand and progress, each subject has its own colour, red and green mark wrong and right, and chalk yellow appears only once or twice on a screen. Everything else is ink on white.
 
 Depth is soft. Cards float on a long, faint shadow. Primary actions are black ink pills. Motion is short and springy, and it always explains a change: a bubble fills, a bar grows, an indicator slides to the new tab. With reduced motion turned on, all of it stops.
 
@@ -341,7 +341,7 @@ A scan on a white 19.6px-radius frame with a hairline, white in dark mode too, a
 - **Do** put content on white 22px cards with the card shadow, on the Classroom Ground.
 - **Do** colour data by subject: Math green, Science amber, Reading (and English) blue, Language (and Abstract Reasoning) pink.
 - **Do** use tabular figures for every score, count and timer.
-- **Do** animate only to explain a change: bubbles fill (100ms), bars grow (380ms), indicators slide (380ms spring), cards reveal with a 40ms stagger capped at six items. Respect reduced motion.
+- **Do** animate only to explain a change: bubbles fill (100ms), bars grow (380ms), indicators slide (380ms spring), cards reveal with a 40ms stagger capped at six items. Respect reduced motion. Learn has its own, shorter times (see Learn).
 - **Do** define every new colour for both light and dark under the same token name.
 - **Do** keep the Bloom and clay art rare: one piece per hero area at most.
 
@@ -351,4 +351,5 @@ A scan on a white 19.6px-radius frame with a hairline, white in dark mode too, a
 - **Don't** use the shadcn Button or Input at their default 32px height and 14px radius; size them up to the 44px pill and 44px field.
 - **Don't** add hard borders or coloured glows around cards.
 - **Don't** add fake proof: no testimonials, user counts, pass rates or partner logos, and no official UP, PSHS or DOST marks.
-- **Don't** make it look like a game: no badges for streaks, confetti, or cartoon mascots.
+- **Don't** make exams or the rest of the app look like a game: no press-down buttons, chalk marks or streaks outside Learn.
+- **Don't** use badges, points, hearts, confetti, sound, cartoon mascots or guilt messages anywhere, Learn included.
