@@ -1,7 +1,7 @@
 <script lang="ts">
 	// A trip at one speed: how far the jeepney gets in the time, on the road and on a graph of
 	// distance against time. A higher speed makes a steeper line.
-	import { numberOf, show, tidyStep, topOf } from '#lib/learn/scenes.js';
+	import { labelEvery, numberOf, show, tidyStep, topOf } from '#lib/learn/scenes.js';
 	import type { SceneParams } from '#lib/learn/types.js';
 
 	let { value, params }: { value: number; params: SceneParams } = $props();
@@ -15,6 +15,22 @@
 		const step = tidyStep(end / 5);
 		return Array.from({ length: Math.floor(end / step + 1e-9) }, (_, i) => (i + 1) * step);
 	};
+
+	/** The hours under the graph. When they do not all fit, the last one stays and others go. */
+	const times = $derived.by(() => {
+		const ticks = ticksOf(hours);
+		const all = ticks.map((n, i) => ({
+			n,
+			text: show(n) + (i === ticks.length - 1 ? ' h' : '')
+		}));
+		const gap = (75 * ticks[0]) / hours;
+		const every = labelEvery(
+			all.map(({ text }) => text),
+			gap,
+			7.5
+		);
+		return all.filter((_, i) => (all.length - 1 - i) % every === 0);
+	});
 
 	// The graph's corner is at 17, 85.
 	const x = (time: number) => 17 + (time / hours) * 75;
@@ -66,9 +82,7 @@
 			{#each ticksOf(top) as n (n)}<text x="14.5" y={y(n)}>{show(n)}</text>{/each}
 		</g>
 		<g text-anchor="middle">
-			{#each ticksOf(hours) as n, i (n)}
-				<text x={x(n)} y="93">{show(n)}{i === ticksOf(hours).length - 1 ? ' h' : ''}</text>
-			{/each}
+			{#each times as { n, text } (n)}<text x={x(n)} y="93">{text}</text>{/each}
 		</g>
 		<text x="17" y="28" text-anchor="middle">km</text>
 		<text x="17" y="93" text-anchor="middle">0</text>

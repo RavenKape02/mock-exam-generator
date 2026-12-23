@@ -54,6 +54,17 @@ export function wrapWords(text: string, room: number): string[] {
 	return lines;
 }
 
+/** About how wide a text is, for a font size of 1. A little too wide, so that labels never touch. */
+export const widthOf = (text: string) =>
+	Array.from(text).reduce(
+		(sum, sign) => sum + (/[ .,]/.test(sign) ? 0.3 : /\d/.test(sign) ? 0.62 : 0.56),
+		0
+	);
+
+/** Labels under an axis stand `gap` apart. Every label fits (1), or every second one, and so on. */
+export const labelEvery = (labels: string[], gap: number, size: number) =>
+	Math.max(1, Math.ceil((Math.max(0, ...labels.map(widthOf)) * size + 1.5) / gap));
+
 // ---- Lines and curves, in graph units with y up. The paper goes from −limit to limit ----
 
 /** Where y = slope · x + intercept enters and leaves the paper, or null when it misses it */

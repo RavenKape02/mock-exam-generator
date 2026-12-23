@@ -10,6 +10,7 @@ import {
 	SOLID,
 	angleKind,
 	balanceSides,
+	labelEvery,
 	levelOutput,
 	levelPart,
 	lineEnds,
@@ -298,6 +299,12 @@ assert.deepEqual([1, 0.375, 22, 30, 50, 120].map(tidyStep), [1, 0.5, 50, 50, 50,
 
 assert.deepEqual(wrapWords('Number of rabbits', 11), ['Number of', 'rabbits']);
 assert.deepEqual(wrapWords('Resistance', 11), ['Resistance']);
+
+// The hours of a trip under its graph, 75 wide: five short ones fit, "0.2" beside "0.25 h" does not.
+assert.equal(labelEvery(['1', '2', '3', '4', '5 h'], 15, 7.5), 1);
+assert.equal(labelEvery(['0.5', '1', '1.5', '2 h'], 18.75, 7.5), 1);
+assert.equal(labelEvery(['0.05', '0.1', '0.15', '0.2', '0.25 h'], 15, 7.5), 2);
+assert.equal(labelEvery([], 15, 7.5), 1);
 
 // ---- The Moon as seen from the Philippines: the lit part grows from the right ----
 
