@@ -22,12 +22,16 @@ const isTerm = (word: string) =>
 const canBreak = (word: string) =>
 	/^[^\p{L}\d]*(?:\p{L}|\d+)-\p{L}/u.test(word) || (/\)\(|\//.test(word) && isTerm(word));
 
+/** A measure, which stays with its number: "50 kg:", "9.8 m/s²." */
+const isUnit = (word: string) =>
+	/^(?:[km]?g|(?:[kcm]?m|m\/s)[23²³]?|km\/h|m?L|k?Wh?|[VANJ]|°C)[.,;:?!)]*$/.test(word);
 /** Two words with one space between them that belong to one formula, unless a comma or the end of a
     sentence is between them */
 const belong = (a: string, b: string) =>
 	(isSign(a) && isTerm(b)) ||
 	(isTerm(a) && isSign(b) && !/[.,;:?!]$/.test(a)) ||
-	(/\b(?:sin|cos|tan)$/.test(a) && isTerm(b));
+	(/\b(?:sin|cos|tan)$/.test(a) && isTerm(b)) ||
+	(/^\p{P}*[\d−][\d.,]*$/u.test(a) && /\d$/.test(a) && isUnit(b));
 
 /** Where each formula of the text starts and ends */
 function formulasIn(text: string): [start: number, end: number][] {

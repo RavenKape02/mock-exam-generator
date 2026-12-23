@@ -60,6 +60,12 @@ for (const [raw, expected] of [
 	['It crosses the x-axis twice.', 'It crosses the ‹x-axis› twice.'],
 	['the y-intercept, b', 'the ‹y-intercept,› b'],
 	['a 2-digit number', 'a ‹2-digit› number'],
+	// A number and its unit
+	['Small fish 50 kg: big fish 5 kg', 'Small fish ‹50 kg:› big fish ‹5 kg›'],
+	['It runs at 1.5 m/s, or 5.4 km/h.', 'It runs at ‹1.5 m/s,› or ‹5.4 km/h.›'],
+	['It has 24 cm^2, and 9.8 m/s^2 is g', 'It has ‹24 cm2,› and ‹9.8 m/s2› is g'],
+	['Pick 3 A students', 'Pick ‹3 A› students'],
+	['Buy 12 mangoes', 'Buy 12 mangoes'],
 	// A line break of the text stays one
 	['Line through\n(1, 3) and (4, 9)', 'Line through\n‹(1, 3)› and ‹(4, 9)›'],
 	['3x + 2y = 16\nx − y = 2', '‹3x + 2y = 16›\n‹x − y = 2›'],
