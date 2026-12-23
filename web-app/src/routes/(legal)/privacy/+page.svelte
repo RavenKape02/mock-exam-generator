@@ -228,8 +228,9 @@
 			<li>
 				<code>oplan:learn:</code> and your account code: your Learn answers that are still waiting to
 				be sent to our server, and your place in a lesson you have not finished. Answers are removed once
-				they are sent. Anything left is removed after seven days, when you log out from the account menu,
-				or when you delete your account there.
+				they are sent. Anything left is removed when you log out from the account menu, which asks first
+				if some answers are not sent yet, or when you delete your account there. What is more than seven
+				days old is sent or removed the next time someone opens the app there after logging in.
 			</li>
 			<li>
 				<code>oplan-admin</code>: only in the researcher's own browser, a mark that an admin account
