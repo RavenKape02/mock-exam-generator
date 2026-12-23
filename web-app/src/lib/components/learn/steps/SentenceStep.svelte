@@ -75,7 +75,8 @@
 								'has-focus-visible:outline-2 has-focus-visible:outline-ring forced-colors:has-focus-visible:outline-[CanvasText]',
 							!grade && 'cursor-pointer',
 							mark === 'right'
-								? 'bg-success-soft text-success underline decoration-2 underline-offset-[0.22em]'
+								? // A formula is a box of its own, which the line under the words would leave out.
+									'bg-success-soft text-success underline decoration-2 underline-offset-[0.22em] [&_.inline-block]:underline [&_.inline-block]:decoration-2'
 								: mark === 'wrong'
 									? 'bg-danger-soft text-danger'
 									: i === value
