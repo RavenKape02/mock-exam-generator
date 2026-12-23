@@ -12,28 +12,28 @@ export default {
 				draw: [
 					{
 						line: [
-							[6, 84],
-							[32, 84],
-							[32, 69]
+							[10, 29],
+							[44, 29],
+							[44, 9.4]
 						],
 						closed: true
 					},
-					{ right: [32, 84, -90] },
+					{ right: [44, 29, -90] },
 					{
 						line: [
-							[38, 84],
-							[90, 84],
-							[90, 54]
+							[10, 86],
+							[78, 86],
+							[78, 46.8]
 						],
 						closed: true
 					},
-					{ right: [90, 84, -90] },
-					{ label: '30°', at: [8, 93], soft: true },
-					{ label: '30°', at: [40, 93], soft: true },
-					{ label: '5', at: [37, 77] },
-					{ label: '10', at: [15, 69] },
-					{ label: '10', at: [97, 69] },
-					{ label: '20', at: [60, 61] }
+					{ right: [78, 86, -90] },
+					{ label: '30°', at: [14, 38], soft: true },
+					{ label: '30°', at: [14, 95], soft: true },
+					{ label: '5', at: [50, 19.5] },
+					{ label: '10', at: [22, 14] },
+					{ label: '10', at: [86, 67] },
+					{ label: '20', at: [38, 61] }
 				]
 			},
 			body: [
@@ -65,7 +65,7 @@ export default {
 				]
 			},
 			body: [
-				'Stand at the angle θ. The side across from you is the **opposite**. The side next to you is the **adjacent**. The longest side, across from the right angle, is the **hypotenuse**.',
+				'Stand at the angle θ. The side across from you is the **opposite**. The longest side, across from the right angle, is the **hypotenuse**. The other side next to you is the **adjacent**.',
 				'The word SOH-CAH-TOA holds all three: Sine is Opposite over Hypotenuse, Cosine is Adjacent over Hypotenuse, Tangent is Opposite over Adjacent.'
 			],
 			board: ['sin θ = opp / hyp', 'cos θ = adj / hyp', 'tan θ = opp / adj']
@@ -191,7 +191,7 @@ export default {
 					{ label: 'w', at: [35, 47] }
 				]
 			},
-			problem: 'sin 53° ≈ 0.8\ncos 53° ≈ 0.6',
+			problem: 'A wire holds a 6 m post.\nsin 53° ≈ 0.8\ncos 53° ≈ 0.6',
 			lines: [
 				{ text: '6 m is opposite, w is the hypotenuse', note: 'Name the sides from the angle' },
 				{
@@ -274,7 +274,11 @@ export default {
 					{ label: 'd', at: [57, 79] }
 				]
 			},
-			board: ['sin 22° ≈ 0.37', 'tan 22° ≈ 0.4'],
+			board: [
+				'From the top of a 40 m lighthouse, a boat is seen 22° below the level line.',
+				'sin 22° ≈ 0.37',
+				'tan 22° ≈ 0.4'
+			],
 			options: ['16 m', '15 m', '108 m', '100 m'],
 			answer: 3,
 			why: 'At the boat, 40 m is opposite and d is adjacent: 0.4 = 40/d, so d = 40 ÷ 0.4 = 100. 16 m multiplies in place of dividing, and 108 m is the slanted line.'
