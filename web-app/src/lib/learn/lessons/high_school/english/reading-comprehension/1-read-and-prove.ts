@@ -97,7 +97,7 @@ export default {
 			id: 'how-he-got-better',
 			type: 'question',
 			title: 'Why did Dario play better?',
-			hint: 'What did he do from Monday to Wednesday? Why does he hold up the sticks at the end?',
+			hint: 'What did he do beside Mila’s bed from Monday to Wednesday?',
 			text: 'drum',
 			options: [
 				'His teacher gave him extra lessons',
@@ -136,8 +136,8 @@ export default {
 		{
 			id: 'tap-water-gone',
 			type: 'sentence',
-			title: 'Tap where the water goes',
-			hint: 'The question is about the water, not the salt. What makes it slowly disappear?',
+			title: 'Tap why the water is gone',
+			hint: 'What makes wet clothes on a line dry? Look for the same thing in the text.',
 			text: 'salt',
 			answer: 3,
 			why: '“Dry up” means that the water goes into the air. The sentence about the gates tells how the water comes in. The one after your proof tells what stays behind.'
@@ -162,7 +162,7 @@ export default {
 			id: 'tap-no-money',
 			type: 'sentence',
 			title: 'Tap why he stayed outside',
-			hint: 'The text does not say it directly. What does the old man do before Aling Nena sees him?',
+			hint: 'The text does not say it directly. What stops him from going in? One of his actions shows it.',
 			text: 'soup',
 			answer: 3,
 			why: 'He looked at the prices and put his coins away, so he did not have enough money. The sentence before it says only that he read the menu for a long time.'
@@ -187,7 +187,7 @@ export default {
 			id: 'tap-kind-lie',
 			type: 'sentence',
 			title: 'Tap proof of her kind lie',
-			hint: 'She said that she cooked too much. Look for what was left in the pot.',
+			hint: 'She said that she cooked too much. If that were true, what would you see at the end of the story?',
 			text: 'soup',
 			answer: 7,
 			why: 'The pot was empty, and two drivers still wanted soup. So she had not cooked too much. She said it only to be kind, and this sentence is the proof.'
