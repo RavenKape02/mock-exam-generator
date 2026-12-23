@@ -140,7 +140,7 @@ export default {
 			id: 'japan-winter',
 			type: 'slider',
 			title: 'Give Japan its winter',
-			hint: 'Japan is in the north. Which way must the north lean to get less sunlight?',
+			hint: 'Winter comes half a year after summer. Which way does the north lean then?',
 			scene: 'orbit',
 			params: { mode: 'seasons' },
 			label: 'Place of Earth',
@@ -149,7 +149,7 @@ export default {
 			step: 30,
 			start: 60,
 			accept: { values: [270, 300, 330] },
-			why: 'From December to February the north leans away from the Sun. The days in Japan are short and the Sun stays low. In June it is the other way around.'
+			why: 'From December to February the north leans away from the Sun. The days in Japan are short and the Sun stays low. In November the north already leans away, but the real cold comes later.'
 		},
 		{
 			id: 'how-long',
