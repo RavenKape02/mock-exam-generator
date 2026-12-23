@@ -1,5 +1,6 @@
 // The signed-in user as GET /api/me describes them. No name or email: Clerk keeps those.
 
+import type { RunKind } from '#lib/learn/types.js';
 import type {
 	ExamLevel,
 	ExamMode,
@@ -18,6 +19,10 @@ export type Role = 'student' | 'admin';
 export interface UserSettings {
 	defaultCount: QuestionCount;
 	timerOnByDefault: boolean;
+	/** The exam day the study plan counts down to (YYYY-MM-DD, Manila), or null when not set */
+	examDate: string | null;
+	/** A short vibration on Check in Learn, on phones that can */
+	buzz: boolean;
 }
 
 export interface Me {
@@ -68,6 +73,52 @@ export interface ExportDiscardedExam {
 	discardedAt: string;
 }
 
+/** A question in Daily review. */
+export interface ExportReview {
+	questionId: string;
+	/** Right answers in a row on review days, 0 to 3; 3 means done */
+	stage: number;
+	/** Manila day it comes back, or null once done */
+	dueOn: string | null;
+	lastAnswerAt: string;
+}
+
+export interface ExportQuickSet {
+	id: string;
+	subject: SubjectSlug;
+	/** The topic's slug */
+	topic: string;
+	questionIds: string[];
+	createdAt: string;
+}
+
+/** One answer in Learn: a question from the bank, or a step of a lesson. */
+export interface ExportLearnAnswer {
+	kind: RunKind;
+	subject: SubjectSlug;
+	topic: string;
+	/** null for a lesson step */
+	questionId: string | null;
+	/** Lesson steps only, else null */
+	lessonId: string | null;
+	stepId: string | null;
+	/** null for a lesson step */
+	chosen: string | null;
+	correct: boolean;
+	answeredAt: string;
+}
+
+export interface ExportLearnFinish {
+	kind: RunKind;
+	level: ExamLevel;
+	/** null for a Daily review, which mixes topics */
+	subject: SubjectSlug | null;
+	topic: string | null;
+	/** Lessons only, else null */
+	lessonId: string | null;
+	finishedAt: string;
+}
+
 /** What the server stores about the signed-in user, for them to keep. Lists are newest first. */
 export interface MyData {
 	exportedAt: string;
@@ -92,13 +143,17 @@ export interface MyData {
 	}[];
 	savedQuestions: { questionId: string; examId: string; savedAt: string }[];
 	reports: (MyReport & { questionId: string; examId: string })[];
+	reviews: ExportReview[];
+	quickSets: ExportQuickSet[];
+	learnAnswers: ExportLearnAnswer[];
+	learnFinishes: ExportLearnFinish[];
 }
 
 export function getMe(signal?: AbortSignal): Promise<Me> {
 	return api<Me>('me', { signal });
 }
 
-/** Change one or both settings; the answer is the settings as saved. */
+/** Change one or more settings; the answer is the settings as saved. */
 export function updateSettings(changes: Partial<UserSettings>): Promise<UserSettings> {
 	return api<UserSettings>('me/settings', { method: 'PATCH', body: changes });
 }
