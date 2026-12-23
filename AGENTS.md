@@ -124,6 +124,46 @@ repo is public.
   the browser; dynamic `[id]` routes are not prerendered. The adapter writes
   `200.html`, which the API serves for `/app/*` and `/admin/*` deep links.
 
+## Learn
+
+The Learn tab (`/app/learn`) and its player (`/app/learn/play`) run lessons,
+Quick 5 and Daily review as one list of small steps. Spec:
+[docs/LEARN_PLAN.md](docs/LEARN_PLAN.md).
+
+- **Answers:** Learn sends answers with the questions; mock exams and practice
+  papers never do. A question in the student's open exam must never come up in
+  Learn.
+- **Study data:** Learn never writes exam tables (`exams`, `exam_items`,
+  `answers`, `exam_topic_results`, `exam_subject_scores`) and never changes the
+  exam builder or the scoring. It has its own tables.
+- **Saving:** the phone grades at once, and results go out in the background
+  through `lib/state/learn-outbox.ts`, which may send the same answer twice. The
+  API must accept a repeat without counting it again.
+- **Bundle:** keep Learn files out of the `core` chunk, which every page loads.
+  `vite.config.ts` does this by path (`LEARN`). New code in `lib/learn/` or
+  `components/learn/` is covered; add any other new Learn file to the pattern,
+  unless every page of the app needs it. The Learn tab does not import
+  `components/learn/kit/`. Check with `node scripts/page-size.mjs`.
+- **Look and motion:** the Learn section of DESIGN.md. Its press-down buttons,
+  chalk and shorter times stay inside Learn.
+
+To add a lesson:
+
+1. Add its row to `LESSONS` in `lib/learn/lessons/index.ts`. The id is
+   `<level>/<subject>/<topic>/<number-name>`, with the slugs the app uses.
+2. Write `lib/learn/lessons/<id>.ts` as
+   `export default { … } satisfies Lesson;`. The format is in
+   `lib/learn/types.ts`. Use 8 to 12 steps: idea, worked example, then less help
+   each time.
+3. Use only our own examples, texts and drawings. The repo is public: never copy
+   from the question bank or a reviewer book. In Filipino topics, wrap every
+   Filipino word in `{ fil: '…' }` and write the instructions in English.
+4. Run `bun scripts/check-lessons.mjs` until your file is clean.
+5. Have someone else solve it blind: `bun scripts/check-lessons.mjs --blind <id>`
+   prints it without answers, and `--compare <id> <answers.json>` lists the
+   differences.
+6. Do not rename a lesson or step id once it is live: saved answers point to it.
+
 ## Rules for every screen
 
 1. **Design source:** `design/reference/PremiumDashboard.jsx` sets layout,
@@ -144,7 +184,8 @@ repo is public.
    (or the `.reveal` class) for entrances, `animate-grow-x/y`, `animate-fill`,
    `animate-slide-next/prev`, `ease-spring` only for indicators/press,
    `CountUp` for numbers, `@starting-style` for appear transitions. No
-   motion libraries, no Svelte `transition:` directives.
+   motion libraries, no Svelte `transition:` directives. The lesson player has
+   its own set and limits (DESIGN.md, Learn).
 4. **Lightweight:** no new npm packages (Lenis is the one approved extra; it
    is already set up in `lib/motion/smooth-scroll.ts`).
    Prefer the zero-library building blocks over bits-ui based shadcn parts:
@@ -169,7 +210,8 @@ repo is public.
 6. **Copy:** plain English, sentence case, buttons name their action. Never
    invent testimonials, user counts, pass rates or affiliations. No UP,
    PSHS or DOST logos. Name levels, not the real tests.
-7. **Data:** every screen gets its data from `lib/api` (no mock data). Each
+7. **Data:** every screen gets its data from `lib/api` (no mock data); lesson
+   content is the one exception, in `lib/learn/lessons/`. Each
    fetch has a loading state (a skeleton that mirrors the final layout, never
    a bare "Loading..."), an empty state, an error state with a retry, and a
    not-found state where an id is involved. Read the wire format from the API's
