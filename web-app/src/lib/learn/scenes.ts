@@ -65,6 +65,10 @@ export const widthOf = (text: string) =>
 export const labelEvery = (labels: string[], gap: number, size: number) =>
 	Math.max(1, Math.ceil((Math.max(0, ...labels.map(widthOf)) * size + 1.5) / gap));
 
+/** The font size at which every one of `labels` fits in `room`, at most `most` */
+export const fontFor = (labels: string[], room: number, most: number) =>
+	Math.min(most, room / Math.max(...labels.map(widthOf)));
+
 // ---- Lines and curves, in graph units with y up. The paper goes from −limit to limit ----
 
 /** Where y = slope · x + intercept enters and leaves the paper, or null when it misses it */

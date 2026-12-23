@@ -10,6 +10,7 @@ import {
 	SOLID,
 	angleKind,
 	balanceSides,
+	fontFor,
 	labelEvery,
 	levelOutput,
 	levelPart,
@@ -305,6 +306,12 @@ assert.equal(labelEvery(['1', '2', '3', '4', '5 h'], 15, 7.5), 1);
 assert.equal(labelEvery(['0.5', '1', '1.5', '2 h'], 18.75, 7.5), 1);
 assert.equal(labelEvery(['0.05', '0.1', '0.15', '0.2', '0.25 h'], 15, 7.5), 2);
 assert.equal(labelEvery([], 15, 7.5), 1);
+
+// Long words and many numbers get a smaller font, so that they do not run into each other.
+assert.equal(fontFor(['Resistance', 'Current'], 50, 7.5), 7.5);
+assert.ok(fontFor(['Photosynthesis'], 50, 7.5) < 6.5);
+assert.equal(fontFor(['4', '6', '5', '9'], 18, 8.5), 8.5);
+assert.ok(fontFor(['85', '100'], 8.25, 8.5) * 1.86 <= 8.25 + 1e-9);
 
 // ---- The Moon as seen from the Philippines: the lit part grows from the right ----
 
