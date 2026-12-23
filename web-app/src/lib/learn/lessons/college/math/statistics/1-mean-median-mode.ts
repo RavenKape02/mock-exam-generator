@@ -40,7 +40,7 @@ export default {
 			type: 'card',
 			title: 'The middle, and the most',
 			body: [
-				'The **median** is the middle number when they stand **in order**. As many numbers stand before it as after it.',
+				'Put the numbers **in order**. The one in the middle is the **median**. As many numbers stand before it as after it.',
 				'The **mode** is the number that comes up most often.',
 				'Five friends have ₱50, ₱50, ₱60, ₱70 and ₱520. The mean is ₱150, but four of the five have far less. One very big number pulls the mean up. The median, ₱60, stays put.'
 			],
