@@ -15,6 +15,7 @@
 		off?: boolean;
 		/** Selected. Leave it out for a button that is not a choice */
 		on?: boolean;
+		/** Its colour, chalk mark and screen reader words. An `aria-label` would hide those words */
 		mark?: 'right' | 'wrong' | null;
 		shake?: boolean;
 		class?: string;
@@ -55,6 +56,9 @@
 >
 	<span class="key-face">
 		{@render children()}
-		{#if mark}<ChalkMark kind={mark} />{/if}
+		{#if mark}
+			<ChalkMark kind={mark} />
+			<span class="sr-only">{mark === 'right' ? 'Right answer' : 'Your answer, wrong'}</span>
+		{/if}
 	</span>
 </button>
