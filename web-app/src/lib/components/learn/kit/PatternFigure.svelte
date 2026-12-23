@@ -83,6 +83,14 @@
 	const shadeOf = (s: PatternShape) =>
 		s.shade ?? (s.kind === 'dot' || s.kind === 'bar' ? 'full' : 'none');
 
+	/** The font size, up to `max`, that keeps a text inside `room`. It goes by the number of characters
+	    and not by their real widths, so "ABC" and "MNO" in one series are the same size. */
+	function fit(text: string, room: number, max: number): number {
+		// Widest character in ems: a digit is 0.63, a W is 0.99.
+		const widest = /^[\d\s.,:/+−-]*$/.test(text) ? 0.64 : 1;
+		return Math.min(max, room / ([...text].length * widest));
+	}
+
 	const net = $derived.by(() => {
 		if (!cell.net?.length) return null;
 		const columns = cell.net.map(({ at }) => at[0]);
@@ -146,12 +154,12 @@
 					square.mark,
 					square.x + square.size / 2,
 					square.y + square.size / 2,
-					square.size * 0.6
+					fit(square.mark, square.size - 3, square.size * 0.6)
 				)}
 			{/if}
 		{/each}
 	{:else if cell.text}
-		{@render word(cell.text, 50, 50, Math.min(48, 150 / [...cell.text].length))}
+		{@render word(cell.text, 50, 50, fit(cell.text, 96, 48))}
 	{/if}
 </svg>
 
