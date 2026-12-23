@@ -47,7 +47,7 @@ export default {
 				]
 			},
 			body: [
-				'The Sun always lights one half of Earth. That half has day, and the other half has night.',
+				'The Sun always lights one half of Earth. That half has day, and the other half has night. Our pictures are not to scale: the Sun is far bigger than Earth, and very far away.',
 				'Earth spins around once in about 24 hours. So we turn into the light in the morning and out of it in the evening.',
 				'For any question about the sky, first ask: where is the Sun, and which side is lit?'
 			]
@@ -140,7 +140,7 @@ export default {
 			id: 'japan-winter',
 			type: 'slider',
 			title: 'Give Japan its winter',
-			hint: 'Japan is in the north. Which way must the north lean to get the least sunlight?',
+			hint: 'Japan is in the north. Which way must the north lean to get less sunlight?',
 			scene: 'orbit',
 			params: { mode: 'seasons' },
 			label: 'Place of Earth',
@@ -148,8 +148,8 @@ export default {
 			max: 360,
 			step: 30,
 			start: 60,
-			accept: { values: [270] },
-			why: 'In December the north leans away from the Sun the most. The days in Japan are short and the Sun stays low. In June it is the other way around.'
+			accept: { values: [270, 300, 330] },
+			why: 'From December to February the north leans away from the Sun. The days in Japan are short and the Sun stays low. In June it is the other way around.'
 		},
 		{
 			id: 'how-long',
@@ -177,7 +177,7 @@ export default {
 			],
 			options: ['Also near noon', 'Early evening', 'Near midnight', 'Just after sunrise'],
 			answer: 2,
-			why: 'At noon Manila faces the Sun. The other side of Earth then faces away from it, so it is the middle of the night. Both places never have noon together.'
+			why: 'At noon Manila faces the Sun. The other side of Earth then faces away from it, so it is the middle of the night. The two places never have noon at the same time.'
 		},
 		{
 			id: 'eclipse',
@@ -189,7 +189,7 @@ export default {
 			],
 			options: ['Sun, Earth, Moon', 'Moon, Sun, Earth', 'Earth, Sun, Moon', 'Sun, Moon, Earth'],
 			answer: 3,
-			why: 'The Moon must be between us and the Sun, and its shadow falls on Earth. When Earth is in the middle, our shadow falls on the Moon. That is a lunar eclipse.'
+			why: 'The Moon must be between us and the Sun, and its shadow falls on Earth. With Earth in the middle, our shadow can fall on the Moon: a lunar eclipse. In most months the Moon passes a little above or below the line, so there is no eclipse.'
 		},
 		{
 			id: 'no-tilt',
