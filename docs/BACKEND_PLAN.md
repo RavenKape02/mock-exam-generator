@@ -594,7 +594,7 @@ For each subject `S` in scope:
 
 **Plan preview.** `GET /api/exams/plan` runs the same builder as `POST` (steps 1 to 9, with a throwaway seed) and reports what each topic got, so the S2 preview matches what `POST` builds unless the pool changes in between. `perSubject` defaults to the user's default count.
 
-**Questions are marked seen on submit**, as Ch 3 says ("after the student submits"). Questions in an in-progress exam are left out of new exams (step 5). Questions from an abandoned exam become eligible again (owner decision: only a submit marks questions seen, but the daily limit is still charged when the exam starts).
+**Questions are marked seen on submit**, as Ch 3 says ("after the student submits"). Questions in an in-progress exam are left out of new exams (step 5). Questions from an abandoned exam become eligible again (owner decision: only a submit marks questions seen, but the daily limit is still charged when the exam starts). A Quick 5 is the exception: its questions are marked seen when the set is given out, because their answers go to the phone with them (section 8.4).
 
 ---
 
