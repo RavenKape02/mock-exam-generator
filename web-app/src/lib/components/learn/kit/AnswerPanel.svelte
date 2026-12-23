@@ -96,7 +96,7 @@
 			{/if}
 		</div>
 	</div>
-	<div class="mx-auto w-full max-w-[40rem] flex-none px-4 pt-2">
+	<div class="mx-auto w-full max-w-[38.75rem] flex-none px-4 pt-2">
 		<PressButton
 			bind:el={button}
 			variant={view.right ? 'go' : 'danger'}
