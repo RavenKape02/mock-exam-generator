@@ -150,7 +150,7 @@ export const WHY_DIFFERENT = {
 		},
 		{
 			title: 'It follows your weak topics.',
-			text: 'Miss a lot of Geometry, and your next exam gives you more Geometry.'
+			text: 'Miss a lot of Geometry, and your next exam gives you more Geometry. Learn has short lessons on it too.'
 		},
 		{
 			title: 'Checked questions.',
