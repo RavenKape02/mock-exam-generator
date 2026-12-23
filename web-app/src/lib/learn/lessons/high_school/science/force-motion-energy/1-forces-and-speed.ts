@@ -153,7 +153,7 @@ export default {
 			id: 'rolling-ball',
 			type: 'question',
 			title: 'Why does the ball stop?',
-			hint: 'Its speed changes, so a force must act on it. Which one works against the motion?',
+			hint: 'Its speed changes, so a force must act on it. Your foot is gone. What still touches the ball?',
 			board: ['You kick a ball on flat ground. It rolls for a while, slows down and stops. Why?'],
 			options: [
 				'Friction acts against it',
@@ -162,7 +162,7 @@ export default {
 				'The ball gets heavier'
 			],
 			answer: 0,
-			why: 'The kick ends when your foot leaves the ball, so it is not a force that runs out. The rubbing of ball and grass slows the ball down: that is friction. On smooth ice it would roll much farther.'
+			why: 'The kick ends when your foot leaves the ball, so it is not a force that runs out. The ball and the ground rub against each other, and that slows the ball down: this is friction. On smooth ice it would roll much farther.'
 		},
 		{
 			id: 'long-walk',
