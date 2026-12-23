@@ -11,6 +11,7 @@ import {
 	angleKind,
 	balanceSides,
 	fontFor,
+	gapBetween,
 	labelEvery,
 	levelOutput,
 	levelPart,
@@ -281,6 +282,13 @@ assert.deepEqual(pointOf({ point: '4,4' }), [4, 4]);
 assert.deepEqual(pointOf({ point: '-2,0.5' }), [-2, 0.5]);
 assert.equal(pointOf({}), null);
 assert.equal(pointOf({ point: 'here' }), null);
+
+// How far a number on an axis is from a ring or a step: beside it, at a corner, and touching
+/** @type {(x: number, y: number, wide: number, high: number) => import('../src/lib/learn/scenes.ts').Box} */
+const box = (x, y, wide, high) => ({ at: [x, y], reach: [wide, high] });
+assert.equal(gapBetween(box(0, 0, 2, 1), box(5, 0, 1, 9)), 2);
+assert.equal(gapBetween(box(0, 0, 1, 1), box(4, 5, 0, 0)), 5);
+assert.equal(gapBetween(box(0, 0, 2, 1), box(1, 1, 0, 3)), 0);
 
 // A parabola is one quadratic curve from three points: its middle must be on the curve too.
 for (const [a, h, k] of [

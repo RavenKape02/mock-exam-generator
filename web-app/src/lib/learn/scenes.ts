@@ -116,6 +116,18 @@ export function stepsApart(slope: number, compare: number, intercept: number, li
 	return [firsts.find((x) => x !== second) ?? null, second] as const;
 }
 
+/** A rectangle in a picture: its middle, and how far it reaches from there */
+export interface Box {
+	at: Point;
+	reach: [wide: number, high: number];
+}
+
+/** How far apart two rectangles are, 0 when they touch */
+export const gapBetween = (a: Box, b: Box) =>
+	Math.hypot(
+		...[0, 1].map((i) => Math.max(0, Math.abs(a.at[i] - b.at[i]) - a.reach[i] - b.reach[i]))
+	);
+
 /** The point of `line`, "4,4" being x 4 and y 4 */
 export function pointOf(params: SceneParams): Point | null {
 	const [x, y] = listOf(params.point);
