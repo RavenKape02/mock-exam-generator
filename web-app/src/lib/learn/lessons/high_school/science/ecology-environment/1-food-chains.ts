@@ -125,7 +125,7 @@ export default {
 			id: 'big-fish',
 			type: 'slider',
 			title: 'Grow 5 kg of big fish',
-			hint: 'See how much big fish you get from 20 kg of small fish.',
+			hint: 'Read the numbers, because each bar has its own scale. How much big fish do you get from 20 kg of small fish?',
 			scene: 'level',
 			params: {
 				input: 'Small fish',
@@ -141,7 +141,7 @@ export default {
 			step: 10,
 			start: 20,
 			accept: { values: [50] },
-			why: 'About one tenth is passed on, so you need ten times as much: 50 kg. The rest is used to swim and live, or is never digested.'
+			why: 'About one tenth is passed on, so you need ten times as much: 50 kg. The rest is used to swim and live, or is never digested. The two bars look equal only because each has its own scale.'
 		},
 		{
 			id: 'right-order',
