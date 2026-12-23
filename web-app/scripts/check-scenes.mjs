@@ -146,6 +146,34 @@ const SAYS = [
 ];
 for (const [scene, value, params, says] of SAYS) assert.equal(readout(scene, value, params), says);
 
+// One of a unit: a word loses its s, and a symbol or a word that only looks like a plural does not.
+for (const [unit, one] of [
+	['ohms', 'ohm'],
+	['amperes', 'ampere'],
+	['drops of acid', 'drop of acid'],
+	['degrees Celsius', 'degree Celsius'],
+	['glasses', 'glass'],
+	['inches', 'inch'],
+	['calories', 'calories'],
+	['Celsius', 'Celsius'],
+	['siemens', 'siemens'],
+	['m/s', 'm/s'],
+	['ms', 'ms'],
+	['°C', '°C'],
+	['mL', 'mL']
+]) {
+	const params = {
+		input: 'A',
+		inputUnit: unit,
+		output: 'B',
+		outputUnit: unit,
+		rule: 'direct',
+		k: 1
+	};
+	assert.equal(readout('level', 1, params), `A 1 ${one}: b 1 ${one}`);
+	assert.equal(readout('level', 2, params), `A 2 ${unit}: b 2 ${unit}`);
+}
+
 // A scene this page does not know still says the number.
 assert.equal(readout(/** @type {any} */ ('nope'), 2.5, {}), '2.5');
 

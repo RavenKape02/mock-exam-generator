@@ -293,10 +293,20 @@ function lineText(slope: number, intercept: number): string {
 	return `y = ${x} ${intercept < 0 ? '−' : '+'} ${show(Math.abs(intercept))}`;
 }
 
-/** "4 ohms", "80%", "6" */
-function withUnit(value: number, unit: number | string | undefined): string {
+/**
+ * "ohms" to "ohm", and "drops of acid" to "drop of acid". Only a word of four letters or more whose
+ * last s is surely a plural: symbols, "Celsius", "siemens" and "batteries" stay as they are.
+ */
+const singular = (unit: string) =>
+	unit
+		.replace(/^([a-z]+(?:ch|sh|ss|x))es\b/i, '$1')
+		.replace(/^(?!siemens)([a-z]{2,}[^\Wisuv])s\b(?<!(?:ies|ves))/i, '$1');
+
+/** "4 ohms", "1 ohm", "80%", "6" */
+function withUnit(value: number, unit: number | string = ''): string {
 	if (!Number.isFinite(value)) return 'without limit';
-	return `${show(value)}${unit === '%' || !unit ? '' : ' '}${unit ?? ''}`;
+	const [number, name] = [show(value), String(unit)];
+	return `${number}${name === '%' || !name ? '' : ' '}${number === '1' ? singular(name) : name}`;
 }
 
 function levelText(value: number, params: SceneParams): string {
