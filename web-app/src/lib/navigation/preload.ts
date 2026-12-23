@@ -20,6 +20,8 @@ const STUDENT_PAGES: RouteId[] = [
 	'/(legal)/privacy',
 	'/(legal)/terms',
 	'/(student)/app',
+	'/(student)/app/learn',
+	'/(focus)/app/learn/play',
 	'/(student)/app/exams',
 	'/(student)/app/exams/new',
 	'/(focus)/app/exams/[id]',
