@@ -15,12 +15,13 @@ from oplan_api.auth.deps import CurrentUser
 from oplan_api.db import DbSession
 from oplan_api.deps import AppSettings
 from oplan_api.errors import AppError
-from oplan_api.rate_limit import QuickRateLimit
+from oplan_api.rate_limit import LearnRateLimit, QuickRateLimit
 from oplan_api.schemas.exams import ExamLevel
-from oplan_api.schemas.learn import LearnReview, QuickFive, QuickFiveIn
+from oplan_api.schemas.learn import LearnReview, QuickFive, QuickFiveIn, SyncIn, SyncOut
 from oplan_api.services.exam_create import DailyLimitError
 from oplan_api.services.learn.quick5 import NoNewQuestionsError, quick_five
 from oplan_api.services.learn.review import daily_review
+from oplan_api.services.learn.sync import save_batch
 from oplan_api.services.progress_report import level_id_of
 from oplan_api.services.scope import ScopeError, resolve_scope, resolve_topic
 from oplan_api.services.user_lock import lock_user
@@ -88,3 +89,26 @@ def start_quick_five(
         db.rollback()
         raise no_account() from None
     return quick
+
+
+@router.post(
+    "/learn/sync",
+    dependencies=[LearnRateLimit],
+    responses={404: {"description": "The account was deleted (no_account)"}},
+)
+def sync(body: SyncIn, user: CurrentUser, db: DbSession, settings: AppSettings) -> SyncOut:
+    """Save a batch of answers and finishes. Sending the same batch again changes nothing.
+
+    Bank questions are graded here. One bad item never blocks the others: it is
+    listed in ``rejected`` with the reason.
+    """
+    user_id = user.clerk_id
+    if not lock_user(db, user_id):
+        raise no_account()
+    try:
+        result = save_batch(db, user_id, body, settings.tz)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise no_account() from None
+    return result
