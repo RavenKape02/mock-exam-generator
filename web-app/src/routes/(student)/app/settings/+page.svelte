@@ -110,8 +110,12 @@
 	// ---- Exam date: saved when it is a whole date in range. While 2027 is typed, the field already
 	// reports the years 0002, 0020 and 0202, so what is wrong with a date shows only on leaving it. ----
 	const dateRange = examDateRange();
-	/** What the field holds; each save, and each one put back, sets it again */
-	let examDate = $derived(settings?.examDate ?? '');
+	/**
+	 * What the student put in the field, until they leave it. An answer to a save that comes while
+	 * they are still typing changes the setting, but never the field under their fingers.
+	 */
+	let typedDate = $state<string | null>(null);
+	const examDate = $derived(typedDate ?? settings?.examDate ?? '');
 	let dateWrong = $state(false);
 	let dateInput = $state<HTMLInputElement | null>(null);
 	const dateError = $derived(
@@ -130,13 +134,14 @@
 
 	function leaveDate() {
 		dateWrong = !dateInput?.validity.valid;
-		// Emptied, but only "Remove date" removes it.
-		if (!examDate && !dateWrong) examDate = settings?.examDate ?? '';
+		// Back to the setting: the date just saved, or the old one if the save failed or the field was
+		// emptied (only "Remove date" removes it).
+		if (!dateWrong) typedDate = null;
 	}
 
 	function removeDate() {
 		dateWrong = false;
-		examDate = '';
+		typedDate = null;
 		save({ examDate: null });
 		// The button goes away with the date.
 		dateInput?.focus();
@@ -355,7 +360,7 @@
 						<div class="flex flex-wrap items-center gap-2">
 							<Input
 								bind:ref={dateInput}
-								bind:value={examDate}
+								bind:value={() => examDate, (v) => (typedDate = v)}
 								id="exam-date"
 								type="date"
 								min={dateRange.min}
