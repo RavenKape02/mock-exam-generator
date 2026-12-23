@@ -32,6 +32,7 @@
 	import { QUESTION_COUNTS } from '#lib/data/subjects.js';
 	import { account, forgetAdmin, loadMe, setMe } from '#lib/state/account.svelte.js';
 	import { clearAllBackups } from '#lib/state/exam-backup.js';
+	import { endLearn } from '#lib/state/learn-session.js';
 	import { theme } from '#lib/state/theme.svelte.js';
 	import { cn } from '#lib/utils.js';
 	import MyReports from './MyReports.svelte';
@@ -201,8 +202,10 @@
 			return;
 		}
 		forgetAdmin();
-		// The account's exams are gone, so the copies of their answers on this device go too.
+		// The account's exams are gone, so the copies of their answers on this device go too, and
+		// what Learn kept here.
 		clearAllBackups();
+		await endLearn(null, false);
 		try {
 			// The Clerk user is gone already; this clears the session in this browser.
 			await (await getClerk()).signOut();
