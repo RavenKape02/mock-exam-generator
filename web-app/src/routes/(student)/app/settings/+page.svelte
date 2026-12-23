@@ -143,6 +143,8 @@
 		dateWrong = false;
 		typedDate = null;
 		save({ examDate: null });
+		// A date with a part missing already counts as empty, so its other parts have to go by hand.
+		if (dateInput) dateInput.value = '';
 		// The button goes away with the date.
 		dateInput?.focus();
 	}
