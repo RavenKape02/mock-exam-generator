@@ -83,7 +83,7 @@ export default {
 			id: 'cement',
 			type: 'solve',
 			title: 'How much cement?',
-			hint: 'The 35 pails are only sand. How many parts of the mix are sand?',
+			hint: 'One part is 7 pails. How many parts of the mix are cement?',
 			problem: 'Cement to sand is 2 : 5.\nSand: 35 pails.',
 			lines: [
 				{ text: 'One part: 35 ÷ 5 = 7 pails', note: 'The sand fills 5 parts' },
@@ -156,7 +156,7 @@ export default {
 			id: 'find-mistake',
 			type: 'mistake',
 			title: 'Which line is wrong first?',
-			hint: 'Who fills the 40 seats: the girls only, or the boys and the girls?',
+			hint: 'Who are the 40 students: the girls only, or the boys and the girls?',
 			problem: 'Boys to girls is 3 : 5.\n40 students in all.\nHow many are boys?',
 			lines: ['One part: 40 ÷ 5 = 8', 'Boys: 3 × 8 = 24', 'Girls: 40 − 24 = 16'],
 			answer: 0,
