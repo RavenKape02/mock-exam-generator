@@ -46,8 +46,9 @@
 		return text;
 	});
 
-	/** A line never ends between a word and its number: "right / 11". */
-	const unbroken = (text: string) => text.replace(/([a-z]) (?=[−\d])/g, '$1\u00a0');
+	/** A line never ends between a word and its number: "right / 11". A long word may let go of its
+	    number, or with large text the two are wider than a small phone. */
+	const unbroken = (text: string) => text.replace(/\b([a-z]{1,8}) (?=[−\d])/gi, '$1\u00a0');
 
 	let Scene = $state.raw<SceneComponent | null>(null);
 	let failed = $state(false);
@@ -92,7 +93,9 @@
 		<div
 			data-mark={grade ? (grade.right ? 'right' : 'wrong') : undefined}
 			class={cn(
-				'flex items-center gap-2 rounded-[1.125rem] border-2 px-3 py-1.5 text-center text-lg leading-snug font-semibold tabular transition-colors duration-100 short:py-1',
+				// Never a number on two lines: with large text the mark goes under the words, which then
+				// have the whole row. The longest word has to fit the smallest phone.
+				'flex items-center gap-2 rounded-[1.125rem] border-2 px-3 py-1.5 text-center text-[length:min(1.125rem,10vw)] leading-snug font-semibold wrap-normal tabular transition-colors duration-100 @max-[14rem]:flex-col @max-[14rem]:gap-1 short:py-1',
 				!grade
 					? 'border-transparent'
 					: grade.right
@@ -101,7 +104,9 @@
 				grade && !grade.right && !wasGraded && 'animate-shake'
 			)}
 		>
-			<span class="grid min-w-0 flex-1 items-center text-balance [&>*]:[grid-area:1/1]">
+			<span
+				class="grid min-w-0 flex-1 grid-cols-1 items-center text-balance @max-[14rem]:w-full [&>*]:[grid-area:1/1]"
+			>
 				<span class="invisible" aria-hidden="true">{unbroken(longest)}</span>
 				<span>{unbroken(words)}</span>
 			</span>
@@ -172,6 +177,11 @@
 	}
 	input:disabled {
 		cursor: default;
+	}
+	@media (forced-colors: active) {
+		input {
+			--rail: CanvasText;
+		}
 	}
 	/* One rule for each browser: a selector it does not know would make it drop a shared one. */
 	input::-webkit-slider-runnable-track {
