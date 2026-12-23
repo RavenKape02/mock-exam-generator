@@ -98,9 +98,7 @@ export default {
 				{ text: 'x is 4 more than y', group: 0 },
 				{ text: 'x is 4 times y', group: 2 },
 				{ text: 'y is 4 more than x', group: 1 },
-				{ text: 'y is 4 less than x', group: 0 },
-				{ text: 'x is 4 less than y', group: 1 },
-				{ text: 'y is a fourth of x', group: 2 }
+				{ text: 'y is 4 less than x', group: 0 }
 			],
 			why: 'If y is 4 less than x, then x is the bigger one, so y needs 4 more: x = y + 4. “4 more” adds, but “4 times” multiplies.'
 		},
@@ -108,7 +106,7 @@ export default {
 			id: 'find-mistake',
 			type: 'mistake',
 			title: 'Which line is wrong first?',
-			hint: 'Test each line with easy ages, such as Ana 30 and Ben 10.',
+			hint: 'Which of the two is older? See if each equation agrees with that.',
 			problem: 'Ana is 3 times as old as Ben. In 6 years she will be twice as old as he is then.',
 			lines: ['b = 3a', 'a + 6 = 2(b + 6)', 'a + 6 = 2(3a + 6)', 'a = −1.2'],
 			answer: 0,
@@ -147,7 +145,7 @@ export default {
 			],
 			options: ['10 kg', '15 kg', '20 kg', '25 kg'],
 			answer: 2,
-			why: 'a + b = 30 and 40a + 55b = 1,350. Take away 40a + 40b = 1,200 and 15b = 150, so b = 10 and a = 20. ₱45 is nearer to ₱40, so it makes sense that there is more of that rice.'
+			why: 'Let a be the kilos at ₱40 and b the kilos at ₱55: a + b = 30 and 40a + 55b = 1,350. Take away 40a + 40b = 1,200 and 15b = 150, so b = 10 and a = 20. ₱45 is nearer to ₱40, so there is more of that rice.'
 		}
 	]
 } satisfies Lesson;
