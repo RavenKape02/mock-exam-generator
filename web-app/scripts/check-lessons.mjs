@@ -125,7 +125,12 @@ function leavesBox(/** @type {DrawPart} */ part) {
 	}
 	if ('arc' in part) {
 		const [x, y, r, from, to] = part.arc;
-		return [from, to].some((degrees) => {
+		// Drawing.svelte goes clockwise. The arc reaches furthest at its ends and wherever it
+		// passes straight right, down, left or up.
+		const end = from + ((((to - from) % 360) + 360) % 360 || 360);
+		const reach = [from, end];
+		for (let turn = Math.ceil(from / 90) * 90; turn < end; turn += 90) reach.push(turn);
+		return reach.some((degrees) => {
 			const angle = (degrees * Math.PI) / 180;
 			return outside(
 				...[x + r * Math.cos(angle), y + r * Math.sin(angle)].map((v) => Math.round(v))

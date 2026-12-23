@@ -651,6 +651,11 @@ await check('the validator passes a good lesson', () => {
 		l.steps[0].body = ['|x + 2| = |3|\n|x + 2| = 3'];
 	});
 	assert.deepEqual(bars.problems, []);
+	// The rest of this circle would leave the box.
+	const arc = checked((l) => {
+		l.steps[0].picture = { alt: 'a', draw: [{ arc: [90, 50, 20, 120, -120] }] };
+	});
+	assert.deepEqual(arc.problems, []);
 });
 
 await check('the validator finds each mistake', () => {
@@ -710,6 +715,15 @@ await check('the validator finds each mistake', () => {
 		[
 			'outside 0 to 100',
 			(l) => (l.steps[0].picture = { alt: 'a', draw: [{ circle: [5, 50, 9] }] })
+		],
+		// Its ends are inside, but it bulges out on the right, and at the bottom
+		[
+			'outside 0 to 100',
+			(l) => (l.steps[0].picture = { alt: 'a', draw: [{ arc: [90, 50, 20, 300, 420] }] })
+		],
+		[
+			'outside 0 to 100',
+			(l) => (l.steps[0].picture = { alt: 'a', draw: [{ arc: [50, 90, 30, 0, 180] }] })
 		],
 		[
 			'picture: scene angle needs "shape"',
