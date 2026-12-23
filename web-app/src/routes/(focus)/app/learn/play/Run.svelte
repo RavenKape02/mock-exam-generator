@@ -308,7 +308,7 @@
 {/snippet}
 
 {#if view.kind === 'loading'}
-	<Skeleton {title} />
+	<Skeleton {title} {exitHref} />
 {:else if playing}
 	<Player
 		run={playing}
@@ -323,12 +323,14 @@
 {:else if view.kind === 'nothing'}
 	{#if request.kind === 'review'}
 		<Message
+			{exitHref}
 			icon="done"
 			title="Nothing to review today"
 			text="Questions you get wrong come back here a day later."
 		/>
 	{:else}
 		<Message
+			{exitHref}
 			icon="done"
 			title="No questions to show right now"
 			text="These questions are in your open exam. Come back after you submit it."
@@ -336,6 +338,7 @@
 	{/if}
 {:else if view.kind === 'unsaved'}
 	<Message
+		{exitHref}
 		icon="error"
 		title="Could not save your last answers yet"
 		text="They are kept on this device. Check your connection, then try again to get new questions."
@@ -343,12 +346,14 @@
 	/>
 {:else if missing}
 	<Message
+		{exitHref}
 		icon="missing"
 		title="We could not find that"
 		text="This topic is not open right now. Pick another one in Learn."
 	/>
 {:else if code === 'no_new_questions'}
 	<Message
+		{exitHref}
 		icon="done"
 		title="No new questions right now"
 		text="You have seen every new question in this topic. You can still practice it with questions you have seen."
@@ -356,12 +361,14 @@
 	/>
 {:else if code === 'daily_limit'}
 	<Message
+		{exitHref}
 		icon="done"
 		title={left ? 'Not enough questions left today' : "You have used today's questions"}
 		text="New questions come back at midnight. Lessons and reviews still work."
 	/>
 {:else if failure instanceof FileError && fileFailures > 1}
 	<Message
+		{exitHref}
 		icon="error"
 		title="This still does not open"
 		text="The app may have been updated since you opened it. Your place in a lesson is kept."
@@ -369,6 +376,7 @@
 	/>
 {:else}
 	<Message
+		{exitHref}
 		icon="error"
 		title="We could not open this"
 		text={failure instanceof ApiError

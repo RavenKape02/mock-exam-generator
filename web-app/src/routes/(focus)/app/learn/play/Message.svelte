@@ -14,9 +14,11 @@
 		text: string;
 		/** The main button. Without one, the way back to Learn is the main button */
 		action?: Snippet;
+		/** Learn, on the subject the student came from */
+		exitHref?: string;
 	}
 
-	let { icon, title, text, action }: Props = $props();
+	let { icon, title, text, action, exitHref = resolve('app/learn') }: Props = $props();
 </script>
 
 <main
@@ -43,10 +45,8 @@
 		</Empty.Header>
 		<Empty.Content class="flex-row flex-wrap justify-center gap-2">
 			{@render action?.()}
-			<Button
-				href={resolve('app/learn')}
-				variant={action ? 'ghost' : 'default'}
-				class="h-11 rounded-full px-5">Back to Learn</Button
+			<Button href={exitHref} variant={action ? 'ghost' : 'default'} class="h-11 rounded-full px-5"
+				>Back to Learn</Button
 			>
 		</Empty.Content>
 	</Empty.Root>

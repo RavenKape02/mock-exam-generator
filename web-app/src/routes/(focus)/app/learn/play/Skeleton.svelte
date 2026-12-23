@@ -1,13 +1,13 @@
 <script lang="ts">
 	// The player in grey while a run loads. Leaving already works.
-	import { resolve } from '$app/paths';
 	import X from '@lucide/svelte/icons/x';
 
 	interface Props {
 		title: string;
+		exitHref: string;
 	}
 
-	let { title }: Props = $props();
+	let { title, exitHref }: Props = $props();
 </script>
 
 <div
@@ -17,13 +17,15 @@
 >
 	<header class="flex items-center gap-2 px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1">
 		<h1 class="sr-only">{title}</h1>
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller passes a resolved href -->
 		<a
-			href={resolve('app/learn')}
+			href={exitHref}
 			aria-label="Leave"
 			class="-ml-2.5 grid size-11 flex-none touch-manipulation place-items-center rounded-full hover:bg-track"
 		>
 			<X class="size-6" aria-hidden="true" />
 		</a>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		<div class="h-3 w-full rounded-full bg-track"></div>
 	</header>
 	<main class="grid content-start gap-4 overflow-hidden px-4 pt-3">
