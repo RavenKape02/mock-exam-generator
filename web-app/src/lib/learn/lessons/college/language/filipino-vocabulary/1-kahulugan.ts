@@ -119,7 +119,9 @@ export default {
 				{ fil: 'na-' },
 				' or ',
 				{ fil: 'nag-' },
-				' and the repeated syllable. What root is left?'
+				', the repeated syllable, and ',
+				{ fil: '-han' },
+				' if there is one. What root is left?'
 			],
 			groups: [{ fil: 'Masaya' }, { fil: 'Malungkot' }, { fil: 'Galit' }],
 			items: [
@@ -151,7 +153,9 @@ export default {
 			type: 'question',
 			title: 'Which is nearly the same?',
 			hint: ['The root is ', { fil: 'giliw' }, '. And why would children run to meet someone?'],
-			board: [{ fil: 'Kinagigiliwan ng mga bata si Aling Rosa. Lagi nila siyang sinasalubong.' }],
+			board: [
+				{ fil: '**Kinagigiliwan** ng mga bata si Aling Rosa. Lagi nila siyang sinasalubong.' }
+			],
 			options: [
 				{ fil: 'Kinaiinisan' },
 				{ fil: 'Kinatutuwaan' },
@@ -197,15 +201,11 @@ export default {
 			hint: ['Which words tell you more about them? Look after ', { fil: 'kahit' }, '.'],
 			board: [
 				{
-					fil: 'Libre ang matrikula ng mga maralita, kaya nakapag-aaral sila kahit kapos sa pera.'
-				}
+					fil: 'Libre ang matrikula ng mga **maralita**, kaya nakapag-aaral sila kahit kapos sa pera.'
+				},
+				['Meaning of ', { fil: 'maralita' }, '?']
 			],
-			options: [
-				{ fil: 'Mahihirap' },
-				{ fil: 'Matatalino' },
-				{ fil: 'Masisipag' },
-				{ fil: 'Mga bata' }
-			],
+			options: [{ fil: 'Mahirap' }, { fil: 'Matalino' }, { fil: 'Masipag' }, { fil: 'Bata' }],
 			answer: 0,
 			why: [
 				{ fil: 'Kapos sa pera' },
@@ -227,7 +227,7 @@ export default {
 			],
 			board: [
 				{
-					fil: 'Mahaba ang pisi ng guro namin. Sampung beses na kaming nagtanong, nakangiti pa rin siya.'
+					fil: '**Mahaba ang pisi** ng guro namin. Sampung beses na kaming nagtanong, nakangiti pa rin siya.'
 				}
 			],
 			options: [
