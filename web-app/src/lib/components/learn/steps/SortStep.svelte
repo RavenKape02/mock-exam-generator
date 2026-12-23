@@ -3,7 +3,7 @@
 	// same with the keyboard. The items wait in a tray above the groups.
 	import { tick, untrack } from 'svelte';
 	import { edgeScroll, passedThreshold, zoneAt } from '#lib/learn/drag.js';
-	import type { SortStep, StepProps } from '#lib/learn/types.js';
+	import type { SortStep, StepProps, Txt } from '#lib/learn/types.js';
 	import { cn } from '#lib/utils.js';
 	import PatternFigure from '../kit/PatternFigure.svelte';
 	import PressButton from '../kit/PressButton.svelte';
@@ -28,6 +28,9 @@
 	/** The item being dragged, and the group under the pointer */
 	let lifted = $state<number | null>(null);
 	let over = $state<number | null>(null);
+
+	/** What a screen reader says after a change. Filipino words in it keep their own sounds. */
+	let news = $state<Txt>('');
 
 	let root: HTMLElement;
 
@@ -100,19 +103,36 @@
 
 	function put(item: number, group: number | null) {
 		value = placed.map((g, i) => (i === item ? group : g));
+		say(item, group);
+	}
+
+	// ---- What is said ----
+
+	const partsOf = (text: Txt) => (Array.isArray(text) ? text : [text]);
+
+	function say(item: number, group: number | null) {
+		const { text, cell } = step.items[item];
+		const name = partsOf(text ?? cell?.alt ?? '');
+		if (group === null) {
+			news = [...name, held === item ? ' picked up. Choose a group.' : ' is back in the list.'];
+			return;
+		}
+		const left = tray.length ? ` ${tray.length} left.` : ' All placed. You can check now.';
+		news = [...name, ' is in ', ...partsOf(step.groups[group]), '.', left];
 	}
 
 	// ---- Tap and keyboard ----
 
 	function pressItem(item: number) {
 		if (drag || item === dropped) return;
-		if (held === item) held = null;
-		else if (placed[item] === null) held = item;
-		else {
+		if (placed[item] === null) {
+			held = held === item ? null : item;
+			say(item, null);
+		} else {
 			void move(
 				() => {
-					put(item, null);
 					held = item;
+					put(item, null);
 				},
 				item,
 				{ item, scroll: false }
@@ -127,8 +147,8 @@
 		const next = tray.find((i) => i > item) ?? tray.find((i) => i !== item) ?? item;
 		void move(
 			() => {
-				put(item, group);
 				held = null;
+				put(item, group);
 			},
 			item,
 			event.detail === 0 ? { item: next, scroll: true } : undefined
@@ -334,7 +354,7 @@
 		if (event.key === 'Escape' && (drag?.moving || held !== null)) {
 			event.preventDefault();
 			endDrag();
-			held = null;
+			if (held !== null) pressItem(held);
 		}
 		// Enter held down would pick the item up and put it down again and again.
 		if (event.key === 'Enter' && event.repeat && root.contains(event.target as Node)) {
@@ -380,6 +400,8 @@
 			All placed. You can check now.
 		{/if}
 	</p>
+
+	<p role="status" class="sr-only"><Words text={news} /></p>
 
 	{#if !grade}
 		<ul
