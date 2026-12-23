@@ -39,7 +39,8 @@
 	<Words {text} />
 {/snippet}
 
-{#if step.picture}<Picture picture={step.picture} />{/if}
+<!-- One column that can shrink: with large text the picture is wider than a phone. -->
+{#if step.picture}<Picture picture={step.picture} class="grid-cols-1" />{/if}
 <Board>
 	<p><Words text={step.problem} /></p>
 	<!-- New lines are read out. The answer panel already speaks after Check, so this stays quiet then. -->

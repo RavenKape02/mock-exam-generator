@@ -15,7 +15,8 @@
 	const wasGraded = untrack(() => grade !== null);
 </script>
 
-{#if step.picture}<Picture picture={step.picture} />{/if}
+<!-- One column that can shrink: with large text the picture is wider than a phone. -->
+{#if step.picture}<Picture picture={step.picture} class="grid-cols-1" />{/if}
 {#if step.problem !== undefined}
 	<Board><p><Words text={step.problem} /></p></Board>
 {/if}
