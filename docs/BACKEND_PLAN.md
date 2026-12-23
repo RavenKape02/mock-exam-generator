@@ -704,6 +704,22 @@ Passages are sent once per response in `passages` and referenced by `passageId`,
 
 **Figure upload from the admin editor (`POST /api/admin/questions/{id}/figure`) is deferred.** The dyno cannot run wrangler, and there are no R2 S3 keys. Until the owner creates an R2 API token, figures change only through the loader. See the open questions.
 
+### 8.4 Learn endpoints
+
+All need sign-in. Unlike an exam paper, the questions here carry `key` and `explanation`, so feedback on the phone needs no request. A question in the student's open exam is never sent, nor one whose parent is in it. Full request and response shapes: section C2 of the [build plan](superpowers/plans/2026-12-23-learn.md) and `schemas/learn.py`, `schemas/learn_home.py`.
+
+| Method and path | Request | Response | Errors |
+|---|---|---|---|
+| `GET /api/learn?level=` | query | `{level, streak:{days, todayDone}, review:{left, doneToday}, mock:{due, doneToday, lastOn, openExamId}, topicDone:{kind, subject, topic, lessonId}\|null, examDate, daysLeft, topics:[{subject, topic, state, answered, correct, rank, newLeft}], finishedLessons, usage: Usage}`. `state` is `new`, `learning`, `good` or `mastered`; `rank` 0 is the topic to work on first. The streak and exam date are the same at both levels | 401, 422 |
+| `GET /api/learn/review?level=` | query | `{questions: LearnQuestion[], passages}`: what is due today, oldest first, at most 15 a day at each level; empty when nothing is due. `LearnQuestion` is `Question` plus `subject` and `before` (the questions it depends on, shown with their answers and not asked). `Cache-Control: no-store` | 401, 422 |
+| `POST /api/learn/quick-5` | `{id, level, subject, topic}`; `id` is a UUID made on the phone | `{id, subject, topic, questions: LearnQuestion[], passages, answered: Record<qid, boolean>, usage: Usage}`. The same `id`, or a topic whose set from today is unfinished, returns that set, uncharged and with only the questions still to answer. `Cache-Control: no-store` | 401; 404 `no_account`; 409 `daily_limit` `{usedToday,left}`; 409 `no_new_questions`; 422 (`level_closed` included); 429 |
+| `POST /api/learn/sync` | `{sentAt, answers (at most 50), finishes (at most 20)}`, each item with its `kind`, `id` and `at` | `{saved: uuid[], rejected:[{id, code}]}`: every id sent is in exactly one list. One bad item never blocks the others; `code` is `not_on_list`, `not_in_set`, `not_an_option`, `unknown_topic` or `unknown_set` | 401; 404 `no_account`; 422; 429 |
+
+- **Grading:** the server marks every bank question from the letter chosen. Only a lesson step's result is taken as sent, because lessons live in the web app.
+- **Time:** the phone's clock is not trusted. An item is stored at the server's time less its age (`sentAt` - `at`, kept between 0 and 7 days).
+- **Review list:** a wrong answer in an exam, a practice or a Quick 5 comes back the next day. Right when due: 3 days, then 7, then done. Wrong again: back to the start.
+- **Limits:** each user can send 60 syncs at once, then 1 a second, and ask for 10 Quick 5s at once, then 1 every 5 seconds (`rate_limit.py`, per worker). At most 1,000 answers and finishes are kept per student and day.
+
 ---
 
 ## 9. Daily limit
