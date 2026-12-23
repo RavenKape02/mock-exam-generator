@@ -6,7 +6,7 @@
 	import type { PatternCell, PatternStep, StepProps } from '#lib/learn/types.js';
 	import Board from '../kit/Board.svelte';
 	import OptionList from '../kit/OptionList.svelte';
-	import PatternFigure from '../kit/PatternFigure.svelte';
+	import PatternFigure from './PatternFigure.svelte';
 	import Words from '../kit/Words.svelte';
 
 	let { step, value = $bindable(), shown, grade, headingId }: StepProps<PatternStep> = $props();

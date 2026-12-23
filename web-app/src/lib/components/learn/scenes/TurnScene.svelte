@@ -3,7 +3,7 @@
 	// and how far, also for a shape that looks the same again.
 	import { radians } from '#lib/learn/scenes.js';
 	import type { PatternShape, SceneParams } from '#lib/learn/types.js';
-	import PatternFigure from '../kit/PatternFigure.svelte';
+	import PatternFigure from '../steps/PatternFigure.svelte';
 
 	let { value, params }: { value: number; params: SceneParams } = $props();
 

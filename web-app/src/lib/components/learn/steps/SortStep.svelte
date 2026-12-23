@@ -5,7 +5,7 @@
 	import { edgeScroll, passedThreshold, zoneAt } from '#lib/learn/drag.js';
 	import type { SortStep, StepProps, Txt } from '#lib/learn/types.js';
 	import { cn } from '#lib/utils.js';
-	import PatternFigure from '../kit/PatternFigure.svelte';
+	import PatternFigure from './PatternFigure.svelte';
 	import PressButton from '../kit/PressButton.svelte';
 	import Words from '../kit/Words.svelte';
 
