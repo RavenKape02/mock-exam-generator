@@ -496,7 +496,7 @@
 			() => (mistakesRun ? (wholeScope ? 'all' : practiceSubject) : subject),
 			(v) => pickSubject(v as SubjectSlug | 'all')
 		}
-		class="grid grid-cols-1 gap-2 @md:grid-cols-2"
+		class="grid grid-cols-1 gap-2 wrap-anywhere @md:grid-cols-2"
 	>
 		{#if offerAll}
 			<!-- A mistakes practice can take every subject in scope at once -->
@@ -598,17 +598,20 @@
 							Timed like the real test. You see the answers after you submit.
 						{/if}
 					</Field.Description>
-					<Segmented
-						label="Mode"
-						bind:value={mode}
-						onchange={pickMode}
-						stretch
-						class="max-w-sm"
-						options={[
-							{ value: 'mock', label: 'Mock exam' },
-							{ value: 'practice', label: 'Practice' }
-						]}
-					/>
+					<!-- With large text these rows scroll sideways, not the page. -->
+					<div class="-m-1 overflow-x-auto p-1">
+						<Segmented
+							label="Mode"
+							bind:value={mode}
+							onchange={pickMode}
+							stretch
+							class="max-w-sm min-w-max"
+							options={[
+								{ value: 'mock', label: 'Mock exam' },
+								{ value: 'practice', label: 'Practice' }
+							]}
+						/>
+					</div>
 				</Field.Set>
 
 				<!-- Exam -->
@@ -616,7 +619,7 @@
 					<Field.Legend>Exam</Field.Legend>
 					<RadioGroup.Root
 						bind:value={() => level, (v) => pickLevel(v as ExamLevel)}
-						class="grid gap-2.5 @md:grid-cols-2"
+						class="grid grid-cols-1 gap-2.5 wrap-anywhere @md:grid-cols-2"
 					>
 						{#each levels as l (l.slug)}
 							<Field.Label for="level-{l.slug}" class="has-[>[data-slot=field]]:rounded-2xl">
@@ -655,7 +658,10 @@
 					<!-- Questions from -->
 					<Field.Set>
 						<Field.Legend>Questions from</Field.Legend>
-						<RadioGroup.Root bind:value={source} class="grid gap-2.5 @md:grid-cols-2">
+						<RadioGroup.Root
+							bind:value={source}
+							class="grid grid-cols-1 gap-2.5 wrap-anywhere @md:grid-cols-2"
+						>
 							<Field.Label for="source-fresh" class="has-[>[data-slot=field]]:rounded-2xl">
 								<Field.Field orientation="horizontal" class="min-h-16 p-3.5!">
 									<Field.Content>
@@ -747,16 +753,18 @@
 							A full exam has every subject. One subject is shorter, and still counts toward your
 							weak topics.
 						</Field.Description>
-						<Segmented
-							label="Exam type"
-							bind:value={type}
-							stretch
-							class="max-w-sm"
-							options={[
-								{ value: 'full', label: 'Full exam' },
-								{ value: 'subject', label: 'One subject' }
-							]}
-						/>
+						<div class="-m-1 overflow-x-auto p-1">
+							<Segmented
+								label="Exam type"
+								bind:value={type}
+								stretch
+								class="max-w-sm min-w-max"
+								options={[
+									{ value: 'full', label: 'Full exam' },
+									{ value: 'subject', label: 'One subject' }
+								]}
+							/>
+						</div>
 						{#if type === 'subject'}
 							{@render subjectPicker()}
 						{/if}
@@ -778,17 +786,19 @@
 							<a href={resolve('app/settings')}>Settings</a>.
 						{/if}
 					</Field.Description>
-					<Segmented
-						label={examType === 'full' ? 'Questions per subject' : 'Questions'}
-						bind:value={count}
-						onchange={pickCount}
-						stretch
-						class="max-w-md"
-						options={(practice ? PRACTICE_COUNTS : counts).map((n) => ({
-							value: n,
-							label: String(n)
-						}))}
-					/>
+					<div class="-m-1 overflow-x-auto p-1">
+						<Segmented
+							label={examType === 'full' ? 'Questions per subject' : 'Questions'}
+							bind:value={count}
+							onchange={pickCount}
+							stretch
+							class="max-w-md min-w-max"
+							options={(practice ? PRACTICE_COUNTS : counts).map((n) => ({
+								value: n,
+								label: String(n)
+							}))}
+						/>
+					</div>
 					{#if extra.length}
 						<div class="rounded-2xl bg-muted p-3.5 text-sm">
 							<p class="text-muted-foreground">
@@ -844,7 +854,7 @@
 			i={2}
 			class="md:col-span-2 lg:sticky lg:top-0 lg:col-span-4 lg:self-start"
 		>
-			<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+			<dl class="grid gap-x-4 gap-y-2 text-sm @min-[12rem]:grid-cols-[auto_1fr]">
 				{#if practice}
 					<dt class="text-muted-foreground">Mode</dt>
 					<dd class="text-right font-medium">Practice</dd>
