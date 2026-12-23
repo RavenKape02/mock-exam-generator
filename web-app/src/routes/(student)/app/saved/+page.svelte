@@ -316,7 +316,7 @@
 				{/if}
 				<Button
 					variant="secondary"
-					class={cn(pill, 'h-10')}
+					class={cn(pill, 'min-h-10')}
 					onclick={showMore}
 					disabled={loadingMore || list.loading}
 				>

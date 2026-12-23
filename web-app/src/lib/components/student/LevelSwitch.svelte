@@ -10,9 +10,12 @@
 	const options = LEVEL_ORDER.map((level) => ({ value: level, label: LEVELS[level].short }));
 </script>
 
-<Segmented
-	label="Exam level"
-	bind:value={() => studyLevel.current, (level: ExamLevel) => (studyLevel.current = level)}
-	{options}
-	class={className}
-/>
+<!-- With large text the row scrolls sideways, never the page. -->
+<div class="-m-1 max-w-[calc(100%+0.5rem)] overflow-x-auto p-1">
+	<Segmented
+		label="Exam level"
+		bind:value={() => studyLevel.current, (level: ExamLevel) => (studyLevel.current = level)}
+		{options}
+		class={className}
+	/>
+</div>

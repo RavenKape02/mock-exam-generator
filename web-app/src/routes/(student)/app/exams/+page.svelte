@@ -161,7 +161,7 @@
 				<Button
 					href={resolve(`app/exams/${saved.id}`)}
 					variant="secondary"
-					class={cn(pill, 'h-10')}
+					class={cn(pill, 'min-h-10')}
 				>
 					{saved.mode === 'practice' ? 'Continue practice' : 'Continue exam'}
 					<ArrowRight data-icon="inline-end" />
@@ -298,7 +298,7 @@
 						{/if}
 						<Button
 							variant="secondary"
-							class={cn(pill, 'h-10')}
+							class={cn(pill, 'min-h-10')}
 							onclick={showMore}
 							disabled={loadingMore || history.loading}
 						>
