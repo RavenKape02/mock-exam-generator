@@ -39,7 +39,8 @@
 			<path d="M{points}{part.closed ? 'Z' : ''}" class={stroke} stroke-dasharray={dash} />
 		{:else if 'circle' in part}
 			{@const [cx, cy, r] = part.circle}
-			<circle {cx} {cy} {r} class={stroke} stroke-dasharray={dash} />
+			{@const fill = part.filled && (part.soft ? 'fill-chalk-soft' : 'fill-chalk')}
+			<circle {cx} {cy} {r} class={[stroke, fill]} stroke-dasharray={dash} />
 		{:else if 'arc' in part}
 			<path d={arcPath(part.arc)} class={stroke} />
 		{:else if 'right' in part}
