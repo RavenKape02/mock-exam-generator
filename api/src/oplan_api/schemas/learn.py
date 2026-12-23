@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import uuid
+from typing import Annotated, Literal
+
+from pydantic import AwareDatetime, Field, StrictBool, StringConstraints
 
 from oplan_api.schemas.base import ApiModel
+from oplan_api.schemas.common import OptionLabel
 from oplan_api.schemas.exams import ExamLevel, SubjectSlug, TopicSlug
-from oplan_api.schemas.paper import PassageOut
+from oplan_api.schemas.paper import PassageOut, QuestionKey
 from oplan_api.schemas.review import ReviewQuestion
 from oplan_api.schemas.usage import Usage
 
@@ -58,3 +62,100 @@ class QuickFive(ApiModel):
     passages: dict[str, PassageOut]
     answered: dict[str, bool]
     usage: Usage
+
+
+# "college/math/algebra/1-like-terms": the lesson's level, subject and topic, then its own slug.
+LessonId = Annotated[
+    str,
+    StringConstraints(
+        pattern=r"^(college|high_school)/[a-z]+/[a-z0-9-]{1,64}/[0-9]-[a-z0-9-]{1,48}$"
+    ),
+]
+StepId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9.-]{1,32}$")]
+
+
+class ReviewAnswerIn(ApiModel):
+    """An answer to a question of the Daily review. The server grades ``chosen``."""
+
+    kind: Literal["review"]
+    id: uuid.UUID
+    question_id: QuestionKey
+    chosen: OptionLabel
+    at: AwareDatetime
+
+
+class QuickAnswerIn(ApiModel):
+    """An answer to a question of a Quick 5. The server grades ``chosen``."""
+
+    kind: Literal["quick5"]
+    id: uuid.UUID
+    set_id: uuid.UUID
+    question_id: QuestionKey
+    chosen: OptionLabel
+    at: AwareDatetime
+
+
+class LessonAnswerIn(ApiModel):
+    """A lesson step's result. Lessons live in the web app, so ``correct`` is taken as sent."""
+
+    kind: Literal["lesson"]
+    id: uuid.UUID
+    lesson_id: LessonId
+    step_id: StepId
+    correct: StrictBool
+    at: AwareDatetime
+
+
+class ReviewFinishIn(ApiModel):
+    kind: Literal["review"]
+    id: uuid.UUID
+    level: ExamLevel
+    at: AwareDatetime
+
+
+class QuickFinishIn(ApiModel):
+    """``id`` is the set's own id, so a set finishes once however often its page is reloaded."""
+
+    kind: Literal["quick5"]
+    id: uuid.UUID
+    at: AwareDatetime
+
+
+class LessonFinishIn(ApiModel):
+    kind: Literal["lesson"]
+    id: uuid.UUID
+    lesson_id: LessonId
+    at: AwareDatetime
+
+
+AnswerIn = Annotated[ReviewAnswerIn | QuickAnswerIn | LessonAnswerIn, Field(discriminator="kind")]
+FinishIn = Annotated[ReviewFinishIn | QuickFinishIn | LessonFinishIn, Field(discriminator="kind")]
+
+
+class SyncIn(ApiModel):
+    """What the phone has saved since its last send, oldest first.
+
+    ``at`` and ``sentAt`` are both from the phone's clock. Only the time between
+    them is used, so a clock that is days off does not matter.
+    """
+
+    sent_at: AwareDatetime
+    answers: list[AnswerIn] = Field(default_factory=list, max_length=50)
+    finishes: list[FinishIn] = Field(default_factory=list, max_length=20)
+
+
+RejectCode = Literal["not_on_list", "not_in_set", "not_an_option", "unknown_topic", "unknown_set"]
+
+
+class Rejected(ApiModel):
+    """An item that can never be saved, and why. The phone drops it."""
+
+    id: uuid.UUID
+    code: RejectCode
+
+
+class SyncOut(ApiModel):
+    """Every id sent is in exactly one of the two lists, and the phone drops both."""
+
+    saved: list[uuid.UUID]
+    rejected: list[Rejected]
