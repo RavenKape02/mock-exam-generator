@@ -4,7 +4,6 @@
 	import { untrack } from 'svelte';
 	import { LETTERS } from '#lib/learn/play.js';
 	import type { PatternCell, PatternStep, StepProps } from '#lib/learn/types.js';
-	import { cn } from '#lib/utils.js';
 	import Board from '../kit/Board.svelte';
 	import OptionList from '../kit/OptionList.svelte';
 	import PatternFigure from '../kit/PatternFigure.svelte';
@@ -41,18 +40,17 @@
 				<!-- Places still to come are empty, so nothing moves when a picture appears. -->
 				<li
 					aria-hidden={i >= visible || undefined}
-					class={cn(
+					class={[
 						'grid aspect-square place-items-center rounded-md border-2',
 						missing ? 'border-dashed border-chalk-axis' : 'border-chalk-line'
-					)}
+					]}
 				>
 					{#if i < visible}
 						<PatternFigure
 							cell={cell ?? (grade ? step.options[step.answer] : MISSING)}
-							class={cn(
-								'p-[6%]',
-								(cell ? step.notes && i >= start : grade && !wasGraded) && 'animate-rise'
-							)}
+							class="p-[6%] {(cell ? step.notes && i >= start : grade && !wasGraded)
+								? 'animate-rise'
+								: ''}"
 						/>
 					{/if}
 				</li>
@@ -64,13 +62,10 @@
 	<!-- One note at a time, in the room of two lines, so what is below it stays where it is. -->
 	<p
 		role="status"
-		class={cn(
-			'relative text-lg leading-normal text-pretty short:text-base',
-			!ready && 'min-h-[3em]'
-		)}
+		class={['relative text-lg leading-normal text-pretty short:text-base', !ready && 'min-h-[3em]']}
 	>
 		{#if last >= start}<span class="sr-only">{step.frames[last]?.alt ?? MISSING.alt}.</span>{/if}
-		{#key last}<Words text={note} class={cn('block', last >= start && 'animate-rise')} />{/key}
+		{#key last}<Words text={note} class="block {last >= start ? 'animate-rise' : ''}" />{/key}
 	</p>
 {/if}
 {#if ready}

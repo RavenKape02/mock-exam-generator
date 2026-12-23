@@ -3,7 +3,6 @@
 	// should be is written under it.
 	import { untrack } from 'svelte';
 	import type { MistakeStep, StepProps } from '#lib/learn/types.js';
-	import { cn } from '#lib/utils.js';
 	import Board from '../kit/Board.svelte';
 	import OptionList from '../kit/OptionList.svelte';
 	import Picture from '../kit/Picture.svelte';
@@ -32,7 +31,7 @@
 		{#snippet body(i)}
 			<Words text={step.lines[i]} />
 			{#if grade && i === step.answer}
-				<span class={cn('mt-1 block font-semibold text-success', !wasGraded && 'animate-rise')}>
+				<span class={['mt-1 block font-semibold text-success', !wasGraded && 'animate-rise']}>
 					{@render fix()}
 				</span>
 			{/if}

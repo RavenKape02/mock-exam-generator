@@ -3,7 +3,6 @@
 	// sentence is a label around its words with a hidden radio button in it. A button would be a box
 	// of its own; a label runs on in the line like any text.
 	import type { LessonText, SentenceStep, StepProps } from '#lib/learn/types.js';
-	import { cn } from '#lib/utils.js';
 	import ChalkMark from '../ChalkMark.svelte';
 	import Words from '../kit/Words.svelte';
 
@@ -42,7 +41,7 @@
 					{@const mark = markOf(i)}
 					{j ? ' ' : ''}<label
 						data-mark={mark}
-						class={cn(
+						class={[
 							// The see-through border fills the gap between two lines, so no tap falls in it.
 							'-mx-0.5 touch-manipulation rounded-md border-y-[0.24em] border-transparent box-decoration-clone bg-clip-padding px-0.5 py-[0.1em] transition-colors duration-100 has-focus-visible:outline-2 has-focus-visible:outline-ring',
 							!grade && 'cursor-pointer',
@@ -53,7 +52,7 @@
 									: i === value
 										? 'bg-foreground text-background'
 										: !grade && 'active:bg-track hover:pointer-fine:bg-muted'
-						)}
+						]}
 						><input
 							type="radio"
 							class="sr-only"

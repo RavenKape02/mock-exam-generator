@@ -4,7 +4,6 @@
 	import { untrack } from 'svelte';
 	import { LETTERS } from '#lib/learn/play.js';
 	import type { SolveLine, SolvePlay, StepProps } from '#lib/learn/types.js';
-	import { cn } from '#lib/utils.js';
 	import Board from '../kit/Board.svelte';
 	import OptionList from '../kit/OptionList.svelte';
 	import Picture from '../kit/Picture.svelte';
@@ -35,20 +34,20 @@
 	<!-- New lines are read out. The answer panel already speaks after Check, so this stays quiet then. -->
 	<ol aria-live={grade ? 'off' : 'polite'} class="grid w-full gap-3.5 short:gap-2">
 		{#each given.slice(0, shown) as line, i (i)}
-			<li class={cn(i >= start && 'animate-rise')}>{@render written(line)}</li>
+			<li class={[i >= start && 'animate-rise']}>{@render written(line)}</li>
 		{/each}
 		{#if next}
 			<!-- The answer already takes its room here, unseen, so Check moves nothing. -->
 			<li
-				class={cn(
+				class={[
 					'grid items-center rounded-lg outline-2 outline-offset-4 outline-dashed *:col-start-1 *:row-start-1 short:outline-offset-2',
 					grade ? 'outline-transparent' : 'outline-chalk-axis'
-				)}
+				]}
 			>
-				<span id="{id}-next" class={cn('text-lg text-chalk-soft', grade && 'invisible')}>
+				<span id="{id}-next" class={['text-lg text-chalk-soft', grade && 'invisible']}>
 					What comes next?
 				</span>
-				<span class={cn(!grade && 'invisible', grade && !wasGraded && 'animate-rise')}>
+				<span class={[!grade && 'invisible', grade && !wasGraded && 'animate-rise']}>
 					{@render written(next)}
 				</span>
 			</li>
