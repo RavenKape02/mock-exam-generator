@@ -44,6 +44,10 @@ class User(Base):
     )
     default_count: Mapped[int] = mapped_column(SmallInteger, server_default=text("60"))
     timer_on_by_default: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    # When the student takes the real exam; NULL until they say. Learn's study plan uses it.
+    exam_date: Mapped[date | None] = mapped_column(Date)
+    # Whether Learn may give a tiny vibration on a tap (Android only).
+    buzz: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
     # RQ3 accounts made by the researcher.
     is_test_account: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
 
