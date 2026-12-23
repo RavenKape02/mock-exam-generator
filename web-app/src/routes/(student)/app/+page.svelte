@@ -225,8 +225,8 @@
 			</p>
 			<DailyMeter {left} {limit} class="mt-4" />
 			<p class="mt-3 text-xs leading-relaxed text-muted-foreground">
-				Each exam uses up its question count. That's enough for {fullExamsLeft} full exams at 60 questions
-				per subject.
+				Each exam and Quick 5 uses up its question count. That's enough for {fullExamsLeft} full exams
+				at 60 questions per subject.
 			</p>
 		</Panel>
 
