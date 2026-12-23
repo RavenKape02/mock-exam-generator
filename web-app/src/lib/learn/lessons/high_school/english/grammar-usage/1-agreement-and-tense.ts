@@ -10,7 +10,7 @@ export default {
 			body: [
 				'The **subject** is who or what the sentence is about. The verb must match it.',
 				'When the subject is one person or thing, the verb in the present takes -s: the dog barks. When it is more than one, the verb has no -s: the dogs bark.',
-				'I and you also take no -s: I walk, you walk.'
+				'I and you also take no -s: I walk, you walk. Learn these too: I am, I was, you are, you were.'
 			],
 			board: ['one: barks, is, was, has', 'many: bark, are, were, have']
 		},
@@ -36,7 +36,7 @@ export default {
 			id: 'sort-subjects',
 			type: 'sort',
 			title: 'Which verb fits?',
-			hint: 'Try each one with “in the park”. Is it one, or more than one?',
+			hint: 'Say each one with “plays in the park”, then with “play in the park”. Is it one, or more than one?',
 			groups: ['“plays”', '“play”'],
 			items: [
 				{ text: 'My brother', group: 0 },
