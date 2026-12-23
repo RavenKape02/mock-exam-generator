@@ -198,7 +198,7 @@ export const FAQ = {
 		},
 		{
 			q: 'Where do the questions come from?',
-			a: 'From published reviewer books and free online reviewers, and each one was checked. Your answer review shows where each question comes from, and the terms of use list every source.'
+			a: 'From published reviewer books and free online reviewers, and each one was checked. Your answer review shows where each question comes from, and the terms of use list every source. The lessons in Learn use our own examples.'
 		},
 		{
 			q: 'What do you need from me?',
