@@ -86,8 +86,8 @@
 	/** Counts "Start over", so that a fresh start on the same position also gets a fresh step. */
 	let round = $state(0);
 	let direction = $state<'next' | 'prev'>('next');
-	/** Opened in the middle of a lesson, and still on that first screen */
-	let resumed = $state(untrack(() => reached > 0));
+	/** Opened with some of the lesson done, and still on that first screen */
+	let resumed = $state(untrack(() => reached > 0 || marks.some((m) => m.grade)));
 	let panelOpen = $state(false);
 	let panelHeight = $state(0);
 	let footerHeight = $state(0);
