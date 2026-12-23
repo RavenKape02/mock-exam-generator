@@ -4,7 +4,7 @@
 	// the player ever waits for the network.
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { api, ApiError } from '#lib/api/client.js';
 	import {
@@ -33,7 +33,7 @@
 	} from '#lib/state/learn-outbox.js';
 	import { clearPlace, readPlace, writePlace } from '#lib/state/learn-place.js';
 	import Message from './Message.svelte';
-	import { titleOf, type RunRequest } from './request.js';
+	import { runKey, titleOf, type RunRequest } from './request.js';
 	import Skeleton from './Skeleton.svelte';
 
 	interface Props {
@@ -64,7 +64,7 @@
 	const title = $derived(titleOf(request));
 	const exitHref = resolve('app/learn');
 	let userId = '';
-	/** The student went to another page: a late reply may not change the address any more. */
+	/** The student went to another page. */
 	let gone = false;
 
 	onMount(() => {
@@ -180,8 +180,17 @@
 		return { kind: 'playing', run: { kind: 'quick5', title, steps, before, setId: set.id } };
 	}
 
+	/** On the way to another page or run, whose files may still be loading. */
+	function leaving(): boolean {
+		const to = navigating.to?.url;
+		if (!to) return false;
+		const { pathname, searchParams } = page.url;
+		return to.pathname !== pathname || runKey(to.searchParams) !== runKey(searchParams);
+	}
+
 	async function keepSet({ level, subject, topic }: RunRequest & { kind: 'quick5' }, id: string) {
-		if (gone) return;
+		// A new address now would cancel the way out.
+		if (gone || leaving()) return;
 		const query = `quick=${level}/${subject}/${topic}&set=${id}`;
 		// eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() plus a query
 		await goto(`${resolve('app/learn/play')}?${query}`, { replace: true, reset: false });
