@@ -55,7 +55,11 @@
 	bind:this={list}
 	role="radiogroup"
 	aria-labelledby={labelledby}
-	class={cn('grid gap-2', columns === 2 && 'grid-cols-2 gap-2.5')}
+	class={cn(
+		'grid gap-2',
+		// Never more than two (34%), and one when large text leaves no room for two
+		columns === 2 && 'grid-cols-[repeat(auto-fit,minmax(min(100%,max(8rem,34%)),1fr))] gap-2.5'
+	)}
 >
 	{#each options as option, i (i)}
 		{@const mark = markOf(i)}
