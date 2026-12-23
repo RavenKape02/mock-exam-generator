@@ -2,16 +2,31 @@
 
 from __future__ import annotations
 
+import threading
+import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Any
 
+from sqlalchemy import Engine, delete, text
 from sqlalchemy.orm import Session
 
-from oplan_api.models import LearnAnswer, LearnFinish, Question, QuickSet, ReviewItem, Topic, User
+from oplan_api.models import (
+    DeletedUser,
+    LearnAnswer,
+    LearnFinish,
+    Question,
+    QuickSet,
+    ReviewItem,
+    Topic,
+    User,
+)
 from oplan_api.services.timeutil import local_day, utc_now
 from tests.conftest import make_settings
+from tests.factories import make_question, make_topic, make_user, seeded_subject
 
 TZ = make_settings().tz
 
@@ -119,4 +134,83 @@ def make_finish(
     )
     session.add(finish)
     session.flush()
+    return finish
+
+
+# --- Races: real connections and commits, cleaned up afterwards -------------
+
+
+@dataclass(frozen=True)
+class CommittedBank:
+    """A student and one math topic of new questions, committed for real."""
+
+    user_id: str
+    topic: str
+    question_ids: list[str]
+
+
+@contextmanager
+def committed_bank(engine: Engine, user_id: str, count: int) -> Iterator[CommittedBank]:
+    """``count`` new questions (key B) and a student, so two connections can race on them."""
+    slug = f"race-{user_id.removeprefix('user_').lower()}"
+
+    def clean() -> None:
+        with Session(engine) as session:
+            session.execute(delete(User).where(User.clerk_id == user_id))
+            session.execute(delete(DeletedUser).where(DeletedUser.clerk_id == user_id))
+            session.execute(delete(Question).where(Question.id.startswith(f"{slug}-")))
+            session.execute(delete(Topic).where(Topic.slug == slug))
+            session.commit()
+
+    clean()
+    try:
+        with Session(engine) as session:
+            topic = make_topic(session, seeded_subject(session), slug=slug)
+            questions = [make_question(session, topic, id=f"{slug}-{n:02d}") for n in range(count)]
+            make_user(session, clerk_id=user_id)
+            ids = [q.id for q in questions]
+            session.commit()
+        yield CommittedBank(user_id=user_id, topic=slug, question_ids=ids)
+    finally:
+        clean()
+
+
+def wait_for_lock_waits(engine: Engine, count: int = 1, timeout: float = 10.0) -> None:
+    """Block until ``count`` backends of this database wait on a lock."""
+    deadline = time.monotonic() + timeout
+    query = text(
+        "select count(*) from pg_stat_activity "
+        "where datname = current_database() and wait_event_type = 'Lock'"
+    )
+    with engine.connect() as conn:
+        while time.monotonic() < deadline:
+            if conn.execute(query).scalar_one() >= count:
+                return
+            time.sleep(0.02)
+    raise AssertionError(f"fewer than {count} requests waited on a lock")
+
+
+def in_threads(*calls: Callable[[], Any]) -> Callable[[], list[Any]]:
+    """Start each call in its own thread. The returned function waits and gives the results.
+
+    A call that raises gives its exception, so the test can look at it.
+    """
+    results: list[Any] = [None] * len(calls)
+
+    def run(index: int, call: Callable[[], Any]) -> None:
+        try:
+            results[index] = call()
+        except BaseException as exc:  # inspected in the main thread
+            results[index] = exc
+
+    threads = [threading.Thread(target=run, args=pair) for pair in enumerate(calls)]
+    for thread in threads:
+        thread.start()
+
+    def finish() -> list[Any]:
+        for thread in threads:
+            thread.join(timeout=30)
+        assert not any(thread.is_alive() for thread in threads)
+        return results
+
     return finish
