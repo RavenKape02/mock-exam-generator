@@ -100,7 +100,7 @@ export default {
 				{ text: '5 × 4 ÷ 2', group: 1 },
 				{ text: '40 ÷ (3 + 5)', group: 0 }
 			],
-			why: 'Adding comes first only inside brackets. When × and ÷ stand side by side, the left one goes first.'
+			why: 'With × or ÷ in the line, adding comes first only when it is inside brackets. When × and ÷ stand side by side, the left one goes first.'
 		},
 		{
 			id: 'find-mistake',
