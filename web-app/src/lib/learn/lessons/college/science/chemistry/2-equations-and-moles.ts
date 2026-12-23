@@ -56,7 +56,7 @@ export default {
 			type: 'card',
 			title: 'A mole is a count',
 			body: [
-				'A dozen is 12 things. A **mole** is about 6.02 × 10^23 things. It is that large because atoms are so small.',
+				'A dozen is 12 things. A **mole** (mol) is about 6.02 × 10^23 things. It is that large because atoms are so small.',
 				'Add up the atomic masses to get the grams in one mole. For water: 1 + 1 + 16 = 18 grams.',
 				'The big numbers in an equation count **moles**, not grams. So always go: grams, moles, moles, grams.'
 			],
