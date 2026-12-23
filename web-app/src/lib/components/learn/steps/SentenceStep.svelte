@@ -67,15 +67,17 @@
 						onclick={pick}
 						class={[
 							// The see-through border fills the gap between two lines, so no tap falls in it.
-							'-mx-0.5 touch-manipulation scroll-my-2 rounded-md border-y-[0.24em] border-transparent box-decoration-clone bg-clip-padding px-0.5 py-[0.1em] transition-colors duration-100',
-							ring && 'has-focus-visible:outline-2 has-focus-visible:outline-ring',
+							'-mx-0.5 touch-manipulation scroll-my-2 rounded-md border-y-[0.24em] border-transparent box-decoration-clone bg-clip-padding px-0.5 py-[0.1em] transition-colors duration-100 forced-colors:border-[Canvas]',
+							ring &&
+								'has-focus-visible:outline-2 has-focus-visible:outline-ring forced-colors:outline-[CanvasText]',
 							!grade && 'cursor-pointer',
 							mark === 'right'
 								? 'bg-success-soft text-success underline decoration-2 underline-offset-[0.22em]'
 								: mark === 'wrong'
 									? 'bg-danger-soft text-danger'
 									: i === value
-										? 'bg-foreground text-background'
+										? // Forced colours would take the fill away, and with it the only sign of the choice.
+											'bg-foreground text-background forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none'
 										: !grade && 'active:bg-track hover:pointer-fine:bg-muted'
 						]}
 						><input
