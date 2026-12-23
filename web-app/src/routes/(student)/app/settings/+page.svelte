@@ -201,7 +201,9 @@
 	async function removeAccount() {
 		deleting = true;
 		deleteError = '';
+		let userId: string | undefined;
 		try {
+			userId = (await getClerk()).user?.id;
 			await deleteAccount();
 		} catch (error) {
 			deleting = false;
@@ -216,7 +218,7 @@
 		// The account's exams are gone, so the copies of their answers on this device go too, and
 		// what Learn kept here.
 		clearAllBackups();
-		await endLearn(null, false);
+		if (userId) await endLearn(userId);
 		try {
 			// The Clerk user is gone already; this clears the session in this browser.
 			await (await getClerk()).signOut();
@@ -232,7 +234,7 @@
 			: `your ${examCount} exam${examCount === 1 ? '' : 's'}`
 	);
 	const deleteText = $derived(
-		`This removes your account, ${examsText} and every score. It can't be undone.`
+		`This removes your account, ${examsText}, every score and everything you did in Learn. It can't be undone.`
 	);
 </script>
 
@@ -564,7 +566,7 @@
 	title="Delete your account?"
 	description={studyAccount
 		? undefined
-		: `Your account, ${examsText} and every score will be deleted for good. You can't undo this.`}
+		: `Your account, ${examsText}, every score and everything you did in Learn will be deleted for good. You can't undo this.`}
 >
 	{#if !studyAccount}
 		<Field.Field>
