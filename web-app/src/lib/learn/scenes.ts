@@ -76,6 +76,15 @@ export function lineEnds(slope: number, intercept: number, limit: number): [Poin
 }
 
 /**
+ * Where the step that shows the slope starts: at the y-axis, or one to its left when that leaves the
+ * paper. A line too steep for a whole step on the paper has none.
+ */
+export const stepStart = (slope: number, intercept: number, limit: number) =>
+	[0, -1].find((x) =>
+		[x, x + 1].every((end) => Math.abs(slope * end + intercept) <= limit + 1e-9)
+	) ?? null;
+
+/**
  * The part of y = a(x − h)² + k on the paper as one quadratic curve: start, control point, end.
  * It is exact, because the two tangents of a parabola always meet halfway between its ends.
  */

@@ -1,7 +1,7 @@
 <script lang="ts">
 	// A straight line on graph paper, its slope moving. The small steps show the slope: one across,
 	// then that many up or down. `compare` is a second slope, dashed, through the same point.
-	import { lineEnds, numberOf } from '#lib/learn/scenes.js';
+	import { lineEnds, numberOf, stepStart } from '#lib/learn/scenes.js';
 	import type { SceneParams } from '#lib/learn/types.js';
 
 	let { value, params }: { value: number; params: SceneParams } = $props();
@@ -17,10 +17,7 @@
 	const other = $derived(
 		params.compare === undefined ? null : lineEnds(numberOf(params, 'compare'), intercept, LIMIT)
 	);
-	/** Where the step starts: to the right of the y-axis, or to its left when that leaves the paper */
-	const from = $derived(
-		[0, -1].find((n) => Math.abs(value * (n + 1) + intercept) <= LIMIT) ?? null
-	);
+	const from = $derived(stepStart(value, intercept, LIMIT));
 </script>
 
 <svg

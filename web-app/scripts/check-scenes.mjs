@@ -20,6 +20,7 @@ import {
 	readout,
 	seasonView,
 	show,
+	stepStart,
 	tidyStep,
 	wrapWords
 } from '../src/lib/learn/scenes.ts';
@@ -227,6 +228,22 @@ for (const [slope, intercept] of [
 	}
 	assert.ok(ends[0][0] < ends[1][0]);
 }
+// The step beside the line stays on the paper too, or is not drawn.
+assert.deepEqual(
+	[
+		[2.5, 1],
+		[-3, 2],
+		[6, 0],
+		[5, 3],
+		[-5, -3],
+		[8, 0],
+		[8, 1],
+		[-7, 0],
+		[8, 4],
+		[1, 7]
+	].map(([slope, intercept]) => stepStart(slope, intercept, 6)),
+	[0, 0, 0, -1, -1, null, null, null, -1, null]
+);
 // A parabola is one quadratic curve from three points: its middle must be on the curve too.
 for (const [a, h, k] of [
 	[1, 3, 0],
