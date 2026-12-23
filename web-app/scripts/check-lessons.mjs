@@ -111,6 +111,8 @@ function* textProblems(/** @type {string} */ text) {
 	}
 	if (/\\sqrt\s*\[/.test(text)) yield 'uses \\sqrt[ ]: only square roots show';
 	if ((text.match(/(?<!\\)\$/g)?.length ?? 0) % 2) yield 'has a $ without its pair';
+	const bare = /\^(?![{\d\\A-Za-z]|-\d).?/.exec(text);
+	if (bare) yield `shows "${bare[0]}": put what is raised in braces, as in H^{+}`;
 	if (/\n\s*\n/.test(text)) yield 'has a blank line: use one text for each paragraph';
 	if (TABLE.test(text)) yield 'has a table';
 	// Typed with one backslash, \frac, \times and \rightarrow start with a control character, and \neq

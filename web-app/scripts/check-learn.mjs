@@ -287,7 +287,7 @@ const answers = [
 	['s4.2', 2, 0, 'The answer is C.'],
 	['s5', 1, 0, 'The answer is B.'],
 	['s6', 1, 2, 'The mistake is in line 2.'],
-	['s8', 2, 0, 'The proof is sentence 3.'],
+	['s8', 2, 0, 'The answer is sentence 3.'],
 	['s9', 0, 1, 'The answer is A.'],
 	['s10', 1, 0, 'The answer is B.'],
 	['s11', 2.5, 1.9, undefined],
@@ -734,6 +734,7 @@ await check('the validator finds each mistake', () => {
 		['"\\times"', (l) => (stepOf(l, 's5').options = ['$3 \times 4$', '7'])],
 		['"\\neq"', (l) => (l.steps[0].body = ['$x \neq 3$'])],
 		['line break between two $', (l) => (l.steps[0].body = ['$x =\n3$'])],
+		['shows "^+"', (l) => (l.steps[0].body = ['H^+ is an ion'])],
 		['has a blank line', (l) => (l.steps[0].body = ['One.\n\nTwo.'])],
 		['exactly one of shapes', (l) => delete stepOf(l, 's9').frames[0].text],
 		[
