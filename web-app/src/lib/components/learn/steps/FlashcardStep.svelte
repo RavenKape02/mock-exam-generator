@@ -12,6 +12,7 @@
 	/** Turned over at least once, so the student has seen the answer */
 	let seen = $state(false);
 	let rating = $state<HTMLElement>();
+	let answer = $state<HTMLElement>();
 
 	async function flip(event: MouseEvent) {
 		// The second tap of a double tap on the step before may not turn a card nobody has read.
@@ -20,7 +21,9 @@
 		if (seen) return;
 		seen = true;
 		await tick();
+		// The buttons come into view, but a long answer is read first: its first line stays on screen.
 		rating?.scrollIntoView({ block: 'nearest' });
+		answer?.scrollIntoView({ block: 'nearest' });
 	}
 
 	/** Enter held down would turn the card over and over. */
@@ -54,7 +57,11 @@
 			<span class="text-base font-normal text-chalk-soft">Tap to flip</span>
 		</span>
 		<span aria-hidden={!open} class="rotate-y-180 border-2 border-key-edge bg-card">
-			<Words text={step.back} />
+			<span class="relative">
+				<!-- The place of the first line. The whole answer can be taller than the screen. -->
+				<span bind:this={answer} class="absolute top-0 h-[1lh] w-px scroll-mt-6"></span>
+				<Words text={step.back} />
+			</span>
 			{#if step.note !== undefined}
 				<Words text={step.note} class="text-base font-normal text-muted-foreground" />
 			{/if}
