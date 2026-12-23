@@ -19,9 +19,9 @@ export default {
 			type: 'solve',
 			title: 'Watch: fill the square',
 			hint: 'Read a box like a street corner: one letter from the top, one from the side.',
-			problem: 'Tt × Tt\nHow many are short?',
+			problem: 'Tt × Tt\nWhat is the chance of a short child?',
 			picture: {
-				alt: 'A square with two columns and two rows. The columns are marked T and t for one parent. The rows are marked T and t for the other parent. The four boxes are empty.',
+				alt: 'A square with two columns and two rows. The columns are marked T and t for one parent. The rows are marked T and t for the other parent. The boxes read TT and Tt in the top row, Tt and tt in the bottom row.',
 				draw: [
 					{
 						line: [
@@ -47,7 +47,11 @@ export default {
 					{ label: 'T', at: [41, 11] },
 					{ label: 't', at: [75, 11] },
 					{ label: 'T', at: [14, 37] },
-					{ label: 't', at: [14, 71] }
+					{ label: 't', at: [14, 71] },
+					{ label: 'TT', at: [41, 37] },
+					{ label: 'Tt', at: [75, 37] },
+					{ label: 'Tt', at: [41, 71] },
+					{ label: 'tt', at: [75, 71] }
 				]
 			},
 			lines: [
@@ -62,7 +66,37 @@ export default {
 			type: 'solve',
 			title: 'Now with a short parent',
 			hint: 'Write the letters each parent can give. The short parent has only one kind.',
-			problem: 'Tt × tt\nHow many are short?',
+			problem: 'Tt × tt\nWhat is the chance of a short child?',
+			picture: {
+				alt: 'A square with two columns and two rows. The columns are marked T and t for one parent. The rows are marked t and t for the short parent. The four boxes are empty.',
+				draw: [
+					{
+						line: [
+							[24, 20],
+							[92, 20],
+							[92, 88],
+							[24, 88]
+						],
+						closed: true
+					},
+					{
+						line: [
+							[58, 20],
+							[58, 88]
+						]
+					},
+					{
+						line: [
+							[24, 54],
+							[92, 54]
+						]
+					},
+					{ label: 'T', at: [41, 11] },
+					{ label: 't', at: [75, 11] },
+					{ label: 't', at: [14, 37] },
+					{ label: 't', at: [14, 71] }
+				]
+			},
 			lines: [
 				{ text: 'Top: T, t. Side: t, t', note: 'The short parent can only give t' },
 				{
