@@ -36,7 +36,7 @@ export default {
 				],
 				[
 					'Then think about what heats or cools, because these machines usually use the most.',
-					'Ironing all the clothes at one time, for example, takes less power than heating the iron again every morning.',
+					'Ironing all the clothes at one time, for example, uses less electricity than heating the iron again every morning.',
 					'Finally, keep your bills in one envelope.',
 					'Three months of numbers will tell you more than one surprising total.'
 				]
@@ -134,7 +134,7 @@ export default {
 		{
 			id: 'leash',
 			type: 'question',
-			title: 'Why is this detail there?',
+			title: 'Why give the leash price?',
 			hint: 'What does the same sentence compare the price with? How does that help the writer’s request?',
 			text: 'dogs',
 			board: ['“A leash costs less than two hundred pesos”'],
