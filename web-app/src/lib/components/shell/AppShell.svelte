@@ -45,12 +45,14 @@
 	// From the md breakpoint (48rem) the main area scrolls on its own: smooth it with Lenis where
 	// there is one, and start each new page at the top (SvelteKit only resets the window).
 	// Lenis only runs with a mouse or trackpad, and starts a moment after the first paint, so the
-	// reset does not wait for it. Back/forward keeps the browser's position.
+	// reset does not wait for it. Back/forward keeps the browser's position, and so does a page that
+	// writes its own choice in the address (Learn's level and subject).
 	let mainEl: HTMLElement | undefined = $state();
 	let mainLenis: Lenis | null = null;
 	const smoothMain = smoothElement('(min-width: 48rem)', (l) => (mainLenis = l));
-	afterNavigate(({ type }) => {
+	afterNavigate(({ type, from, to }) => {
 		if (type === 'popstate') return;
+		if (type === 'goto' && from?.url.pathname === to?.url.pathname) return;
 		if (mainLenis) mainLenis.scrollTo(0, { immediate: true, force: true });
 		else if (mainEl) mainEl.scrollTop = 0;
 	});
