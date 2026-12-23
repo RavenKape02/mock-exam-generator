@@ -4,8 +4,9 @@ Every query is limited to the student's own rows. Questions are named by id only
 their text, options, right answers and explanations are bank content, not the
 student's data. Exam answers come from submitted exams only. An exam in progress can
 already hold graded rows (a practice Check writes them), so this rule keeps the
-file from saying anything about its key. Learn answers are all listed: the student
-saw the right answer as soon as they gave them.
+file from saying anything about its key. Learn answers are all listed, but one to a
+question in the open exam comes without its letter: exams reuse questions seen in
+Learn, and the letter of a right answer is the key.
 
 The admin audit log is left out. Its rows about a student only record the
 test-account mark, which ``account.isTestAccount`` already shows.
@@ -55,6 +56,7 @@ from oplan_api.schemas.my_data import (
     ExportUsageDay,
     MyData,
 )
+from oplan_api.services.pool import in_progress_question_ids
 from oplan_api.services.records import exam_records
 from oplan_api.services.reports import shown_note
 
@@ -297,6 +299,7 @@ def _quick_sets(session: Session, user_id: str) -> list[ExportQuickSet]:
 
 
 def _learn_answers(session: Session, user_id: str) -> list[ExportLearnAnswer]:
+    in_open_exam = in_progress_question_ids(session, user_id)
     rows = session.execute(
         select(LearnAnswer, Subject.slug, Topic.slug)
         .join(Subject, Subject.id == LearnAnswer.subject_id)
@@ -312,7 +315,7 @@ def _learn_answers(session: Session, user_id: str) -> list[ExportLearnAnswer]:
             question_id=answer.question_id,
             lesson_id=answer.lesson_id,
             step_id=answer.step_id,
-            chosen=answer.chosen,
+            chosen=None if answer.question_id in in_open_exam else answer.chosen,
             correct=answer.is_correct,
             answered_at=answer.answered_at,
         )

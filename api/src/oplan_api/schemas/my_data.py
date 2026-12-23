@@ -131,7 +131,8 @@ class ExportLearnAnswer(ApiModel):
     """One answer given in Learn.
 
     A lesson step has ``lessonId`` and ``stepId``; the others have ``questionId``
-    and ``chosen``.
+    and ``chosen``. ``chosen`` is null while the question is in the student's open
+    exam. ``correct`` stays: alone it does not give the key, and Quick 5 shows it too.
     """
 
     kind: LearnKind

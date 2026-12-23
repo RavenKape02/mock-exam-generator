@@ -27,6 +27,8 @@ from oplan_api.models import (
 from oplan_api.services import my_data
 from tests.conftest import make_settings
 from tests.factories import (
+    add_item,
+    add_section,
     make_exam,
     make_question,
     make_topic,
@@ -573,6 +575,42 @@ def test_learn_data_is_newest_first(
             "finishedAt": "2026-12-01T02:00:00Z",
         },
     ]
+
+
+def test_a_learn_answer_hides_its_letter_while_the_question_is_in_the_open_exam(
+    auth_client: TestClient, tokens: TokenFactory, db_session: Session, user: User, topic: Topic
+) -> None:
+    """Exams reuse questions seen in Learn, and a right answer's letter is the key."""
+    right, wrong, elsewhere = questions(db_session, topic, 3)
+    other = make_user(db_session, clerk_id=OTHER)
+    quick = make_set(db_session, user, topic, [right, wrong, elsewhere])
+    for question, chosen in ((right, "B"), (wrong, "A"), (elsewhere, "B")):
+        make_answer(db_session, user, question, chosen, kind="quick5", set_id=quick.id)
+    # Someone else's open exam hides nothing in this student's file.
+    exam, theirs = make_exam(db_session, user), make_exam(db_session, other)
+    for paper, asked in ((exam, [right, wrong]), (theirs, [elsewhere])):
+        add_section(db_session, paper, seeded_subject(db_session))
+        for position, question in enumerate(asked):
+            add_item(db_session, paper, question, position)
+
+    def answers() -> dict[str, tuple[str | None, bool]]:
+        rows = export(auth_client, tokens).json()["learnAnswers"]
+        return {row["questionId"]: (row["chosen"], row["correct"]) for row in rows}
+
+    assert answers() == {
+        right.id: (None, True),
+        wrong.id: (None, False),
+        elsewhere.id: ("B", True),
+    }
+
+    exam.status, exam.submitted_at = "done", DAY
+    db_session.flush()
+
+    assert answers() == {
+        right.id: ("B", True),
+        wrong.id: ("A", False),
+        elsewhere.id: ("B", True),
+    }
 
 
 def fill(db_session: Session, user: User, asked: list[Question]) -> list[Exam]:
