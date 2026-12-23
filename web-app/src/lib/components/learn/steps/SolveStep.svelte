@@ -19,6 +19,17 @@
 	const left = $derived(step.ask === null ? undefined : step.lines[step.ask]);
 	/** The line to find, once every line before it is there */
 	const next = $derived(shown >= given.length ? left : undefined);
+
+	let list = $state<HTMLElement>();
+
+	// The player scrolls down by all that a press added. When the answers come with the last line,
+	// that can push the line itself off the screen, so it is brought back before anything is drawn.
+	$effect(() => {
+		if (shown <= start) return;
+		const line = list?.children[shown - 1];
+		const frame = requestAnimationFrame(() => line?.scrollIntoView({ block: 'nearest' }));
+		return () => cancelAnimationFrame(frame);
+	});
 </script>
 
 {#snippet written({ text, note }: SolveLine)}
@@ -32,7 +43,11 @@
 <Board>
 	<p><Words text={step.problem} /></p>
 	<!-- New lines are read out. The answer panel already speaks after Check, so this stays quiet then. -->
-	<ol aria-live={grade ? 'off' : 'polite'} class="grid w-full gap-3.5 short:gap-2">
+	<ol
+		bind:this={list}
+		aria-live={grade ? 'off' : 'polite'}
+		class="grid w-full gap-3.5 *:scroll-my-5 short:gap-2"
+	>
 		{#each given.slice(0, shown) as line, i (i)}
 			<li class={[i >= start && 'animate-rise']}>{@render written(line)}</li>
 		{/each}
