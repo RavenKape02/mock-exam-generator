@@ -20,6 +20,10 @@ STUDENT_TABLES = {
     "exam_topic_results": "your score for each subject and topic",
     "seen_questions": "Questions you have seen:",
     "saved_questions": "Questions you save:",
+    "review_items": "Questions to review again:",
+    "quick_sets": "Quick 5 sets:",
+    "learn_answers": "Your Learn answers:",
+    "learn_finishes": "Lessons and tasks you finish:",
     "usage_days": "Your daily count:",
     "question_reports": "Questions you report:",
 }

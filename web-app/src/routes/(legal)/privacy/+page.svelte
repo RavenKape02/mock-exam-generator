@@ -1,7 +1,7 @@
 <!--
 	Privacy policy. Every statement here is checked against the code (api/src/oplan_api models,
 	routers/me.py, services/my_data.py, services/reports.py, services/seen.py, services/admin/,
-	services/turnstile.py, security_headers.py; web-app lib/state for browser storage). Change the
+	services/turnstile.py, services/learn/, security_headers.py; web-app lib/state for browser storage). Change the
 	copy when the code changes what is collected, kept or deleted; api/tests/test_legal_pages.py
 	fails when a new table or browser storage key is missing here. The research section, the study's
 	parent-consent wording and the 7 days for study accounts are commitments the researcher makes,
@@ -46,8 +46,8 @@
 <LegalDocument
 	title="Privacy policy"
 	summary="What Oplan Aral collects when you use it, why, who handles it, and how to delete it."
-	effective="2026-12-16"
-	effectiveLabel="16 December 2026"
+	effective="2026-12-23"
+	effectiveLabel="23 December 2026"
 	sections={SECTIONS}
 >
 	<section id="short-version" tabindex="-1" aria-labelledby="short-version-h">
@@ -60,7 +60,7 @@
 			<li>
 				Our own database knows you only by a random account code. It stores your exams, answers,
 				scores and settings so the app can grade you and pick your next questions. It also stores
-				the questions you save, and the ones you report so we can fix them.
+				what you do in Learn, the questions you save, and the ones you report so we can fix them.
 			</li>
 			<li>
 				Oplan Aral is part of a research study. Using the app does not sign you up for it. The study
@@ -135,8 +135,9 @@
 				at most every five minutes).
 			</li>
 			<li>
-				<strong>Your settings:</strong> how many questions per subject new exams start with, and whether
-				the timer is on by default.
+				<strong>Your settings:</strong> how many questions per subject new exams start with, whether the
+				timer is on by default, your exam date if you add one, and whether your phone may buzz when you
+				answer in Learn.
 			</li>
 			<li>
 				<strong>Your exams:</strong> for each mock exam or practice session you start, the level, whether
@@ -157,16 +158,36 @@
 			<li>
 				<strong>Questions you have seen:</strong> which questions you have seen, when, and how many times,
 				so your next exam gives you new ones first. These are the questions in exams you submitted, the
-				ones you checked in practice, and, in an exam you discarded, the ones you answered, flagged or
-				had open.
+				ones you checked in practice, the ones given to you in a Quick 5, and, in an exam you discarded,
+				the ones you answered, flagged or had open.
 			</li>
 			<li>
 				<strong>Questions you save:</strong> which questions you saved from an answer review, which exam
 				each came from and when you saved it. You can remove one at any time, and then its record is deleted.
 			</li>
 			<li>
+				<strong>Questions to review again:</strong> which questions you got wrong in an exam, practice
+				session or Quick 5, how far along each one is in your Daily review, the day it comes back, and
+				when you last answered it.
+			</li>
+			<li>
+				<strong>Quick 5 sets:</strong> the topic of each Quick 5 you start, which questions it holds and
+				in what order, and when you started it.
+			</li>
+			<li>
+				<strong>Your Learn answers:</strong> each answer you give in a Daily review, a Quick 5 or a lesson:
+				the question or lesson step, its topic, what you picked (for lesson steps, only whether you got
+				it right), whether it was right, and when. If we correct a wrong answer key later, we mark your
+				answer again.
+			</li>
+			<li>
+				<strong>Lessons and tasks you finish:</strong> which lesson, Quick 5 or Daily review you finished,
+				its level and topic, and when.
+			</li>
+			<li>
 				<strong>Your daily count:</strong> how many questions you started each day (Philippine time),
-				for the daily limit. Retrying questions you got wrong is not counted.
+				for the daily limit. Quick 5 questions count. Retrying questions you got wrong, Daily review and
+				lessons do not.
 			</li>
 			<li>
 				<strong>Questions you report:</strong> when you report a problem with a question, during an exam
@@ -203,6 +224,12 @@
 				submit or discard the exam in that browser, log out from the account menu, or delete your account
 				there. A copy left for more than seven days is removed the next time someone opens an exam in
 				that browser.
+			</li>
+			<li>
+				<code>oplan:learn:</code> and your account code: your Learn answers that are still waiting to
+				be sent to our server, and your place in a lesson you have not finished. Answers are removed once
+				they are sent. Anything left is removed after seven days, when you log out from the account menu,
+				or when you delete your account there.
 			</li>
 			<li>
 				<code>oplan-admin</code>: only in the researcher's own browser, a mark that an admin account
@@ -262,6 +289,7 @@
 			</li>
 			<li>to let you practice one subject or topic, and retry questions you got wrong</li>
 			<li>to save your place during an exam, grade it, and show your results and progress</li>
+			<li>to pick your reviews, topic levels, streak and study plan</li>
 			<li>to apply the daily question limit and the one-exam-at-a-time rule</li>
 			<li>
 				to check and fix questions that students report as wrong or unclear, and tell you what
@@ -391,8 +419,8 @@
 		<ul>
 			<li>
 				deletes your account from our database, and with it your settings and every exam, answer,
-				flag, score, topic result, seen-question record, saved question, question report and daily
-				count
+				flag, score, topic result, seen-question record, saved question, review, Quick 5 set, Learn
+				answer, finished lesson or task, question report and daily count
 			</li>
 			<li>
 				asks Clerk to delete your Clerk account, with your email, password and any Google sign-in
@@ -489,7 +517,8 @@
 		<p>
 			You can see most of your data in the app: your exams, results, progress, saved questions and
 			reports. <strong>Download my data</strong> gives you a file with your settings, exams, scores, submitted
-			answers and flags, daily counts, seen and saved questions, and reports. The file leaves out:
+			answers and flags, daily counts, seen and saved questions, questions to review again, Quick 5 sets,
+			Learn answers, finished lessons and tasks, and reports. The file leaves out:
 		</p>
 		<ul>
 			<li>
