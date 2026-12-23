@@ -27,10 +27,11 @@
 	)}
 	aria-label="Study days and exam date"
 >
-	<div class="flex flex-1 items-center gap-5">
+	<!-- With large text the words go under the tally. -->
+	<div class="flex flex-1 flex-wrap content-center items-center gap-x-5 gap-y-3">
 		<!-- The screen's one chalk-yellow mark is the newest stroke. -->
 		<Tally count={days} fresh class="h-16 flex-none lg:h-20" />
-		<div>
+		<div class="min-w-0 flex-1 basis-32">
 			{#if days}
 				<p class="text-xl leading-tight font-semibold tracking-[-0.02em] tabular">
 					{days}
