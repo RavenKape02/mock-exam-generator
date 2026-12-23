@@ -1121,6 +1121,35 @@ await checkBox('a lost log-in is reported, and so is its return', async () => {
 	assert.deepEqual(told, [false, true, false]);
 });
 
+await checkBox('a lost log-in does not follow to the next user', async () => {
+	const t = tab();
+	/** @type {boolean[]} */
+	const told = [];
+	t.outbox.onLoggedOut((out) => told.push(out));
+	t.server = () => Promise.reject(apiError(401));
+	t.outbox.openOutbox('ana');
+	t.outbox.saveFinish(finishOf('f'));
+	await settled();
+	t.outbox.openOutbox('ben');
+	assert.deepEqual(told, [false, true, false]);
+
+	// A reply that comes after the switch is about the user before.
+	/** @type {() => void} */
+	let refuse = () => {};
+	t.server = () => new Promise((_, reject) => (refuse = () => reject(apiError(401))));
+	t.outbox.saveFinish(finishOf('g'));
+	t.outbox.openOutbox('cora');
+	refuse();
+	await settled();
+	assert.deepEqual(told, [false, true, false]);
+
+	t.server = () => Promise.reject(apiError(401));
+	t.outbox.saveFinish(finishOf('h'));
+	await settled();
+	t.outbox.closeOutbox();
+	assert.deepEqual(told, [false, true, false, true, false]);
+});
+
 await checkBox('unreadable storage counts as empty', () => {
 	const t = tab();
 	for (const bad of ['{', '[]', '{"v":2,"answers":[1]}', '{"v":1,"answers":[null,{"id":1}]}']) {

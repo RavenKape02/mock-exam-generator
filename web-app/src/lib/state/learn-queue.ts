@@ -72,6 +72,10 @@ function createBox(
 	let leaving = false;
 	let failures = 0;
 	let timer: { cancel: () => void; retry: boolean } | null = null;
+	/** Not from a closed box: a late reply is about whoever was logged in before. */
+	const tellLoggedOut = (loggedOut: boolean) => {
+		if (!closed) on.loggedOut(loggedOut);
+	};
 
 	function merge<T extends { id: string }>(stored: T[], memory: T[]): T[] {
 		const ids = new Set(stored.map((item) => item.id));
@@ -113,7 +117,7 @@ function createBox(
 		const all = [...batch.answers, ...batch.finishes].map((item) => item.id);
 		try {
 			const result = await deps.send(userId, batch, { keepalive: leaving });
-			on.loggedOut(false);
+			tellLoggedOut(false);
 			const settled = [...result.saved, ...result.rejected.map((item) => item.id)];
 			// A reply that names none of them would be sent again at once, without end.
 			if (!settled.some((id) => all.includes(id))) return tryLater();
@@ -122,7 +126,7 @@ function createBox(
 			return true;
 		} catch (error) {
 			const { status, code } = (error ?? {}) as { status?: number; code?: string };
-			on.loggedOut(status === 401);
+			tellLoggedOut(status === 401);
 			if (status === 404 && code === 'no_account') {
 				// The account was deleted, so there is nowhere to send these.
 				drop([...waiting().answers, ...waiting().finishes].map((item) => item.id));
@@ -229,6 +233,7 @@ export function createOutbox(deps: OutboxDeps) {
 		openOutbox(userId: string): void {
 			if (box?.userId === userId) return;
 			box?.close();
+			setLoggedOut(false);
 			box = createBox(userId, deps, {
 				sent: () => sentListeners.forEach((listener) => listener()),
 				loggedOut: setLoggedOut
@@ -238,6 +243,7 @@ export function createOutbox(deps: OutboxDeps) {
 		closeOutbox(): void {
 			box?.close();
 			box = null;
+			setLoggedOut(false);
 		},
 		saveAnswer: (answer: LearnAnswer): void => box?.saveAnswer(answer),
 		saveFinish: (finish: LearnFinish): void => box?.saveFinish(finish),
