@@ -13,8 +13,7 @@
 	import { feedbackHref } from '#lib/data/contact.js';
 	import { account, forgetAdmin, initialsOf } from '#lib/state/account.svelte.js';
 	import { clearAllBackups } from '#lib/state/exam-backup.js';
-	import { endLearn, wakeOutbox } from '#lib/state/learn-session.js';
-	import { clearLearnStorage } from '#lib/state/learn-storage.js';
+	import { endLearn, settleLearn, wakeOutbox } from '#lib/state/learn-session.js';
 	import { theme } from '#lib/state/theme.svelte.js';
 	import type { ShellVariant } from './nav.js';
 	import { cn } from '#lib/utils.js';
@@ -35,6 +34,9 @@
 	const canSwitch = $derived(variant === 'admin' || account.me?.role === 'admin');
 
 	let signingOut = $state(false);
+	/** Some Learn answers could not be sent: the menu asks before it logs out and drops them. */
+	let asking = $state(false);
+	let menu: HTMLElement;
 
 	// Learn answers left from an earlier visit go out on whatever page opens next. Once the gate
 	// knows the account, Clerk has loaded, so this only reads who it is.
@@ -49,18 +51,24 @@
 	// Sign out of Clerk, then a full page load of the landing page, which also drops everything
 	// this visit kept in memory (the user's /me, their exams). The copies of exam answers kept on
 	// this device go too, in case it is a shared phone. Learn answers still waiting are sent
-	// first: that needs the session Clerk is about to end.
-	async function signOut() {
+	// first: that needs the session Clerk is about to end. When they can't be, the student decides.
+	async function signOut(anyway: boolean) {
 		signingOut = true;
+		const clerk = await getClerk().catch(() => null);
+		const userId = clerk?.user?.id;
+		if (userId && !anyway && !(await settleLearn(userId))) {
+			signingOut = false;
+			// The menu may have been closed meanwhile.
+			if (!menu.matches(':popover-open')) menu.showPopover();
+			asking = true;
+			return;
+		}
 		forgetAdmin();
 		clearAllBackups();
 		try {
-			const clerk = await getClerk();
-			await endLearn(clerk.user?.id ?? null, true);
-			await clerk.signOut();
+			if (userId) await endLearn(userId);
+			await clerk?.signOut();
 		} finally {
-			// Also when Clerk could not load.
-			clearLearnStorage();
 			location.assign(resolve(''));
 		}
 	}
@@ -87,8 +95,12 @@
 </button>
 
 <div
+	bind:this={menu}
 	id="account-{id}"
 	popover="auto"
+	ontoggle={(event) => {
+		if (event.newState === 'closed') asking = false;
+	}}
 	class={cn(
 		'm-0 w-64 rounded-2xl border bg-popover p-1.5 text-popover-foreground shadow-lift',
 		'fixed inset-auto',
@@ -140,8 +152,25 @@
 		{/if}
 	</ul>
 	<hr class="my-1 border-border" />
-	<button type="button" class={item} onclick={signOut} disabled={signingOut}>
+	{#if asking}
+		<p id="unsaved-{id}" class="px-3 py-1.5 text-sm">
+			Some answers are not saved yet. Log out and lose them?
+		</p>
+	{/if}
+	<button type="button" class={item} onclick={() => signOut(asking)} disabled={signingOut}>
 		<LogOut />
 		{signingOut ? 'Logging out…' : 'Log out'}
 	</button>
+	{#if asking}
+		<!-- Last, so that a second tap on "Log out" never lands on the same button again. -->
+		<button
+			{@attach (button) => button.focus()}
+			type="button"
+			class="{item} pl-[2.375rem]"
+			aria-describedby="unsaved-{id}"
+			onclick={close}
+		>
+			Stay
+		</button>
+	{/if}
 </div>

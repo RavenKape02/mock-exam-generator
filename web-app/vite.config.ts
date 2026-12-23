@@ -37,8 +37,8 @@ const clerkJsVersion = (
 // each stays one file, loaded when a lesson needs it. Svelte's own code always lands in core, so a
 // block only Learn uses, such as {#await}, would add to every page.
 const PARTS: Record<string, RegExp> = {
-	// The sidebar, tab bar and account menu
-	shell: /[\\/]components[\\/]shell[\\/]/,
+	// The sidebar, tab bar and account menu, and what the menu does for Learn
+	shell: /[\\/]components[\\/]shell[\\/]|[\\/]state[\\/]learn-session\./,
 	// Landing, legal and log-in pages
 	public:
 		/[\\/]components[\\/](?:auth[\\/](?:ClerkAuth|AuthHeading)|legal[\\/]|marketing[\\/]|common[\\/]SocialMeta)/,
