@@ -576,6 +576,13 @@
 ::view-transition-old(root),
 ::view-transition-new(root) {
 	animation-duration: 220ms;
+	/* Contrast themes take the border's own colour away, and with it the sign of what is chosen. */
+	@media (forced-colors: active) {
+		.key[data-on] > .key-face {
+			outline: 3px solid Highlight;
+			outline-offset: -3px;
+		}
+	}
 	animation-timing-function: var(--ease-standard);
 }
 

@@ -117,12 +117,18 @@
 						{#if picked}
 							<span
 								class={cn(
-									'absolute -inset-0.5 animate-fill rounded-full',
+									'absolute -inset-0.5 animate-fill rounded-full forced-colors:bg-[Highlight]',
 									mark === 'right' ? 'bg-success' : mark === 'wrong' ? 'bg-danger' : 'bg-foreground'
 								)}
 							></span>
 						{/if}
-						<span class={cn('relative', picked && 'text-background')}>{option.label}</span>
+						<span
+							class={cn(
+								'relative',
+								picked &&
+									'text-background forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none'
+							)}>{option.label}</span
+						>
 					</span>
 					{@render chalk(mark, columns === 1 && '@min-[14rem]:hidden')}
 				</span>
