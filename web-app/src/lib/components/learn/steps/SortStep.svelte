@@ -2,7 +2,7 @@
 	// Sort and match: put each item in its group. Drag it there, or tap it and then a group, or do the
 	// same with the keyboard. The items wait in a tray above the groups.
 	import { tick, untrack } from 'svelte';
-	import { passedThreshold, zoneAt } from '#lib/learn/drag.js';
+	import { edgeScroll, passedThreshold, zoneAt } from '#lib/learn/drag.js';
 	import type { SortStep, StepProps } from '#lib/learn/types.js';
 	import { cn } from '#lib/utils.js';
 	import PatternFigure from '../kit/PatternFigure.svelte';
@@ -89,6 +89,7 @@
 		const before = spots();
 		change();
 		await tick();
+		if (!root) return; // the student went on
 		if (focus) {
 			root
 				.querySelector<HTMLElement>(`[data-move='item-${focus.item}']`)
@@ -147,6 +148,9 @@
 		grip: { x: number; y: number };
 		at: { x: number; y: number };
 		moving: boolean;
+		scroller: HTMLElement;
+		/** The next step of scrolling at an edge, 0 when it is still */
+		frame: number;
 		/** Takes the listeners away */
 		off: AbortController;
 	} | null = null;
@@ -167,16 +171,29 @@
 			grip: { x: start.x - box.left, y: start.y - box.top },
 			at: start,
 			moving: false,
+			scroller: scrollerOf(node),
+			frame: 0,
 			off
 		};
 		// On the window, because a quick mouse leaves the item before it counts as a drag.
 		const { signal } = off;
 		window.addEventListener('pointermove', onmove, { signal });
 		window.addEventListener('pointerup', onup, { signal });
+		// Every way a drag can end without a drop, so an item never hangs in the air.
+		const cancel = () => endDrag();
+		window.addEventListener('pointercancel', (e) => e.pointerId === drag?.pointer && cancel(), {
+			signal
+		});
+		window.addEventListener('blur', cancel, { signal });
+		// A finger's own capture sits on the text inside; losing that one is how the drag begins.
+		node.addEventListener('lostpointercapture', (e) => e.target === node && cancel(), { signal });
+		window.addEventListener('scroll', () => drag?.moving && follow(), { signal, capture: true });
 	}
 
 	function onmove(event: PointerEvent) {
 		if (!drag || event.pointerId !== drag.pointer) return;
+		// The button came up where the page could not see it
+		if (event.pointerType === 'mouse' && !(event.buttons & 1)) return endDrag();
 		drag.at = { x: event.clientX, y: event.clientY };
 		if (!drag.moving) {
 			const { at, start } = drag;
@@ -201,12 +218,66 @@
 		if (!drag) return;
 		const { node, grip, at } = drag;
 		const home = node.parentElement!.getBoundingClientRect();
+		const view = viewOf(drag.scroller);
 		const zone = zoneUnder(at);
-		node.style.translate = `${at.x - grip.x - home.left}px ${at.y - grip.y - home.top}px`;
+		// Kept in view, with room for its larger size: past an edge it would make the page longer or
+		// wider, and scrolling would never end.
+		const [wide, high] = [node.offsetWidth, node.offsetHeight];
+		const x = clamp(at.x - grip.x, view.left + wide * GROWTH, view.right - wide * (1 + GROWTH));
+		const y = clamp(at.y - grip.y, view.top + high * GROWTH, view.bottom - high * (1 + GROWTH));
+		node.style.translate = `${x - home.left}px ${y - home.top}px`;
 		over = zone;
+		if (!drag.frame && scrollSpeed()) scrollOn(performance.now());
+	}
+
+	/** Half of what a lifted item grows by (scale-104) */
+	const GROWTH = 0.02;
+	const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(n, max));
+
+	function scrollerOf(node: HTMLElement): HTMLElement {
+		for (let el = node.parentElement; el; el = el.parentElement) {
+			if (/auto|scroll/.test(getComputedStyle(el).overflowY)) return el;
+		}
+		return document.documentElement;
+	}
+
+	/** The part of the scroller on screen, without its scrollbar */
+	function viewOf(scroller: HTMLElement) {
+		const page = scroller === document.documentElement;
+		const box = scroller.getBoundingClientRect();
+		const [left, top] = page ? [0, 0] : [box.left + scroller.clientLeft, box.top];
+		return { left, top, right: left + scroller.clientWidth, bottom: top + scroller.clientHeight };
+	}
+
+	/** Near the top or bottom edge the page scrolls, but only the way the item was dragged: one
+	    picked up at the top must not scroll up while it goes down. */
+	function scrollSpeed() {
+		if (!drag?.moving) return 0;
+		const { top, bottom } = viewOf(drag.scroller);
+		const speed = edgeScroll(drag.at.y, top, bottom);
+		return speed * (drag.at.y - drag.start.y) > 0 ? speed : 0;
+	}
+
+	function scrollOn(before: number, top = drag!.scroller.scrollTop) {
+		drag!.frame = requestAnimationFrame((now) => {
+			if (!drag) return;
+			const speed = scrollSpeed();
+			drag.frame = 0;
+			if (!speed) return;
+			const { scroller } = drag;
+			// The same speed on a 60 and a 120 Hz screen, and no leap after a slow frame
+			const frames = Math.min((now - before) / (1000 / 60), 3);
+			const next = clamp(top + speed * frames, 0, scroller.scrollHeight - scroller.clientHeight);
+			scroller.scrollTop = next;
+			scrollOn(now, next);
+			follow();
+		});
 	}
 
 	function zoneUnder({ x, y }: { x: number; y: number }) {
+		// A group under the header or the Check button is not where the student points.
+		const view = viewOf(drag!.scroller);
+		if (zoneAt(x, y, [{ id: 0, ...view }]) === null) return null;
 		const zones = [...root.querySelectorAll<HTMLElement>('[data-zone]')].map((el) => {
 			const { left, top, right, bottom } = el.getBoundingClientRect();
 			return { id: Number(el.dataset.zone), left, top, right, bottom };
@@ -221,16 +292,21 @@
 		endDrag(zone === null ? undefined : zone === TRAY ? null : zone);
 	}
 
-	/** Lets go of the item: into a group, into the tray (null), or back where it came from. */
-	function endDrag(group?: number | null) {
+	/** Ends the drag and leaves the item in its place, with no way back drawn. */
+	function letGo() {
 		if (!drag) return;
-		const { item, node, moving, off } = drag;
-		off.abort();
-		drag = null;
-		if (!moving) return;
+		drag.off.abort();
+		cancelAnimationFrame(drag.frame);
+		drag.node.style.translate = '';
+		drag = lifted = over = null;
+	}
+
+	/** Drops the item into a group or the tray (null), or sends it back where it came from. */
+	function endDrag(group?: number | null) {
+		if (!drag?.moving) return letGo();
+		const { item } = drag;
 		void move(() => {
-			node.style.translate = '';
-			lifted = over = null;
+			letGo();
 			if (group !== undefined && group !== placed[item]) put(item, group);
 		}, item);
 	}
@@ -255,8 +331,9 @@
 	}
 
 	function onkeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape' && held !== null) {
+		if (event.key === 'Escape' && (drag?.moving || held !== null)) {
 			event.preventDefault();
+			endDrag();
 			held = null;
 		}
 		// Enter held down would pick the item up and put it down again and again.
@@ -264,6 +341,8 @@
 			event.preventDefault();
 		}
 	}
+
+	$effect(() => letGo);
 
 	// ---- After Check ----
 
@@ -275,7 +354,8 @@
 		untrack(() => {
 			held = null;
 			const before = spots();
-			void tick().then(() => glide(before));
+			letGo();
+			void tick().then(() => root && glide(before));
 		});
 	});
 </script>
