@@ -72,39 +72,49 @@
 			? error.message
 			: 'Something went wrong. Check your connection, then try again.';
 
-	// ---- Settings: shown at once, saved in the background, put back if the save fails ----
-	let saveState = $state<'idle' | 'saving' | 'saved' | 'error'>('idle');
-	let saveError = $state('');
+	// ---- Settings: shown at once, saved in the background, put back if the save fails. One save at a
+	// time, so the server gets them in order and a late answer can't bring back an older value. ----
+	type SettingKey = keyof UserSettings;
+	let saveState = $state<'idle' | 'saving' | 'saved'>('idle');
+	/** The settings that were put back, and why */
+	let saveErrors = $state.raw<Partial<Record<SettingKey, string>>>({});
 	/** What the last save changed: its card shows how it went */
-	let saveKey = $state<keyof UserSettings>();
-	let saveCount = 0;
-	const savedInLearn = $derived(saveKey === 'examDate' || saveKey === 'buzz');
+	let saveKey = $state<SettingKey>();
+	/** Changes not sent yet. Only the newest value of each setting is kept. */
+	let waiting: Partial<UserSettings> = {};
+	let sending = false;
+	const inLearn = (key?: SettingKey) => key === 'examDate' || key === 'buzz';
 
-	async function save(changes: Partial<UserSettings>) {
+	function save(changes: Partial<UserSettings>) {
 		const current = account.me;
 		if (!current) return;
-		const before = current.settings;
-		const ticket = ++saveCount;
-		setMe({ ...current, settings: { ...before, ...changes } });
+		waiting = { ...waiting, ...changes };
 		saveState = 'saving';
-		saveKey = Object.keys(changes)[0] as keyof UserSettings;
-		try {
-			const saved = await updateSettings(changes);
-			if (ticket !== saveCount || !account.me) return; // a later change is on its way
-			setMe({ ...account.me, settings: saved });
-			saveState = 'saved';
-		} catch (error) {
-			if (!account.me) return;
-			// Put back only what this save changed; a later change may have saved since.
-			const undo = Object.fromEntries(
-				Object.keys(changes).map((k) => [k, before[k as keyof UserSettings]])
-			);
-			setMe({ ...account.me, settings: { ...account.me.settings, ...undo } });
-			if (ticket === saveCount) {
-				saveState = 'error';
-				saveError = failure(error);
+		saveErrors = {};
+		saveKey = Object.keys(changes)[0] as SettingKey;
+		if (!sending) void sendWaiting(current.settings);
+		setMe({ ...current, settings: { ...current.settings, ...changes } });
+	}
+
+	/** `confirmed` is what the server has: a failed save goes back to it, not to an unsaved change. */
+	async function sendWaiting(confirmed: UserSettings) {
+		sending = true;
+		// One setting per save, so a date the server refuses does not take another change with it.
+		for (let key; (key = Object.keys(waiting)[0] as SettingKey | undefined);) {
+			const { [key]: value, ...rest } = waiting;
+			waiting = rest;
+			let failed = '';
+			try {
+				confirmed = await updateSettings({ [key]: value });
+			} catch (error) {
+				failed = `${failure(error)} Your change was not saved.`;
 			}
+			// A newer value of the same setting is next, and says how it went itself.
+			if (failed && !(key in waiting)) saveErrors = { ...saveErrors, [key]: failed };
+			if (account.me) setMe({ ...account.me, settings: { ...confirmed, ...waiting } });
 		}
+		sending = false;
+		saveState = Object.keys(saveErrors).length ? 'idle' : 'saved';
 	}
 
 	// ---- Exam date: saved when it is a whole date in range. While 2027 is typed, the field already
@@ -118,13 +128,7 @@
 	const examDate = $derived(typedDate ?? settings?.examDate ?? '');
 	let dateWrong = $state(false);
 	let dateInput = $state<HTMLInputElement | null>(null);
-	const dateError = $derived(
-		dateWrong
-			? EXAM_DATE_HELP
-			: saveState === 'error' && saveKey === 'examDate'
-				? `${saveError} Your change was not saved.`
-				: ''
-	);
+	const dateError = $derived(dateWrong ? EXAM_DATE_HELP : (saveErrors.examDate ?? ''));
 
 	function saveDate() {
 		if (!examDate || !dateInput?.validity.valid) return;
@@ -244,8 +248,8 @@
 		{shown && saveState === 'saving' ? 'Saving…' : shown && saveState === 'saved' ? 'Saved' : ''}
 	</span>
 {/snippet}
-{#snippet saveFailed()}
-	<p class="mb-4 text-sm text-destructive" role="alert">{saveError} Your change was not saved.</p>
+{#snippet saveFailed(error: string)}
+	<p class="mb-4 text-sm text-destructive" role="alert">{error}</p>
 {/snippet}
 
 <svelte:head>
@@ -257,7 +261,7 @@
 <div class="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-12">
 	<!-- Exam defaults -->
 	<Panel title="Exam defaults" i={1} class="md:col-span-2 lg:col-span-7">
-		{#snippet action()}{@render saveStatus(!savedInLearn)}{/snippet}
+		{#snippet action()}{@render saveStatus(!inLearn(saveKey))}{/snippet}
 		{#if me.error && !settings}
 			<LoadError
 				class="py-8 shadow-none"
@@ -300,7 +304,8 @@
 				<span class="sr-only" role="status">Loading your settings</span>
 			</div>
 		{:else}
-			{#if saveState === 'error' && !savedInLearn}{@render saveFailed()}{/if}
+			{@const error = saveErrors.defaultCount ?? saveErrors.timerOnByDefault}
+			{#if error}{@render saveFailed(error)}{/if}
 			<Field.Group class="gap-6">
 				<Field.Set>
 					<Field.Legend variant="label">{COUNT_LABEL}</Field.Legend>
@@ -332,7 +337,7 @@
 	<!-- Learn. When the settings fail to load, the card above says so and tries again. -->
 	{#if settings || !me.error}
 		<Panel title="Learn" i={2} class="lg:col-span-5">
-			{#snippet action()}{@render saveStatus(savedInLearn)}{/snippet}
+			{#snippet action()}{@render saveStatus(inLearn(saveKey))}{/snippet}
 			{#if !settings}
 				<div aria-busy="true" aria-hidden="true">
 					<Field.Group class="gap-6">
@@ -354,7 +359,7 @@
 					</Field.Group>
 				</div>
 			{:else}
-				{#if saveState === 'error' && saveKey === 'buzz'}{@render saveFailed()}{/if}
+				{#if saveErrors.buzz}{@render saveFailed(saveErrors.buzz)}{/if}
 				<Field.Group class="gap-6">
 					<Field.Field data-invalid={dateError ? true : undefined}>
 						<Field.Label for="exam-date">{DATE_LABEL}</Field.Label>
