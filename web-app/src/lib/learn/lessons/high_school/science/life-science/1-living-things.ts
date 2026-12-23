@@ -9,7 +9,8 @@ export default {
 			title: 'Every part has a job',
 			body: [
 				'You run to catch a jeepney. Your legs need two things to keep going: food and **oxygen**, a gas in the air.',
-				'Your lungs take oxygen from the air into your blood. Your small intestine passes food into your blood. Your heart pumps that blood to your legs.',
+				'Your lungs take oxygen from the air into your blood. Your small intestine passes food into your blood.',
+				'Your heart pumps that blood to your legs through tubes called **arteries**. Other tubes, the **veins**, bring it back to the heart.',
 				'So do not only learn names. For each part ask: What comes in? What does the part do? Where does it go next?'
 			]
 		},
@@ -100,7 +101,7 @@ export default {
 				{ text: 'Seahorse: gills', group: 2 },
 				{ text: 'Crocodile: dry scales', group: 1 }
 			],
-			why: 'A dolphin looks like a fish, but it breathes with lungs and feeds milk to its young. The whale shark (butanding) is as big as a whale, but it has gills, so it is a fish.'
+			why: 'A dolphin looks like a fish, but it breathes with lungs and feeds milk to its young. The whale shark (butanding) is as big as some whales, but it has gills, so it is a fish.'
 		},
 		{
 			id: 'heartbeat',
