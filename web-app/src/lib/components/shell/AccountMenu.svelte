@@ -13,7 +13,8 @@
 	import { feedbackHref } from '#lib/data/contact.js';
 	import { account, forgetAdmin, initialsOf } from '#lib/state/account.svelte.js';
 	import { clearAllBackups } from '#lib/state/exam-backup.js';
-	import { wakeOutbox } from '#lib/state/learn-session.js';
+	import { endLearn, wakeOutbox } from '#lib/state/learn-session.js';
+	import { clearLearnStorage } from '#lib/state/learn-storage.js';
 	import { theme } from '#lib/state/theme.svelte.js';
 	import type { ShellVariant } from './nav.js';
 	import { cn } from '#lib/utils.js';
@@ -47,15 +48,19 @@
 
 	// Sign out of Clerk, then a full page load of the landing page, which also drops everything
 	// this visit kept in memory (the user's /me, their exams). The copies of exam answers kept on
-	// this device go too, in case it is a shared phone.
+	// this device go too, in case it is a shared phone. Learn answers still waiting are sent
+	// first: that needs the session Clerk is about to end.
 	async function signOut() {
 		signingOut = true;
 		forgetAdmin();
 		clearAllBackups();
 		try {
 			const clerk = await getClerk();
+			await endLearn(clerk.user?.id ?? null, true);
 			await clerk.signOut();
 		} finally {
+			// Also when Clerk could not load.
+			clearLearnStorage();
 			location.assign(resolve(''));
 		}
 	}
