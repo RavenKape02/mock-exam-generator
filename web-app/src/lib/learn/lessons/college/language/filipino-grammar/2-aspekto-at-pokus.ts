@@ -33,10 +33,12 @@ export default {
 		{
 			id: 'watch',
 			type: 'solve',
-			title: 'Watch: the same with -um-',
+			title: 'Watch: with -um- and -in-',
 			hint: [
 				'Sign 1 is now ',
 				{ fil: '-um-' },
+				' or ',
+				{ fil: '-in-' },
 				'. Sign 2 is still a repeated syllable of the root.'
 			],
 			problem: { fil: 'bili + -um-' },
@@ -52,6 +54,10 @@ export default {
 				{
 					text: { fil: 'bibili' },
 					note: ['Not started (', { fil: 'kontemplatibo' }, '): second sign only']
+				},
+				{
+					text: { fil: 'tinawag, tinatawag, tatawagin' },
+					note: ['From ', { fil: 'tawag' }, ': sign 1 is ', { fil: '-in-' }]
 				}
 			]
 		},
@@ -59,7 +65,11 @@ export default {
 			id: 'sort-aspects',
 			type: 'sort',
 			title: 'How far is the action?',
-			hint: 'Check each word twice. Has it started? Is a syllable of the root repeated?',
+			hint: [
+				'Look for both signs. An ',
+				{ fil: '-in-' },
+				' inside the word is also sign 1. Sign 2 is a repeated syllable of the root.'
+			],
 			groups: [{ fil: 'Perpektibo' }, { fil: 'Imperpektibo' }, { fil: 'Kontemplatibo' }],
 			items: [
 				{ text: { fil: 'tumatakbo' }, group: 1 },
@@ -93,7 +103,13 @@ export default {
 			note: [
 				'Repeat the first ',
 				{ fil: 'i' },
-				' and leave the affix at the end. When the action has started, the affix moves to the front: ',
+				' and leave the affix at the end. Before it, the ',
+				{ fil: 'o' },
+				' of ',
+				{ fil: 'inom' },
+				' becomes ',
+				{ fil: 'u' },
+				'. When the action has started, the affix moves to the front: ',
 				{ fil: 'ininom, iniinom' },
 				'.'
 			]
@@ -211,7 +227,13 @@ export default {
 			id: 'about-the-doer',
 			type: 'question',
 			title: 'Where is the doer the focus?',
-			hint: ['Ben gets the water in all four. In which one does he have ', { fil: 'si' }, '?'],
+			hint: [
+				'In each sentence, find the part with ',
+				{ fil: 'ang' },
+				' or ',
+				{ fil: 'si' },
+				'. Is that the one doing the action?'
+			],
 			options: [
 				{ fil: 'Kinuha ni Ben ang tubig.' },
 				{ fil: 'Ikinuha ni Ben ng tubig ang lolo.' },
@@ -243,7 +265,9 @@ export default {
 				{ fil: 'pokus sa gamit' },
 				', and its sign is ',
 				{ fil: 'ipang-' },
-				'. The bread is what was cut, but it has ',
+				', which becomes ',
+				{ fil: 'ipinang-' },
+				' when the action has started. The bread is what was cut, but it has ',
 				{ fil: 'ng' },
 				', not ',
 				{ fil: 'ang' },
@@ -262,6 +286,10 @@ export default {
 				{ fil: 'Bukas' },
 				' is tomorrow, so it has not started. The fish is the subject, so the verb takes ',
 				{ fil: '-in' },
+				', and ',
+				{ fil: 'o' },
+				' becomes ',
+				{ fil: 'u' },
 				'. ',
 				{ fil: 'Magluluto' },
 				' would need ',
