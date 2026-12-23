@@ -43,8 +43,8 @@
 <LegalDocument
 	title="Terms of use"
 	summary="The rules for using Oplan Aral, a free mock-exam study tool."
-	effective="2026-12-16"
-	effectiveLabel="16 December 2026"
+	effective="2026-12-23"
+	effectiveLabel="23 December 2026"
 	sections={SECTIONS}
 >
 	<section id="short-version" tabindex="-1" aria-labelledby="short-version-h">
@@ -112,9 +112,10 @@
 		<h2 id="fair-use-h">Fair use</h2>
 		<p>
 			To keep the app fast and fair for everyone, it has limits: a daily cap on how many questions
-			you can start (currently 1,200, counted by Philippine day; retrying questions you got wrong
-			does not count), one exam or practice session in progress at a time, limits on how fast
-			requests can come in, and a bot check before each one.
+			you can start (currently 1,200, counted by Philippine day), one exam or practice session in
+			progress at a time, limits on how fast requests can come in, and a bot check before each exam
+			or practice session. Quick 5 questions count toward the daily cap. Retrying questions you got
+			wrong, Daily review and lessons do not.
 		</p>
 		<p>Please do not:</p>
 		<ul>
