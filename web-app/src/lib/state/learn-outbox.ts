@@ -52,6 +52,24 @@ export const onSent = outbox.onSent;
  * Returns the way to stop.
  */
 export const onLoggedOut = outbox.onLoggedOut;
+/**
+ * Tell `fn` whether answers would be lost if the page closed now: they could not be sent, and this
+ * device's storage is full or blocked. Now, and at each change. Returns the way to stop.
+ */
+export const onAtRisk = outbox.onAtRisk;
+/** What a page says then */
+export const KEEP_OPEN =
+	"Keep this page open until you're back online. Your last answers are not saved yet.";
+
+/** The browser asks before it closes the page. Only then: for every other student it just closes. */
+const askFirst = (event: BeforeUnloadEvent) => {
+	event.preventDefault();
+	event.returnValue = true; // browsers before 2024
+};
+outbox.onAtRisk((now) => {
+	if (now) addEventListener('beforeunload', askFirst);
+	else removeEventListener('beforeunload', askFirst);
+});
 
 const flushNow = () => void outbox.flush();
 const flushOnHide = () => {

@@ -61,10 +61,19 @@ function nextBatch({ answers, finishes }: Batch): Batch {
 function createBox(
 	userId: string,
 	deps: OutboxDeps,
-	on: { sent: () => void; loggedOut: (loggedOut: boolean) => void }
+	on: {
+		sent: () => void;
+		loggedOut: (loggedOut: boolean) => void;
+		atRisk: (atRisk: boolean) => void;
+	}
 ) {
-	/** What storage refused to keep: it lives as long as the page does. */
-	let kept: Batch = { answers: [], finishes: [] };
+	/**
+	 * What this page added, until it is confirmed. Storage alone is not enough: it may be full or
+	 * blocked, and another tab that writes at the same moment overwrites what this one stored.
+	 */
+	let mine: Batch = { answers: [], finishes: [] };
+	/** Whether storage took the last write */
+	let stored = true;
 	/** Confirmed ids. Storage may refuse to forget them, and another copy may still hold them. */
 	const gone = new Set<string>();
 	let closed = false;
@@ -76,6 +85,10 @@ function createBox(
 	const tellLoggedOut = (loggedOut: boolean) => {
 		if (!closed) on.loggedOut(loggedOut);
 	};
+	/** Sending fails and storage does not keep the answers: they are gone if the page closes. */
+	const tellAtRisk = () => {
+		if (!closed) on.atRisk(!stored && failures > 0 && sizeOf(mine) > 0);
+	};
 
 	function merge<T extends { id: string }>(stored: T[], memory: T[]): T[] {
 		const ids = new Set(stored.map((item) => item.id));
@@ -85,18 +98,20 @@ function createBox(
 	}
 	/** Read again every time: another tab may have added or sent some. */
 	function waiting(): Batch {
-		const stored = parse(deps.read(userId));
+		const box = parse(deps.read(userId));
 		return {
-			answers: merge(stored.answers, kept.answers),
-			finishes: merge(stored.finishes, kept.finishes)
+			answers: merge(box.answers, mine.answers),
+			finishes: merge(box.finishes, mine.finishes)
 		};
 	}
-	function store(next: Batch) {
-		kept = deps.write(userId, { v: 1, ...next }) ? { answers: [], finishes: [] } : next;
+	function store() {
+		stored = deps.write(userId, { v: 1, ...waiting() });
+		tellAtRisk();
 	}
 	function drop(ids: string[]) {
 		for (const id of ids) gone.add(id);
-		store(waiting());
+		mine = { answers: merge([], mine.answers), finishes: merge([], mine.finishes) };
+		store();
 	}
 
 	function cancelTimer() {
@@ -152,6 +167,7 @@ function createBox(
 	function tryLater(): false {
 		const wait = RETRY_AFTER_MS[Math.min(failures, RETRY_AFTER_MS.length - 1)];
 		failures++;
+		tellAtRisk();
 		if (!closed) sendIn(wait, true);
 		return false;
 	}
@@ -188,13 +204,14 @@ function createBox(
 	function close() {
 		closed = true;
 		cancelTimer();
-		kept = { answers: [], finishes: [] };
+		mine = { answers: [], finishes: [] };
 	}
 	/** False when it is already waiting or sent. */
 	function add(kind: keyof Batch, item: LearnAnswer | LearnFinish): boolean {
 		const now = waiting();
 		if (closed || gone.has(item.id) || now[kind].some(({ id }) => id === item.id)) return false;
-		store({ ...now, [kind]: [...now[kind], item] });
+		mine = { ...mine, [kind]: [...mine[kind], item] };
+		store();
 		return true;
 	}
 
@@ -214,37 +231,52 @@ function createBox(
 	};
 }
 
+/** A yes or no that pages can follow: each hears it now, and at each change. */
+function createSignal() {
+	let on = false;
+	const listeners = new Set<(on: boolean) => void>();
+	return {
+		set(now: boolean) {
+			if (now === on) return;
+			on = now;
+			for (const listener of listeners) listener(now);
+		},
+		follow(fn: (on: boolean) => void): () => void {
+			listeners.add(fn);
+			fn(on);
+			return () => listeners.delete(fn);
+		}
+	};
+}
+
 /** The outbox of whoever is logged in: one user's at a time. */
 export function createOutbox(deps: OutboxDeps) {
 	let box: ReturnType<typeof createBox> | null = null;
-	let loggedOut = false;
 	const sentListeners = new Set<() => void>();
-	const logInListeners = new Set<(loggedOut: boolean) => void>();
+	const loggedOut = createSignal();
+	const atRisk = createSignal();
 
 	const isWaiting = () => box?.isWaiting() ?? false;
 	const flush = ({ keepalive = false } = {}) => box?.flush(keepalive) ?? Promise.resolve(true);
-	function setLoggedOut(now: boolean) {
-		if (now === loggedOut) return;
-		loggedOut = now;
-		for (const listener of logInListeners) listener(now);
+	function closeBox() {
+		box?.close();
+		box = null;
+		loggedOut.set(false);
+		atRisk.set(false);
 	}
 
 	return {
 		openOutbox(userId: string): void {
 			if (box?.userId === userId) return;
-			box?.close();
-			setLoggedOut(false);
+			closeBox();
 			box = createBox(userId, deps, {
 				sent: () => sentListeners.forEach((listener) => listener()),
-				loggedOut: setLoggedOut
+				loggedOut: loggedOut.set,
+				atRisk: atRisk.set
 			});
 			void flush();
 		},
-		closeOutbox(): void {
-			box?.close();
-			box = null;
-			setLoggedOut(false);
-		},
+		closeOutbox: closeBox,
 		saveAnswer: (answer: LearnAnswer): void => box?.saveAnswer(answer),
 		saveFinish: (finish: LearnFinish): void => box?.saveFinish(finish),
 		waitingAnswers: (): LearnAnswer[] => box?.waiting().answers ?? [],
@@ -264,10 +296,7 @@ export function createOutbox(deps: OutboxDeps) {
 			sentListeners.add(fn);
 			return () => sentListeners.delete(fn);
 		},
-		onLoggedOut(fn: (loggedOut: boolean) => void): () => void {
-			logInListeners.add(fn);
-			fn(loggedOut);
-			return () => logInListeners.delete(fn);
-		}
+		onLoggedOut: loggedOut.follow,
+		onAtRisk: atRisk.follow
 	};
 }
