@@ -73,7 +73,7 @@ export default {
 						],
 						answer: 2,
 						hint: 'Think of warm soup and hot soup. How are they different?',
-						why: 'Both words are about heat, but hot is stronger than warm. The opposite of hot is cold.'
+						why: 'Hot is stronger than warm, and its opposite is cold. Hot things can make you warm, but that sentence does not work with hungry.'
 					}
 				},
 				{
@@ -109,9 +109,9 @@ export default {
 			title: 'Which pair has that link?',
 			hint: 'What does a thermometer do? Say it in a sentence with both words.',
 			board: ['thermometer : temperature'],
-			options: ['scale : weight', 'nurse : fever', 'ruler : wood', 'clock : wall'],
+			options: ['scale : weight', 'medicine : fever', 'ruler : wood', 'clock : wall'],
 			answer: 0,
-			why: 'A thermometer measures temperature, and a scale measures weight. A ruler measures length. Wood is only what some rulers are made of, and a wall is only where a clock hangs.'
+			why: 'A thermometer measures temperature, and a scale measures weight. Medicine can bring down a fever, but it does not measure it. A ruler measures length, not wood, and a wall is only where a clock hangs.'
 		},
 		{
 			id: 'herd',
