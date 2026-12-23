@@ -56,6 +56,7 @@ from oplan_api.services.scope import (
 )
 from oplan_api.services.turnstile import TurnstileError, client_ip, verify_turnstile
 from oplan_api.services.usage import usage_for
+from oplan_api.services.user_lock import lock_user
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["exams"])
@@ -248,7 +249,9 @@ def create_exam(
     """Build and save a new mock or practice exam and charge today's limit, in one transaction.
 
     A mistakes practice is not charged (``ExamSpec.charges_limit``). With no
-    mistakes left to retry it is a 409 ``no_questions``.
+    mistakes left to retry it is a 409 ``no_questions``. The student is locked
+    first, so an exam and a Quick 5 started at the same moment never share a new
+    question.
     """
     spec = spec_or_error(
         db,
@@ -263,6 +266,9 @@ def create_exam(
         topic=start.topic,
         from_exam=start.from_exam,
     )
+    if not lock_user(db, user.clerk_id):
+        # The account was deleted while this request ran.
+        raise AppError(404, "no_account", "We could not find your account.")
     try:
         started = start_exam(db, user.clerk_id, spec, new_seed(), settings)
     except ExamInProgressError as exc:
