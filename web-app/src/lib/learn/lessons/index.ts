@@ -1,0 +1,113 @@
+// Every lesson the app plans to have, in the order a topic teaches them. Plain data, so today's
+// plan and the check scripts can read it; `load.ts` says which ones have a file.
+
+import type { ExamLevel, SubjectSlug } from '#lib/types.js';
+import type { LessonInfo } from '../types.js';
+
+export const LESSONS: readonly LessonInfo[] = [
+	// College math
+	{ id: 'college/math/arithmetic/1-order-of-operations', title: 'Order of operations' },
+	{ id: 'college/math/arithmetic/2-fractions-and-percent', title: 'Fractions and percent' },
+	{ id: 'college/math/algebra/1-like-terms', title: 'Exponents and like terms' },
+	{ id: 'college/math/algebra/2-linear-equations', title: 'Equations and inequalities' },
+	{ id: 'college/math/algebra/3-slope', title: 'Slope and lines' },
+	{ id: 'college/math/algebra/4-quadratics', title: 'Factoring and quadratics' },
+	{ id: 'college/math/algebra/5-word-problems', title: 'Systems and word problems' },
+	{ id: 'college/math/geometry/1-angles-and-triangles', title: 'Angles and triangles' },
+	{ id: 'college/math/geometry/2-area-and-volume', title: 'Area, volume and circles' },
+	{ id: 'college/math/statistics/1-mean-median-mode', title: 'Mean, median and mode' },
+	{ id: 'college/math/statistics/2-probability', title: 'Counting and probability' },
+	{ id: 'college/math/trigonometry/1-right-triangles', title: 'Sine, cosine and tangent' },
+	{ id: 'college/math/trigonometry/2-unit-circle', title: 'Special angles' },
+	// College science
+	{ id: 'college/science/earth-science/1-rocks-and-plates', title: 'Rocks, plates and weather' },
+	{ id: 'college/science/biology/1-cells', title: 'Cells and energy' },
+	{ id: 'college/science/biology/2-genetics', title: 'Genetics and evolution' },
+	{ id: 'college/science/chemistry/1-atoms-and-bonds', title: 'Atoms and bonds' },
+	{ id: 'college/science/chemistry/2-equations-and-moles', title: 'Equations, moles and acids' },
+	{ id: 'college/science/physics/1-motion-and-forces', title: 'Motion and forces' },
+	{ id: 'college/science/physics/2-energy-and-circuits', title: 'Energy, waves and circuits' },
+	{ id: 'college/science/astronomy/1-moon-and-seasons', title: 'Moon, seasons and stars' },
+	// College reading
+	{ id: 'college/reading/main-idea/1-main-idea', title: 'Find the main idea' },
+	{ id: 'college/reading/details/1-find-the-proof', title: 'Find the proof' },
+	{ id: 'college/reading/word-meaning/1-context-clues', title: 'Use context clues' },
+	{ id: 'college/reading/inference/1-read-between-the-lines', title: 'Read between the lines' },
+	{ id: 'college/reading/author-purpose/1-why-they-wrote-it', title: 'Why the author wrote it' },
+	{ id: 'college/reading/literary-devices/1-figures-of-speech', title: 'Figures of speech' },
+	// College language
+	{ id: 'college/language/english-vocabulary/1-word-parts', title: 'Word parts' },
+	{ id: 'college/language/english-grammar/1-agreement-and-tense', title: 'Agreement and tense' },
+	{
+		id: 'college/language/english-grammar/2-pronouns-and-modifiers',
+		title: 'Pronouns and modifiers'
+	},
+	{ id: 'college/language/filipino-vocabulary/1-kahulugan', title: 'Word meanings in Filipino' },
+	{ id: 'college/language/filipino-grammar/1-ng-at-nang', title: 'When to use ng and nang' },
+	{ id: 'college/language/filipino-grammar/2-aspekto-at-pokus', title: 'Filipino verbs' },
+	// High school science
+	{ id: 'high_school/science/scientific-investigation/1-fair-test', title: 'A fair test' },
+	{ id: 'high_school/science/life-science/1-living-things', title: 'Bodies, plants and animals' },
+	{ id: 'high_school/science/ecology-environment/1-food-chains', title: 'Food chains' },
+	{ id: 'high_school/science/matter/1-states-and-changes', title: 'Solid, liquid and gas' },
+	{ id: 'high_school/science/force-motion-energy/1-forces-and-speed', title: 'Forces and speed' },
+	{
+		id: 'high_school/science/force-motion-energy/2-energy-and-circuits',
+		title: 'Energy and circuits'
+	},
+	{ id: 'high_school/science/earth-space/1-sun-earth-moon', title: 'Sun, Earth and Moon' },
+	// High school math
+	{
+		id: 'high_school/math/numbers-operations/1-place-value-and-order',
+		title: 'Place value and order'
+	},
+	{
+		id: 'high_school/math/numbers-operations/2-factors-and-multiples',
+		title: 'Factors and multiples'
+	},
+	{ id: 'high_school/math/fractions-decimals-percent/1-equal-fractions', title: 'Equal fractions' },
+	{
+		id: 'high_school/math/fractions-decimals-percent/2-percent-and-discounts',
+		title: 'Percent and discounts'
+	},
+	{ id: 'high_school/math/ratio-rates/1-ratio-and-speed', title: 'Ratio and speed' },
+	{ id: 'high_school/math/algebra/1-letters-for-numbers', title: 'Letters for numbers' },
+	{ id: 'high_school/math/geometry-measurement/1-angles-and-shapes', title: 'Angles and shapes' },
+	{
+		id: 'high_school/math/geometry-measurement/2-area-and-volume',
+		title: 'Perimeter, area and volume'
+	},
+	{ id: 'high_school/math/data-probability/1-average-and-chance', title: 'Average and chance' },
+	// High school english
+	{ id: 'high_school/english/vocabulary/1-clues-and-word-parts', title: 'Clues and word parts' },
+	{ id: 'high_school/english/analogies/1-name-the-link', title: 'Name the link' },
+	{ id: 'high_school/english/grammar-usage/1-agreement-and-tense', title: 'Agreement and tense' },
+	{
+		id: 'high_school/english/grammar-usage/2-pronouns-and-prepositions',
+		title: 'Pronouns and prepositions'
+	},
+	{
+		id: 'high_school/english/reading-comprehension/1-read-and-prove',
+		title: 'Read, answer, prove it'
+	},
+	// High school abstract
+	{ id: 'high_school/abstract/figure-series/1-one-change', title: 'One change at a time' },
+	{ id: 'high_school/abstract/odd-one-out/1-shared-rule', title: 'Find the shared rule' },
+	{ id: 'high_school/abstract/matrices/1-across-and-down', title: 'Across and down' },
+	{ id: 'high_school/abstract/spatial-reasoning/1-turn-or-flip', title: 'Turn or flip' },
+	{
+		id: 'high_school/abstract/number-letter-symbol/1-number-and-letter-patterns',
+		title: 'Number and letter patterns'
+	}
+];
+
+/** A topic's lessons, in order. */
+export function lessonsFor(
+	lessons: readonly LessonInfo[],
+	level: ExamLevel,
+	subject: SubjectSlug,
+	topic: string
+): LessonInfo[] {
+	const prefix = `${level}/${subject}/${topic}/`;
+	return lessons.filter((lesson) => lesson.id.startsWith(prefix));
+}
