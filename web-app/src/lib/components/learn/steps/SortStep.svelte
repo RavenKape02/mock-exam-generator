@@ -120,8 +120,9 @@
 
 	// ---- Tap and keyboard ----
 
-	function pressItem(item: number) {
-		if (drag?.moving || item === dropped) return;
+	function pressItem(item: number, event?: MouseEvent) {
+		// Only a mouse click can be the one after a drag. A key press has no detail and always counts.
+		if (drag?.moving || (item === dropped && event?.detail)) return;
 		if (placed[item] === null) {
 			held = held === item ? null : item;
 			say(item, null);
@@ -477,7 +478,7 @@
 			on={grade ? undefined : held === item}
 			mark={grade ? (wrong ? 'wrong' : 'right') : null}
 			shake={wrong && !wasGraded}
-			onclick={() => pressItem(item)}
+			onclick={(event) => pressItem(item, event)}
 			onpointerdown={(event) => grab(item, event)}
 			{@attach ownTouch}
 			class={cn(
