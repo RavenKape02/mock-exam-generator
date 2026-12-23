@@ -102,12 +102,12 @@ The Learn tab's part of the API. The design is in
 [`../docs/LEARN_PLAN.md`](../docs/LEARN_PLAN.md); the tables, wire format and
 rules are in sections 5.8 and 8.4 of the backend plan.
 
-| Route | What it does |
-| --- | --- |
-| `GET /api/learn?level=` | The Learn tab: streak, today's tasks, every topic's level (`routers/insights.py`) |
-| `GET /api/learn/review?level=` | Today's Daily review, at most 15 questions |
-| `POST /api/learn/quick-5` | Five new questions of one topic, charged to the daily limit |
-| `POST /api/learn/sync` | Saves the answers and finishes the phone sends in the background |
+| Route                          | What it does                                                                      |
+| ------------------------------ | --------------------------------------------------------------------------------- |
+| `GET /api/learn?level=`        | The Learn tab: streak, today's tasks, every topic's level (`routers/insights.py`) |
+| `GET /api/learn/review?level=` | Today's Daily review, at most 15 questions                                        |
+| `POST /api/learn/quick-5`      | Five new questions of one topic, charged to the daily limit                       |
+| `POST /api/learn/sync`         | Saves the answers and finishes the phone sends in the background                  |
 
 - **Answers:** Learn sends keys with its questions. An exam or practice paper
   never does, except for practice answers already locked with Check. So a
