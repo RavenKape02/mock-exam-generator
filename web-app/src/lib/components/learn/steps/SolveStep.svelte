@@ -53,7 +53,8 @@
 			<li class={[i >= start && 'animate-rise']}>{@render written(line)}</li>
 		{/each}
 		{#if next}
-			<!-- The answer already takes its room here, unseen, so Check moves nothing. -->
+			<!-- The answer already takes its room here, unseen, so Check moves nothing. So does every other
+			     option, or a long answer would give itself away by the size of its place. -->
 			<li
 				class={[
 					'grid items-center rounded-lg outline-2 outline-offset-4 outline-dashed *:col-start-1 *:row-start-1 short:outline-offset-2',
@@ -63,6 +64,9 @@
 				<span id="{id}-next" class={['text-lg text-chalk-soft', grade && 'invisible']}>
 					What comes next?
 				</span>
+				{#each next.ask?.options as text, i (i)}
+					<span class="invisible">{@render written({ text, note: next.note })}</span>
+				{/each}
 				<span class={[!grade && 'invisible', grade && !wasGraded && 'animate-rise']}>
 					{@render written(next)}
 				</span>
