@@ -21,7 +21,7 @@ differ). Deploying: [docs/DEPLOY.md](docs/DEPLOY.md). Product truth:
 ```
 .
 ├── AGENTS.md, PRODUCT.md, DESIGN.md  # this guide; product truth; visual system (Impeccable)
-├── docs/                      # BACKEND_PLAN.md, DEPLOY.md, PROTOTYPE_PLAN.md (history)
+├── docs/                      # BACKEND_PLAN.md, DEPLOY.md, LEARN_PLAN.md, PROTOTYPE_PLAN.md (history)
 ├── design/
 │   ├── reference/             # PremiumDashboard.jsx: the binding visual reference
 │   └── assets/generate.py     # makes every raster with the OpenAI Images API
@@ -29,6 +29,7 @@ differ). Deploying: [docs/DEPLOY.md](docs/DEPLOY.md). Product truth:
 ├── .impeccable/surfaces/      # direction contracts per surface
 ├── api/                       # FastAPI + SQLAlchemy + Alembic (uv); see api/README.md
 │   └── src/oplan_api/         # routers/, schemas/, services/, models/, loader/ (bank + figures)
+│                              # Learn: services/learn/, routers/learn.py, its own tables
 └── web-app/                   # SvelteKit 3 app (bun)
     └── src/
         ├── app.css            # ALL design tokens: colours (light + dark), radius, motion
@@ -48,17 +49,20 @@ differ). Deploying: [docs/DEPLOY.md](docs/DEPLOY.md). Product truth:
         │   │   ├── auth/      # AuthGate (guards), ClerkAuth, AuthHeading
         │   │   ├── marketing/ # landing page sections and their copy (landing/content.ts)
         │   │   ├── student/   # dashboard, history, results parts
+        │   │   ├── learn/     # lesson player: kit/ (buttons, panel), steps/ (one per step type), scenes/
         │   │   └── admin/     # admin-only parts
         │   ├── data/          # levels.ts, subjects.ts, topics.ts (catalog fallback), exams.ts
+        │   ├── learn/         # step types, grading, today's plan; lessons/ (list + one file per lesson)
         │   ├── motion/        # smooth-scroll.ts (Lenis)
-        │   ├── state/         # theme, studied level, account (/me)
+        │   ├── state/         # theme, studied level, account (/me), learn-* (outbox, saved place)
         │   ├── types.ts
         │   └── utils.ts       # cn() + shadcn prop types
         └── routes/
             ├── (marketing)/   # landing "/"
             ├── (auth)/        # log in and sign up (Clerk's screens, split layout)
-            ├── (student)/app/ # dashboard, new exam, history, results, review, progress, settings
+            ├── (student)/app/ # dashboard, learn, new exam, history, results, review, progress, settings
             ├── (focus)/app/exams/[id]/  # Take exam, no shell
+            ├── (focus)/app/learn/play/  # lesson player, no shell
             └── (admin)/admin/ # overview, bank, pool, question detail/edit, runs, reports
 ```
 
