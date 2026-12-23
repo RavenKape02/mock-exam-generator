@@ -1,6 +1,6 @@
 // Checks the Learn tab's rules: how a lesson or a set of bank questions becomes player steps, how
-// each step is graded, what today's plan shows, and how answers are kept and sent. Run by bun,
-// which reads TypeScript as it is:
+// each step is graded, what today's plan shows, what the lesson validator finds, and how answers
+// are kept and sent. Run by bun, which reads TypeScript as it is:
 //
 //   bun scripts/check-learn.mjs
 
@@ -18,11 +18,13 @@ import {
 	startShown,
 	waitingFor
 } from '../src/lib/learn/play.ts';
+import { LESSONS as PLANNED } from '../src/lib/learn/lessons/index.ts';
 import { planToday, streakAfterFinish } from '../src/lib/learn/plan.ts';
 import { clearPlace, readPlace, writePlace } from '../src/lib/state/learn-place.ts';
 import { createOutbox } from '../src/lib/state/learn-queue.ts';
 import { endLearn, wakeOutbox } from '../src/lib/state/learn-session.ts';
 import { learnKey, readJson, removeKey, writeJson } from '../src/lib/state/learn-storage.ts';
+import { blindLesson, checkLesson, compareAnswers } from './check-lessons.mjs';
 
 /** @typedef {import('../src/lib/learn/types.ts').Lesson} Lesson */
 /** @typedef {import('../src/lib/learn/types.ts').Step} Step */
@@ -125,10 +127,13 @@ const lesson = {
 			type: 'pattern',
 			id: 's9',
 			title: 'What is next?',
-			frames: [{ alt: 'one' }, { alt: 'two' }, null],
+			frames: [{ alt: 'one', text: '1' }, { alt: 'two', text: '2' }, null],
 			columns: 3,
 			notes: ['Start', 'One more', 'And again'],
-			options: [{ alt: 'three' }, { alt: 'four' }],
+			options: [
+				{ alt: 'three', text: '3' },
+				{ alt: 'four', text: '4' }
+			],
 			answer: 0,
 			why: 'One more each time.'
 		},
@@ -138,7 +143,10 @@ const lesson = {
 			title: 'Odd one out',
 			frames: [],
 			columns: 2,
-			options: [{ alt: 'a' }, { alt: 'b' }],
+			options: [
+				{ alt: 'a', text: 'a' },
+				{ alt: 'b', text: 'b' }
+			],
 			answer: 1,
 			why: 'It is turned.'
 		},
@@ -163,7 +171,8 @@ const lesson = {
 			items: [
 				{ text: '3x', group: 0 },
 				{ text: '3', group: 1 },
-				{ text: '4', group: 1 }
+				{ text: '4', group: 1 },
+				{ text: 'x', group: 0 }
 			],
 			why: 'Look for the letter.'
 		}
@@ -269,7 +278,7 @@ const answers = [
 	['s9', 0, 1, 'The answer is A.'],
 	['s10', 1, 0, 'The answer is B.'],
 	['s11', 2.5, 1.9, undefined],
-	['s12', [0, 1, 1], [0, 1, 0], undefined]
+	['s12', [0, 1, 1, 0], [0, 1, 0, 0], undefined]
 ];
 
 await check('the button of a step with nothing to check', () => {
@@ -310,7 +319,7 @@ await check('the button of a graded step, before and after Check', () => {
 });
 
 await check('a half-filled answer is not ready', () => {
-	assert.equal(isReady(step('s12'), [0, null, 1]), false);
+	assert.equal(isReady(step('s12'), [0, null, 1, 0]), false);
 	assert.equal(isReady(step('s12'), [0, 1]), false);
 	assert.equal(isReady(step('s5'), 2), false);
 	assert.equal(isReady(step('s5'), -1), false);
@@ -614,6 +623,125 @@ await check('the mock exam: not due, due, open and done', () => {
 await check('the streak after a finish', () => {
 	assert.equal(streakAfterFinish({ days: 6, todayDone: false }), 7);
 	assert.equal(streakAfterFinish({ days: 6, todayDone: true }), 6);
+});
+
+// ---- The lesson validator ----
+
+/** The lesson after one change, checked as the file of `id`. */
+const checked = (/** @type {(l: any) => void} */ change, id = lesson.id) => {
+	const copy = structuredClone(lesson);
+	change(copy);
+	return checkLesson(id, copy);
+};
+const stepOf = (/** @type {any} */ l, /** @type {string} */ id) =>
+	l.steps.find((/** @type {any} */ s) => s.id === id);
+
+await check('the list has 59 lessons, each with its own id in the server’s format', () => {
+	const format = /^(college|high_school)\/[a-z]+\/[a-z0-9-]{1,64}\/[0-9]-[a-z0-9-]{1,48}$/;
+	assert.equal(PLANNED.length, 59);
+	assert.equal(new Set(PLANNED.map((l) => l.id)).size, 59);
+	for (const { id, title } of PLANNED) assert.ok(format.test(id) && title, id);
+});
+
+await check('the validator passes a good lesson', () => {
+	assert.deepEqual(checked(() => {}).problems, []);
+});
+
+await check('the validator finds each mistake', () => {
+	/** @type {[string, (l: any) => void][]} */
+	const mistakes = [
+		['its id is', (l) => (l.id = 'college/math/algebra/3-slope')],
+		['steps (8 to 12)', (l) => l.steps.splice(6, 5)],
+		['two steps have the id', (l) => (l.steps[0].id = 's2')],
+		['bad id', (l) => (l.steps[0].id = 'S 1')],
+		['has no title', (l) => (l.steps[0].title = ' ')],
+		['has no why', (l) => (stepOf(l, 's5').why = '')],
+		['has no why', (l) => delete stepOf(l, 's5').why],
+		['answer 2 is not one of its options', (l) => (stepOf(l, 's5').answer = 2)],
+		['answer 3 is not one of its lines', (l) => (stepOf(l, 's6').answer = 3)],
+		['is past the last sentence', (l) => (stepOf(l, 's8').answer = 3)],
+		["is not the line's text", (l) => (stepOf(l, 's3').lines[1].text = 'x = 9')],
+		['has lines after its last ask', (l) => stepOf(l, 's3').lines.push({ text: 'a', note: 'b' })],
+		['two equal options', (l) => (stepOf(l, 's5').options = ['5x', ['5', 'x']])],
+		['two equal options (by alt)', (l) => (stepOf(l, 's9').options[1].alt = 'three')],
+		['has 1 options', (l) => (stepOf(l, 's5').options = ['4x'])],
+		['has 6 options', (l) => (stepOf(l, 's5').options = ['1', '2', '3', '4', '5', '6'])],
+		['has 3 items', (l) => stepOf(l, 's12').items.pop()],
+		['has 1 groups', (l) => (stepOf(l, 's12').groups = ['Has x'])],
+		['group 2 is empty', (l) => stepOf(l, 's12').groups.push('Other')],
+		['is in no group', (l) => (stepOf(l, 's12').items[0].group = 5)],
+		['is already right', (l) => (stepOf(l, 's11').start = 2)],
+		['no stop is right', (l) => (stepOf(l, 's11').accept = { values: [2.05] })],
+		['is not a stop', (l) => (stepOf(l, 's11').start = 0.05)],
+		['unknown scene', (l) => (stepOf(l, 's11').scene = 'rocket')],
+		['has no parameter "slope"', (l) => (stepOf(l, 's11').params = { slope: 1 })],
+		['needs "mass"', (l) => (stepOf(l, 's11').scene = 'force')],
+		['uses \\log', (l) => (l.steps[0].body = ['$\\log x$'])],
+		['uses \\sqrt[ ]', (l) => (l.steps[0].body = ['$\\sqrt[3]{8}$'])],
+		['has a $ without its pair', (l) => (l.steps[0].body = ['It costs $5.'])],
+		['names "UPCAT"', (l) => (l.steps[0].body = ['Like the UPCAT.'])],
+		['names "UP"', (l) => (stepOf(l, 's9').options[0].alt = 'the UP seal')],
+		['more than one mistake', (l) => (l.steps[4] = { ...stepOf(l, 's6'), id: 'm' })],
+		['shows a mistake before', (l) => l.steps.push(...l.steps.splice(3, 1))],
+		['has no text "tale"', (l) => (stepOf(l, 's8').text = 'tale')],
+		['no step uses the text "extra"', (l) => (l.texts.extra = l.texts.story)],
+		['has a table', (l) => (l.steps[0].body = ['| a | b |\n| - | - |'])],
+		['has a blank line', (l) => (l.steps[0].body = ['One.\n\nTwo.'])],
+		['exactly one of shapes', (l) => delete stepOf(l, 's9').frames[0].text],
+		['notes for 3 frames', (l) => stepOf(l, 's9').notes.pop()],
+		['do not fill rows of 2', (l) => (stepOf(l, 's9').columns = 2)],
+		['has no alt', (l) => (l.steps[0].picture = { alt: '', draw: [{ circle: [50, 50, 9] }] })],
+		['has no parts', (l) => (l.steps[0].picture = { alt: 'a', draw: [] })],
+		[
+			'outside 0 to 100',
+			(l) => (l.steps[0].picture = { alt: 'a', draw: [{ line: [[0, 0], [101, 5]] }] }) // prettier-ignore
+		],
+		[
+			'outside 0 to 100',
+			(l) => (l.steps[0].picture = { alt: 'a', draw: [{ circle: [5, 50, 9] }] })
+		],
+		[
+			'picture: scene angle needs "shape"',
+			(l) => (l.steps[0].picture = { alt: 'a', scene: 'angle', value: 40 })
+		]
+	];
+	for (const [expected, change] of mistakes) {
+		const { problems } = checked(change);
+		assert.ok(
+			problems.some((p) => p.includes(expected)),
+			`expected "${expected}", found ${JSON.stringify(problems)}`
+		);
+	}
+});
+
+await check('a Filipino lesson must mark its Filipino words', () => {
+	const id = 'college/language/filipino-grammar/1-ng-at-nang';
+	const none = checked((l) => (l.id = id), id);
+	assert.deepEqual(none.problems, ['marks nothing as Filipino ({ fil })']);
+	const some = checked((l) => {
+		l.id = id;
+		stepOf(l, 's5').options = [{ fil: 'ng' }, { fil: 'nang' }];
+	}, id);
+	assert.deepEqual(some.problems, []);
+	assert.ok(some.warnings.some((w) => w.startsWith('s6: has no Filipino')));
+	assert.ok(!some.warnings.some((w) => w.startsWith('s5: has no Filipino')));
+});
+
+await check('the blind copy holds no answers, and comparing finds the differences', () => {
+	const text = JSON.stringify(blindLesson(lesson).steps);
+	for (const key of ['answer', 'why', 'fix', 'note', 'accept', 'group']) {
+		assert.ok(!text.includes(`"${key}":`), key);
+	}
+	assert.ok(!text.includes('"text":"2x = 6"'));
+	assert.ok(text.includes('"answerAs":"s4.2"'));
+	const right = Object.fromEntries(answers.map(([id, value]) => [id, value]));
+	assert.deepEqual(compareAnswers(lesson, right), []);
+	assert.deepEqual(compareAnswers(lesson, { ...right, s5: 'B' }), []);
+	const differences = compareAnswers(lesson, { ...right, s5: 0, s12: [0, 0, 0, 0], s99: 1 });
+	assert.deepEqual(
+		differences.map((d) => d.split(':')[0]),
+		['s5', 's12', 's99']
+	);
 });
 
 // ---- The outbox ----
