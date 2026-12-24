@@ -5,20 +5,19 @@
 	import { resolve } from '$app/paths';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Clock from '@lucide/svelte/icons/clock';
-	import History from '@lucide/svelte/icons/history';
 	import LoadError from '#lib/components/common/LoadError.svelte';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
+	import EmptyNote from '#lib/components/admin/EmptyNote.svelte';
+	import StatStrip from '#lib/components/admin/StatStrip.svelte';
 	import BackLink from '#lib/components/admin/BackLink.svelte';
 	import StudyAccountSwitch from '#lib/components/admin/StudyAccountSwitch.svelte';
 	import ExamListItem from '#lib/components/student/ExamListItem.svelte';
-	import * as Empty from '#lib/components/ui/empty/index.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { ApiError } from '#lib/api/client.js';
 	import { getUser, listUserExams } from '#lib/api/admin.js';
 	import { resource } from '#lib/api/resource.svelte.js';
 	import { examTitle } from '#lib/data/exams.js';
-	import { formatDate, formatNumber } from '#lib/components/admin/format.js';
+	import { formatDate } from '#lib/components/admin/format.js';
 	import type { PageProps } from './$types';
 
 	let { params }: PageProps = $props();
@@ -89,23 +88,11 @@
 			<div class="h-9 w-40 rounded-lg bg-muted motion-safe:animate-pulse"></div>
 			<div class="h-4 w-72 max-w-[90%] rounded bg-muted motion-safe:animate-pulse"></div>
 		</div>
-		<div class="grid items-start gap-3.5 lg:grid-cols-12" aria-hidden="true">
-			<div class="card-surface flex flex-col gap-3 p-[18px] lg:col-span-4">
-				<div class="mb-1 h-5 w-20 rounded bg-muted motion-safe:animate-pulse"></div>
+		<div class="flex flex-col gap-3.5" aria-hidden="true">
+			<div class="card-surface h-[4.25rem] motion-safe:animate-pulse max-sm:h-36"></div>
+			<div class="card-surface flex flex-col gap-4 p-4">
 				{#each [0, 1, 2, 3] as row (row)}
-					<div class="h-4 w-full rounded bg-muted motion-safe:animate-pulse"></div>
-				{/each}
-			</div>
-			<div class="card-surface flex flex-col gap-2 p-[18px] lg:col-span-8">
-				<div class="mb-2 h-5 w-16 rounded bg-muted motion-safe:animate-pulse"></div>
-				{#each [0, 1, 2, 3] as row (row)}
-					<div class="flex min-h-16 items-center gap-3 px-2">
-						<div class="h-9 w-[3.75rem] rounded-[50%] bg-muted motion-safe:animate-pulse"></div>
-						<div class="flex flex-1 flex-col gap-1.5">
-							<div class="h-4 w-1/2 rounded bg-muted motion-safe:animate-pulse"></div>
-							<div class="h-3.5 w-1/3 rounded bg-muted motion-safe:animate-pulse"></div>
-						</div>
-					</div>
+					<div class="h-9 w-full rounded-lg bg-muted motion-safe:animate-pulse"></div>
 				{/each}
 			</div>
 		</div>
@@ -114,59 +101,54 @@
 {:else}
 	<BackLink href={resolve('admin/students')} label="Students" />
 
-	<PageHeader title="Account" description={u.clerkId} descriptionClass="tabular break-all" />
-
-	<div class="grid items-start gap-3.5 lg:grid-cols-12">
-		<section
-			class="card-surface reveal p-[18px] lg:col-span-4"
-			style="--i: 1"
-			aria-labelledby="details-title"
-		>
-			<div class="mb-4 flex items-center justify-between gap-3">
-				<h2 id="details-title" class="text-sm font-semibold">Details</h2>
-				{#if u.isAdmin}
-					<Badge variant="secondary">Admin</Badge>
+	<PageHeader
+		title={u.isAdmin ? 'Admin account' : 'Account'}
+		description={u.clerkId}
+		descriptionClass="tabular break-all"
+	>
+		{#snippet actions()}
+			<div class="flex flex-wrap items-center gap-x-3">
+				{#if saveFailed}
+					<p class="text-xs text-destructive" role="alert">Could not save. Try again.</p>
 				{/if}
-			</div>
-			<dl class="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5 text-[0.8125rem]">
-				<dt class="text-muted-foreground">Joined</dt>
-				<dd class="text-right font-medium tabular">{formatDate(u.createdAt)}</dd>
-				<dt class="text-muted-foreground">Last active</dt>
-				<dd class="text-right font-medium tabular">{formatDate(u.lastActiveAt)}</dd>
-				<dt class="text-muted-foreground">Exams done</dt>
-				<dd class="text-right font-medium tabular">{formatNumber(u.examCount)}</dd>
-				<dt class="text-muted-foreground">Study account</dt>
-				<dd class="flex min-h-11 items-center justify-end">
+				<label class="flex min-h-11 items-center gap-2.5 text-sm font-medium">
+					Study account
 					<StudyAccountSwitch
 						user={u}
 						onsaved={(row) => account.set(row)}
 						onfailed={(f) => (saveFailed = f)}
 					/>
-				</dd>
-			</dl>
-			{#if saveFailed}
-				<p class="mt-2 text-right text-xs text-destructive" role="alert">
-					Could not save. Try again.
-				</p>
-			{/if}
-		</section>
+				</label>
+			</div>
+		{/snippet}
+	</PageHeader>
+
+	<div class="flex flex-col gap-3.5">
+		<StatStrip
+			label="Details"
+			stats={[
+				{ label: 'Exams done', value: u.examCount },
+				{ label: 'Joined', value: formatDate(u.createdAt) },
+				{ label: 'Last active', value: formatDate(u.lastActiveAt) }
+			]}
+		/>
 
 		<section
-			class="card-surface reveal overflow-hidden lg:col-span-8"
-			style="--i: 2"
+			class="card-surface reveal overflow-hidden"
+			style="--i: 1"
 			aria-labelledby="exams-title"
 		>
-			<h2 id="exams-title" class="px-[18px] pt-[18px] pb-2 text-sm font-semibold">Exams</h2>
+			<h2 id="exams-title" class="px-4 pt-3.5 pb-1 text-sm font-semibold">Exams</h2>
 
 			{#if exams.error}
 				<LoadError
-					class="py-12 shadow-none"
+					class="py-6 shadow-none"
 					error={exams.error}
 					title="We could not load the exams"
 					onretry={exams.retry}
 				/>
 			{:else if !exams.current}
-				<div class="px-2.5 pb-2.5" aria-busy="true">
+				<div class="px-2 pb-2" aria-busy="true">
 					<ul class="flex flex-col" aria-hidden="true">
 						{#each [0, 1, 2, 3] as row (row)}
 							<li class="flex min-h-16 items-center gap-3 px-2">
@@ -181,15 +163,9 @@
 					<span class="sr-only" role="status">Loading the exams</span>
 				</div>
 			{:else if examItems.length === 0}
-				<Empty.Root class="py-12">
-					<Empty.Header>
-						<Empty.Media variant="icon"><History /></Empty.Media>
-						<Empty.Title>No exams yet</Empty.Title>
-						<Empty.Description>Discarded exams are not listed.</Empty.Description>
-					</Empty.Header>
-				</Empty.Root>
+				<EmptyNote text="No exams yet." />
 			{:else}
-				<ul class="flex flex-col px-2.5 pb-2.5">
+				<ul class="flex flex-col px-2 pb-2">
 					{#each examItems as e (e.id)}
 						<li>
 							{#if e.status === 'done'}
@@ -197,7 +173,7 @@
 							{:else}
 								<a
 									href={resolve(`admin/exams/${e.id}`)}
-									class="group flex min-h-16 items-center gap-3 rounded-[14px] px-2 py-2.5 transition-colors duration-150 hover:bg-muted focus-visible:bg-muted"
+									class="group flex min-h-14 items-center gap-3 rounded-[14px] px-2 py-2 transition-colors duration-150 hover:bg-muted focus-visible:bg-muted"
 								>
 									<span
 										class="grid h-9 w-[3.75rem] flex-none place-items-center rounded-[50%] border-[1.5px] border-dashed border-input text-muted-foreground"
