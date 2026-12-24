@@ -473,6 +473,24 @@
 		animation-delay: calc(min(var(--i, 0), 6) * 40ms);
 	}
 
+	/* Behind log-in, a card takes the place of its skeleton. The card itself is there at once and
+	   only what is on it fades in: fading the whole card would leave an empty screen for a moment
+	   on every page change. The delay is PageHeader's own, when it sets one. */
+	[data-bars='shell'] .reveal {
+		animation-name: none;
+		animation-delay: 0ms;
+
+		> * {
+			animation: settle 160ms ease-out backwards;
+			animation-delay: inherit;
+
+			/* What only shows at paper width would start its fade while it prints, and come out blank */
+			@media print {
+				animation: none;
+			}
+		}
+	}
+
 	/* Learn: anything you press (PressButton, OptionList). A face sits on an edge, goes down fast and
 	   springs back. The edge is a layer behind the face, inside the button's own box, so the whole
 	   drawing is the tap target. `data-down` comes from kit/press.ts. The face takes its height and
@@ -606,16 +624,25 @@
 	display: none;
 }
 
+/* What is on a card behind log-in (.reveal). Not in @theme, which leaves out keyframes that no
+   --animate-* names. */
+@keyframes settle {
+	from {
+		opacity: 0;
+	}
+}
+
 /* Learn (the Learn page and the lesson player): shared parts keep up with its quick motion.
    Unlayered, so it beats the utilities on those parts. The second rule is Segmented's thumb. */
-[data-learn] .reveal {
+[data-learn] .reveal,
+[data-learn] .reveal > * {
 	animation: none;
 }
 [data-learn] [role='radiogroup'] > span[aria-hidden] {
 	transition-duration: 180ms;
 }
 
-/* Page change: a quick cross-fade through the View Transitions API */
+/* Page change: a quick cross-fade through the View Transitions API (routes/+layout.svelte says where) */
 ::view-transition-old(root),
 ::view-transition-new(root) {
 	animation-duration: 220ms;

@@ -8,7 +8,7 @@
 		title?: string;
 		/** Heading id, so a list or chart inside can be labelled by it */
 		titleId?: string;
-		/** Entrance order (0–6); leave out for no entrance */
+		/** Fade in what is on the card; leave out for no entrance (the number does nothing behind log-in) */
 		i?: number;
 		/** Link or control in the heading row */
 		action?: Snippet;
