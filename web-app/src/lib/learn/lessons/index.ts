@@ -69,6 +69,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'college/reading/literary-devices/1-figures-of-speech', title: 'Figures of speech' },
 	// College language
 	{ id: 'college/language/english-vocabulary/1-word-parts', title: 'Word parts' },
+	{ id: 'college/language/english-vocabulary/2-idioms', title: 'Idioms' },
 	{ id: 'college/language/english-grammar/1-agreement-and-tense', title: 'Agreement and tense' },
 	{
 		id: 'college/language/english-grammar/2-pronouns-and-modifiers',
