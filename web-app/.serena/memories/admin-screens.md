@@ -2,11 +2,13 @@
 
 Routes in `src/routes/(admin)/admin/`: `+page` (A1 overview), `bank` (A2), `pool` (A3), `questions/[id]` (A4 + D5 AlertDialog), `questions/[id]/edit` (A7), `runs` (A5), `runs/[id]` (A6), `reports` (students' question reports; see `mem:screens/question-reports`), `students`, `students/[id]`, `exams/[id]` (Track 5, below). Pages read `params` via `PageProps`; `+page.ts` only lists `entries`.
 
+**Compact redesign (2026-12-24, look rules in DESIGN.md "Admin pages")** wins over the layout notes below: no page descriptions; `StatStrip.svelte` (numbers on one card) and `EmptyNote.svelte` (one-line empty state) replace the cards and shadcn Empty; `CountBars`, `SubjectTile` and `SUBJECT_ICONS` are gone. Overview = strip, one table per level (Total / Explained / Pool, links into the bank list), Study numbers with "Last 12 weeks" in a `<details>`. Runs has no chart: the rate is a small bar in the row. Students has one box: a Clerk ID searches, a pasted exam ID or link shows "Open exam" (Enter works). Edit: native radios on the option letters pick the key; keep `Explanation.svelte` for the explanation preview (dropping that import moves it out of `core` and puts Review over the 14-file limit).
+
 Shared parts in `src/lib/components/admin/`:
 
-- `QuestionList.svelte` — A2/A3 list (`source` prop): filters (exam/subject/topic, pool adds kind/outcome), search, table ≥md, stacked rows on phones, shadcn Empty states.
-- `format.ts` — formatDate, runLabel/runNumber, plainText, SUBJECT_ICONS, OPTION_LABELS.
-- `RichText.svelte` (paragraphs + **bold**), `SubjectTile.svelte`, `OutcomeBadge.svelte`, `CountBars.svelte`, `BackLink.svelte` (Button-based so the resolve lint rule passes).
+- `QuestionList.svelte` — A2/A3 list (`source` prop): filters (exam/subject/topic, pool adds kind/outcome), search, table ≥md, stacked rows on phones, filters behind a button on phones.
+- `format.ts` — formatDate, runLabel/runNumber, plainText, OPTION_LABELS.
+- `RichText.svelte` (paragraphs + **bold**), `OutcomeBadge.svelte`, `BackLink.svelte` (Button-based so the resolve lint rule passes).
 
 ## Track 5 additions (2026-12-15)
 
