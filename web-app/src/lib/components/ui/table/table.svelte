@@ -10,7 +10,8 @@
 	}: WithElementRef<HTMLTableAttributes> = $props();
 </script>
 
-<div data-slot="table-container" class="relative w-full overflow-x-auto">
+<!-- Sideways only: the larger tap area of a switch in the last row would add an up-down scrollbar. -->
+<div data-slot="table-container" class="relative w-full overflow-x-auto overflow-y-hidden">
 	<table
 		bind:this={ref}
 		data-slot="table"
