@@ -10,7 +10,7 @@
 	import { pill } from '#lib/components/student/styles.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { topicsFor } from '#lib/data/topics.js';
-	import { AVAILABLE } from '#lib/learn/lessons/load.js';
+	import { LESSONS } from '#lib/learn/lessons/index.js';
 	import { planToday, type PlanTask } from '#lib/learn/plan.js';
 	import type { SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
@@ -31,7 +31,7 @@
 		done: boolean;
 	}
 
-	const rows = $derived(planToday(home, AVAILABLE).map(rowFor));
+	const rows = $derived(planToday(home, LESSONS).map(rowFor));
 	const next = $derived(rows.findIndex((row) => !row.done));
 
 	const questions = (n: number) => `${n} question${n === 1 ? '' : 's'}`;

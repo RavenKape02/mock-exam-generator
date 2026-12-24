@@ -1,7 +1,7 @@
 // Which run the address asks for: /app/learn/play?lesson=…, ?quick=… or ?review=….
 
 import { catalogLevel } from '#lib/api/catalog.svelte.js';
-import { AVAILABLE } from '#lib/learn/lessons/load.js';
+import { LESSONS } from '#lib/learn/lessons/index.js';
 import type { LessonInfo } from '#lib/learn/types.js';
 import type { ExamLevel, SubjectSlug } from '#lib/types.js';
 
@@ -27,7 +27,7 @@ export function readRequest(key: string): RunRequest | null {
 
 	if (kind === 'review') return subjectSlug === undefined ? { kind, level: level.slug } : null;
 	if (kind === 'lesson') {
-		const lesson = AVAILABLE.find(({ id }) => id === value);
+		const lesson = LESSONS.find(({ id }) => id === value);
 		return lesson ? { kind, level: level.slug, lesson } : null;
 	}
 	const subject = level.subjects.find(({ slug }) => slug === subjectSlug);

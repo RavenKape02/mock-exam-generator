@@ -5,8 +5,7 @@
 	import Panel from '#lib/components/student/Panel.svelte';
 	import { SUBJECTS } from '#lib/data/subjects.js';
 	import { topicName } from '#lib/data/topics.js';
-	import { lessonsFor } from '#lib/learn/lessons/index.js';
-	import { AVAILABLE } from '#lib/learn/lessons/load.js';
+	import { LESSONS, lessonsFor } from '#lib/learn/lessons/index.js';
 	import { quickOf } from '#lib/learn/plan.js';
 	import type { SubjectSlug } from '#lib/types.js';
 	import TopicList, { type TopicRow } from './TopicList.svelte';
@@ -30,7 +29,7 @@
 			.map((t) => ({
 				...t,
 				name: topicName(home.level, t.subject, t.topic),
-				lessons: lessonsFor(AVAILABLE, home.level, t.subject, t.topic),
+				lessons: lessonsFor(LESSONS, home.level, t.subject, t.topic),
 				quick: quickOf(t, home.usage)
 			}))
 	);
