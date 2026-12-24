@@ -1,31 +1,20 @@
 <script lang="ts">
-	// A1 Overview: bank, ready pool, runs, explanations, reports and study numbers at a glance.
+	// A1 Overview: the numbers of the day, the questions per subject, and the study numbers.
 	import { resolve } from '$app/paths';
-	import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import LoadError from '#lib/components/common/LoadError.svelte';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
-	import CountUp from '#lib/components/common/CountUp.svelte';
-	import ScoreRing from '#lib/components/data-viz/ScoreRing.svelte';
-	import BarList from '#lib/components/data-viz/BarList.svelte';
-	import CountBars from '#lib/components/admin/CountBars.svelte';
+	import StatStrip from '#lib/components/admin/StatStrip.svelte';
 	import Segmented from '#lib/components/common/Segmented.svelte';
-	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { Separator } from '#lib/components/ui/separator/index.js';
 	import * as Table from '#lib/components/ui/table/index.js';
-	import {
-		getOverview,
-		getStudy,
-		type LevelCounts,
-		type StudyAccounts,
-		type StudyWeek
-	} from '#lib/api/admin.js';
+	import { getOverview, getStudy, type StudyAccounts, type StudyWeek } from '#lib/api/admin.js';
 	import { resource } from '#lib/api/resource.svelte.js';
 	import { setOpenReports } from '#lib/state/reports.svelte.js';
 	import { LEVELS, LEVEL_ORDER } from '#lib/data/levels.js';
 	import { SUBJECTS } from '#lib/data/subjects.js';
-	import type { SubjectSlug } from '#lib/types.js';
+	import type { ExamLevel, SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
-	import { formatDate, formatNumber, runLabel } from '#lib/components/admin/format.js';
+	import { formatNumber } from '#lib/components/admin/format.js';
 	import type { PageProps } from './$types';
 
 	let { data: pageData }: PageProps = $props();
@@ -52,7 +41,8 @@
 			'Admins are never counted.',
 			studyAccounts === 'students' && 'Test accounts are left out.',
 			'Weeks run Monday to Sunday, Manila time.',
-			'Practice sessions count as exams; score change uses full mock exams only.'
+			'Practice sessions count as exams. Score change is first to latest full mock exam.',
+			'Active students started an exam that week.'
 		]
 			.filter(Boolean)
 			.join(' ')
@@ -83,75 +73,77 @@
 	const points = (change: number) =>
 		`${change > 0 ? '+' : change < 0 ? '−' : ''}${Math.abs(change).toFixed(1)} points`;
 
-	/** Each level's subjects in the order the API lists them (the level's own order), with a total. */
-	const byLevel = (counts: LevelCounts) =>
-		LEVEL_ORDER.map((level) => {
-			const rows = Object.entries(counts[level] ?? {}).map(([subject, value]) => ({
-				subject: subject as SubjectSlug,
-				value: value ?? 0
-			}));
-			return { level, rows, total: rows.reduce((n, r) => n + r.value, 0) };
-		});
-
-	const bank = $derived(data ? byLevel(data.bankCounts) : []);
-	const pool = $derived(data ? byLevel(data.poolCounts) : []);
-	const poolTotal = $derived(pool.reduce((n, l) => n + l.total, 0));
-
-	/** Share of a subject's bank questions with an explanation; 100 only when none is missing. */
+	/** Share of a subject's questions with an explanation; 100 only when none is missing. */
 	const coverage = (explained: number, total: number) =>
 		total ? Math.min(explained < total ? 99 : 100, Math.round((explained / total) * 100)) : 0;
 
-	// Per level: how many bank questions have an explanation, as one bar per subject that has questions.
-	const explanations = $derived(
+	/** Each level's subjects in the order the API lists them (the level's own order), with totals. */
+	const levels = $derived(
 		data
-			? bank.map(({ level, rows, total }) => {
-					const counts = data.explainedCounts[level] ?? {};
-					const subjects = rows
-						.filter((r) => r.value > 0)
-						.map((r) => ({ ...r, explained: counts[r.subject] ?? 0 }));
-					return {
-						level,
-						total,
-						explained: subjects.reduce((n, r) => n + r.explained, 0),
-						rows: subjects.map((r) => ({
-							label: SUBJECTS[r.subject].name,
-							percent: coverage(r.explained, r.value),
-							detail: `${formatNumber(r.explained)} of ${formatNumber(r.value)}`,
-							color: SUBJECTS[r.subject].color
-						}))
-					};
+			? LEVEL_ORDER.map((level) => {
+					const rows = Object.entries(data.bankCounts[level] ?? {}).map(([slug, value]) => {
+						const subject = slug as SubjectSlug;
+						return {
+							subject,
+							bank: value ?? 0,
+							explained: data.explainedCounts[level]?.[subject] ?? 0,
+							pool: data.poolCounts[level]?.[subject] ?? 0
+						};
+					});
+					const sum = (key: 'bank' | 'explained' | 'pool') => rows.reduce((n, r) => n + r[key], 0);
+					return { level, rows, bank: sum('bank'), explained: sum('explained'), pool: sum('pool') };
 				})
 			: []
 	);
+	const poolTotal = $derived(levels.reduce((n, l) => n + l.pool, 0));
 
-	const latest = $derived(data?.latestRun ?? null);
-	const latestRate = $derived(
-		latest && latest.generated ? Math.round((latest.disagreements / latest.generated) * 100) : 0
-	);
-
-	const students = $derived(
+	const stats = $derived(
 		data
 			? [
-					{ label: 'Sign-ups', value: data.studentStats.signUps },
+					{ label: 'Open reports', value: data.openReports, href: resolve('admin/reports') },
+					{
+						label: 'Sign-ups',
+						value: data.studentStats.signUps,
+						note: data.studentStats.testAccounts
+							? `+${data.studentStats.testAccounts} test`
+							: undefined,
+						href: resolve('admin/students')
+					},
 					{ label: 'Exams this week', value: data.studentStats.examsThisWeek },
-					{ label: 'Active today', value: data.studentStats.activeToday }
+					{ label: 'Active today', value: data.studentStats.activeToday },
+					{
+						label: 'Runs done',
+						value: `${data.runsDone} of ${data.runsPlanned}`,
+						href: resolve('admin/runs')
+					},
+					{ label: 'Ready pool', value: poolTotal, href: resolve('admin/pool') }
 				]
 			: []
 	);
 
-	// The whole card is the link target: the heading link stretches over it.
-	const linkCard =
-		'card-surface relative flex flex-col p-[18px] transition-[transform,box-shadow] duration-300 ease-standard hover:-translate-y-0.5 hover:shadow-lift has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-ring';
-	const stretchedLink =
-		'after:absolute after:inset-0 after:rounded-[var(--radius-card)] after:content-[""] focus-visible:outline-none';
+	const bankHref = (level: ExamLevel, subject?: SubjectSlug) =>
+		`${resolve('admin/bank')}?level=${level}${subject ? `&subject=${subject}` : ''}`;
+	// The counts are of active questions, so the link to the missing ones opens on that set.
+	const missingHref = (level: ExamLevel, subject?: SubjectSlug) =>
+		`${bankHref(level, subject)}&status=active&explanation=missing`;
 
-	// The Explanations card counts active bank questions, so its link opens the list on that set.
-	const missingExplanationsHref = `${resolve('admin/bank')}?status=active&explanation=missing`;
+	const head = 'h-9 px-2 text-xs sm:px-3 font-medium text-muted-foreground';
+	const cell = 'px-2 py-2 text-[0.8125rem] sm:px-3 pointer-coarse:py-3';
 </script>
 
 <svelte:head><title>Overview · Oplan Aral admin</title></svelte:head>
 
-<PageHeader title={pageData.head.title} description={pageData.head.description} />
+<PageHeader title={pageData.head.title} />
+
+{#snippet figure(label: string, value: string | null, note: string)}
+	<div class="flex min-w-0 flex-col">
+		<dt class="order-2 text-xs text-muted-foreground">{label}</dt>
+		<dd class="order-1 text-lg leading-tight font-semibold tracking-[-0.02em] tabular">
+			{value ?? '–'}
+		</dd>
+		<dd class="order-3 text-xs text-muted-foreground tabular">{note}</dd>
+	</div>
+{/snippet}
 
 {#if overview.error}
 	<LoadError
@@ -160,235 +152,124 @@
 		onretry={overview.retry}
 	/>
 {:else if !data}
-	<!-- Loading: the seven cards in grey -->
-	<div class="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-12" aria-busy="true">
-		{#each ['lg:col-span-7', 'lg:col-span-5', 'lg:col-span-7', 'lg:col-span-5', 'lg:col-span-7', 'lg:col-span-5', 'md:col-span-2 lg:col-span-12'] as span, i (i)}
-			<div class="card-surface flex flex-col gap-3.5 p-[18px] {span}" aria-hidden="true">
-				<div class="mb-1 h-5 w-32 rounded bg-muted motion-safe:animate-pulse"></div>
-				{#each [0, 1, 2, 3] as row (row)}
-					<div class="flex items-center gap-3">
-						<div class="size-9 flex-none rounded-xl bg-muted motion-safe:animate-pulse"></div>
-						<div class="flex flex-1 flex-col gap-1.5">
-							<div class="h-3.5 w-1/3 rounded bg-muted motion-safe:animate-pulse"></div>
-							<div class="h-1.5 w-full rounded-full bg-muted motion-safe:animate-pulse"></div>
-						</div>
-					</div>
-				{/each}
-			</div>
-		{/each}
+	<!-- Loading: the number strip and the two question tables in grey -->
+	<div class="flex flex-col gap-3.5" aria-busy="true">
+		<div
+			class="card-surface h-[4.25rem] motion-safe:animate-pulse max-sm:h-52"
+			aria-hidden="true"
+		></div>
+		<div class="grid gap-3.5 lg:grid-cols-2" aria-hidden="true">
+			{#each [0, 1] as card (card)}
+				<div class="card-surface flex flex-col gap-4 p-4">
+					<div class="h-4 w-32 rounded bg-muted motion-safe:animate-pulse"></div>
+					{#each [0, 1, 2, 3] as row (row)}
+						<div class="h-5 w-full rounded bg-muted motion-safe:animate-pulse"></div>
+					{/each}
+				</div>
+			{/each}
+		</div>
 		<span class="sr-only" role="status">Loading the overview</span>
 	</div>
 {:else}
-	<div class="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-12">
-		<section class="{linkCard} reveal lg:col-span-7" style="--i: 1" aria-labelledby="bank-title">
-			<div class="mb-4 flex items-center justify-between gap-3">
-				<h2 id="bank-title" class="text-sm font-semibold tracking-[-0.01em]">
-					<a href={resolve('admin/bank')} class={stretchedLink}>Question bank</a>
-				</h2>
-				<span class="flex items-center gap-1 text-xs text-muted-foreground" aria-hidden="true">
-					Browse <ArrowUpRight class="size-3.5" />
-				</span>
-			</div>
+	<div class="flex flex-col gap-3.5">
+		<StatStrip {stats} label="Today" />
 
-			{#each bank as level, i (level.level)}
-				{#if i > 0}<Separator class="my-4" />{/if}
-				<div class="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5">
-					<h3 class="text-xs font-medium">{LEVELS[level.level].name}</h3>
-					<span class="flex items-center gap-2 text-xs text-muted-foreground tabular">
-						{#if level.total}
-							<span>
-								<span class="font-medium text-foreground">{formatNumber(level.total)}</span>
-								checked questions
-							</span>
-						{:else}
-							No questions yet
-							<Badge variant="secondary">Not loaded</Badge>
-						{/if}
-					</span>
-				</div>
-				{#if level.total}
-					<CountBars rows={level.rows} unit="questions" />
-				{/if}
-			{/each}
-		</section>
-
-		<section class="{linkCard} reveal lg:col-span-5" style="--i: 2" aria-labelledby="runs-title">
-			<div class="mb-4 flex items-center justify-between gap-3">
-				<h2 id="runs-title" class="text-sm font-semibold tracking-[-0.01em]">
-					<a href={resolve('admin/runs')} class={stretchedLink}>Runs</a>
-				</h2>
-				<span class="flex items-center gap-1 text-xs text-muted-foreground" aria-hidden="true">
-					All runs <ArrowUpRight class="size-3.5" />
-				</span>
-			</div>
-
-			<div class="flex flex-1 flex-wrap items-center gap-x-6 gap-y-5">
-				<ScoreRing
-					value={data.runsDone}
-					max={data.runsPlanned}
-					size={136}
-					stroke={11}
-					label="{data.runsDone} of {data.runsPlanned} runs done"
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- bankHref and missingHref: resolve() plus a query -->
+		<div class="grid items-start gap-3.5 lg:grid-cols-2">
+			{#each levels as level, i (level.level)}
+				<section
+					class="card-surface reveal min-w-0 overflow-hidden"
+					style="--i: {i + 1}"
+					aria-labelledby="{level.level}-title"
 				>
-					<CountUp
-						value={data.runsDone}
-						class="text-[1.75rem] leading-none font-semibold tracking-[-0.03em]"
-					/>
-					<small class="mt-1 text-xs text-muted-foreground">of {data.runsPlanned} runs</small>
-				</ScoreRing>
-
-				<div class="min-w-44 flex-1">
-					{#if latest}
-						<p class="text-xs font-medium">
-							Latest: {runLabel(latest.id)}
-							<span class="font-normal text-muted-foreground">· {LEVELS[latest.level].name}</span>
+					<div class="flex flex-wrap items-baseline justify-between gap-x-3 px-4 pt-3.5 pb-1">
+						<h2 id="{level.level}-title" class="text-sm font-semibold">
+							{LEVELS[level.level].name}
+						</h2>
+						<p class="text-xs text-muted-foreground tabular">
+							{level.bank ? `${formatNumber(level.bank)} questions` : 'No questions yet'}
 						</p>
-						<p class="text-xs text-muted-foreground">{formatDate(latest.date)}</p>
-						<dl class="mt-3 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-xs tabular">
-							<dt class="text-muted-foreground">Generated</dt>
-							<dd class="text-right font-medium">{latest.generated}</dd>
-							<dt class="text-muted-foreground">Disagreements</dt>
-							<dd class="text-right font-medium">
-								{latest.disagreements}
-								<span class="font-normal text-muted-foreground">({latestRate}%)</span>
-							</dd>
-							<dt class="text-muted-foreground">Bank fallbacks</dt>
-							<dd class="text-right font-medium">{latest.fallbacks}</dd>
-						</dl>
-					{:else}
-						<p class="text-xs font-medium">No runs yet</p>
-						<p class="mt-1 text-xs leading-relaxed text-muted-foreground">
-							Runs show up here once the batch pipeline finishes one.
-						</p>
-					{/if}
-				</div>
-			</div>
-		</section>
-
-		<section class="{linkCard} reveal lg:col-span-7" style="--i: 3" aria-labelledby="pool-title">
-			<div class="mb-1 flex items-center justify-between gap-3">
-				<h2 id="pool-title" class="text-sm font-semibold tracking-[-0.01em]">
-					<a href={resolve('admin/pool')} class={stretchedLink}>Ready pool</a>
-				</h2>
-				<span class="flex items-center gap-1 text-xs text-muted-foreground" aria-hidden="true">
-					Browse <ArrowUpRight class="size-3.5" />
-				</span>
-			</div>
-			<p class="mb-4 text-xs text-muted-foreground">
-				Questions that passed the check, left to serve:
-				<span class="font-medium text-foreground tabular">{formatNumber(poolTotal)}</span>
-			</p>
-			{#if poolTotal}
-				{#each pool.filter((l) => l.total > 0) as level, i (level.level)}
-					{#if i > 0}<Separator class="my-4" />{/if}
-					<h3 class="mb-3 text-xs font-medium">{LEVELS[level.level].name}</h3>
-					<CountBars rows={level.rows} unit="left" />
-				{/each}
-			{:else}
-				<p class="text-xs text-muted-foreground">
-					The pool is empty. Generated questions land here after a run checks them.
-				</p>
-			{/if}
-		</section>
-
-		<section
-			class="card-surface reveal flex flex-col p-[18px] lg:col-span-5"
-			style="--i: 4"
-			aria-labelledby="students-title"
-		>
-			<h2 id="students-title" class="mb-4 text-sm font-semibold tracking-[-0.01em]">Students</h2>
-			<dl class="grid flex-1 grid-cols-3 content-center gap-3">
-				{#each students as stat (stat.label)}
-					<div class="flex min-w-0 flex-col gap-1.5">
-						<dt class="order-2 text-xs leading-snug text-muted-foreground">{stat.label}</dt>
-						<dd
-							class="order-1 text-[clamp(1.5rem,4vw,2rem)] leading-none font-semibold tracking-[-0.035em]"
-						>
-							<CountUp value={stat.value} />
-						</dd>
 					</div>
-				{/each}
-			</dl>
-			<p class="mt-4 text-xs text-muted-foreground tabular">
-				Plus {data.studentStats.testAccounts} RQ3 test
-				{data.studentStats.testAccounts === 1 ? 'account' : 'accounts'}, not counted in sign-ups.
-			</p>
-		</section>
-
-		<section
-			class="{linkCard} reveal lg:col-span-7"
-			style="--i: 5"
-			aria-labelledby="explanations-title"
-		>
-			<div class="mb-4 flex items-center justify-between gap-3">
-				<h2 id="explanations-title" class="text-sm font-semibold tracking-[-0.01em]">
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolve() plus a query -->
-					<a href={missingExplanationsHref} class={stretchedLink}>Explanations</a>
-				</h2>
-				<span class="flex items-center gap-1 text-xs text-muted-foreground" aria-hidden="true">
-					Find missing <ArrowUpRight class="size-3.5" />
-				</span>
-			</div>
-
-			{#each explanations as level, i (level.level)}
-				{#if i > 0}<Separator class="my-4" />{/if}
-				<div class="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5">
-					<h3 class="text-[0.8125rem] font-medium">{LEVELS[level.level].name}</h3>
-					<span class="text-xs text-muted-foreground tabular">
-						{#if level.total}
-							<span class="font-medium text-foreground">{formatNumber(level.explained)}</span>
-							of {formatNumber(level.total)} have one
-						{:else}
-							No questions loaded yet.
-						{/if}
-					</span>
-				</div>
-				{#if level.total}
-					<BarList rows={level.rows} />
-				{/if}
+					{#if level.bank}
+						<div class="px-2 pb-1.5 sm:px-1">
+							<Table.Root>
+								<Table.Caption class="sr-only"
+									>{LEVELS[level.level].name}: questions per subject</Table.Caption
+								>
+								<Table.Header>
+									<Table.Row class="hover:bg-transparent">
+										<Table.Head scope="col" class={head}>Subject</Table.Head>
+										<Table.Head scope="col" class="{head} text-right">Total</Table.Head>
+										<Table.Head scope="col" class="{head} text-right">Explained</Table.Head>
+										{#if poolTotal}
+											<Table.Head scope="col" class="{head} text-right">Pool</Table.Head>
+										{/if}
+									</Table.Row>
+								</Table.Header>
+								<Table.Body>
+									{#each level.rows as row (row.subject)}
+										<Table.Row class="relative border-border/70">
+											<Table.Cell class="{cell} whitespace-normal">
+												<span class="flex items-center gap-2">
+													<span
+														class="size-2 flex-none rounded-full"
+														style:background={SUBJECTS[row.subject].color}
+														aria-hidden="true"
+													></span>
+													<a
+														href={bankHref(level.level, row.subject)}
+														class="font-medium after:absolute after:inset-0 after:content-[''] hover:underline"
+													>
+														{SUBJECTS[row.subject].name}
+													</a>
+												</span>
+											</Table.Cell>
+											<Table.Cell class="{cell} text-right tabular"
+												>{formatNumber(row.bank)}</Table.Cell
+											>
+											<Table.Cell class="{cell} text-right tabular">
+												{#if row.explained < row.bank}
+													<a
+														href={missingHref(level.level, row.subject)}
+														class="relative z-10 -m-2 inline-block p-2 underline underline-offset-2"
+														aria-label="{coverage(
+															row.explained,
+															row.bank
+														)}% explained. See the {formatNumber(row.bank - row.explained)} missing"
+														>{coverage(row.explained, row.bank)}%</a
+													>
+												{:else}
+													<span class="text-muted-foreground">{row.bank ? '100%' : '–'}</span>
+												{/if}
+											</Table.Cell>
+											{#if poolTotal}
+												<Table.Cell class="{cell} text-right tabular"
+													>{formatNumber(row.pool)}</Table.Cell
+												>
+											{/if}
+										</Table.Row>
+									{/each}
+								</Table.Body>
+							</Table.Root>
+						</div>
+					{/if}
+				</section>
 			{/each}
-		</section>
-
-		<section class="{linkCard} reveal lg:col-span-5" style="--i: 6" aria-labelledby="reports-title">
-			<div class="mb-4 flex items-center justify-between gap-3">
-				<h2 id="reports-title" class="text-sm font-semibold tracking-[-0.01em]">
-					<a href={resolve('admin/reports')} class={stretchedLink}>Reports</a>
-				</h2>
-				<span class="flex items-center gap-1 text-xs text-muted-foreground" aria-hidden="true">
-					Review <ArrowUpRight class="size-3.5" />
-				</span>
-			</div>
-			<div class="flex flex-1 flex-col justify-center gap-2">
-				<p class="flex items-baseline gap-2">
-					<CountUp
-						value={data.openReports}
-						class="text-[clamp(1.5rem,4vw,2rem)] leading-none font-semibold tracking-[-0.035em]"
-					/>
-					<span class="text-xs text-muted-foreground">
-						open {data.openReports === 1 ? 'report' : 'reports'}
-					</span>
-				</p>
-				<p class="max-w-[60ch] text-xs text-muted-foreground">
-					{data.openReports
-						? 'Questions students think are wrong or unclear, waiting for a look.'
-						: 'No open reports. Questions students report from their answer review show up here.'}
-				</p>
-			</div>
-		</section>
+		</div>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 
 		<section
-			class="card-surface reveal flex min-w-0 flex-col p-[18px] md:col-span-2 lg:col-span-12"
-			style="--i: 7"
+			class="card-surface reveal flex min-w-0 flex-col gap-3 p-4"
+			style="--i: 3"
 			aria-labelledby="study-title"
 		>
-			<div class="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2.5">
-				<h2 id="study-title" class="text-sm font-semibold tracking-[-0.01em]">Study numbers</h2>
+			<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+				<h2 id="study-title" class="text-sm font-semibold">Study numbers</h2>
 				<!-- With large text the row scrolls, never the page -->
 				<div class="-m-1 max-w-[calc(100%+0.5rem)] overflow-x-auto p-1">
 					<Segmented label="Which accounts" options={accountOptions} bind:value={studyAccounts} />
 				</div>
 			</div>
-			<p class="mb-5 max-w-[75ch] text-xs leading-relaxed text-muted-foreground">{studyNote}</p>
 			<span class="sr-only" role="status">{study.loading ? 'Loading the study numbers' : ''}</span>
 
 			{#if study.error}
@@ -396,96 +277,64 @@
 					error={study.error}
 					title="We could not load the study numbers"
 					onretry={study.retry}
-					class="py-12 shadow-none"
+					class="py-6 shadow-none"
 				/>
 			{:else if !studyData}
-				<!-- Loading: the figures on the left, the 12 weeks on the right -->
-				<div
-					class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-8"
-					aria-hidden="true"
-				>
-					<div class="grid content-start gap-5 sm:grid-cols-3 lg:grid-cols-1">
-						{#each [0, 1, 2] as item (item)}
-							<div class="flex flex-col gap-2">
-								<div class="h-3.5 w-40 rounded bg-muted motion-safe:animate-pulse"></div>
-								<div class="h-6 w-24 rounded bg-muted motion-safe:animate-pulse"></div>
-								<div class="h-3 w-56 max-w-full rounded bg-muted motion-safe:animate-pulse"></div>
-							</div>
-						{/each}
-					</div>
-					<div class="flex flex-col gap-2.5">
-						<div class="mb-1 h-3.5 w-28 rounded bg-muted motion-safe:animate-pulse"></div>
-						{#each Array.from({ length: 12 }, (_, i) => i) as row (row)}
-							<div class="h-4 w-full rounded bg-muted motion-safe:animate-pulse"></div>
-						{/each}
-					</div>
+				<div class="grid gap-4 sm:grid-cols-3" aria-hidden="true">
+					{#each [0, 1, 2] as item (item)}
+						<div class="flex flex-col gap-2 py-0.5">
+							<div class="h-5 w-24 rounded bg-muted motion-safe:animate-pulse"></div>
+							<div class="h-3 w-40 max-w-full rounded bg-muted motion-safe:animate-pulse"></div>
+						</div>
+					{/each}
 				</div>
 			{:else}
 				<!-- Dimmed while the other group of accounts loads -->
 				<div
-					class={cn(
-						'grid gap-6 transition-opacity duration-150 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-8',
-						study.loading && 'opacity-60'
-					)}
+					class={cn('transition-opacity duration-150', study.loading && 'opacity-60')}
 					aria-busy={study.loading}
 				>
-					<dl class="grid content-start gap-5 sm:grid-cols-3 lg:grid-cols-1">
-						<div class="flex flex-col gap-1">
-							<dt class="text-[0.8125rem] font-medium">Took a second exam</dt>
-							{#if studyData.repeat.students && studyData.repeat.percent !== null}
-								<dd class="text-2xl leading-tight font-semibold tracking-[-0.03em]">
-									<CountUp value={studyData.repeat.percent} suffix="%" />
-								</dd>
-								<dd class="text-xs text-muted-foreground tabular">
-									{formatNumber(studyData.repeat.repeaters)} of {count(
-										studyData.repeat.students,
-										'student'
-									)}
-								</dd>
-							{:else}
-								<dd class="text-xs text-muted-foreground">No finished exams yet.</dd>
-							{/if}
-						</div>
+					<dl class="grid gap-x-4 gap-y-3 sm:grid-cols-3">
+						{@render figure(
+							'Took a second exam',
+							studyData.repeat.students && studyData.repeat.percent !== null
+								? `${studyData.repeat.percent}%`
+								: null,
+							studyData.repeat.students
+								? `${formatNumber(studyData.repeat.repeaters)} of ${count(studyData.repeat.students, 'student')}`
+								: 'no finished exams yet'
+						)}
 						{#each studyData.scoreChange as change (change.level)}
-							<div class="flex flex-col gap-1">
-								<dt class="text-[0.8125rem] font-medium">
-									Score change, {LEVELS[change.level].name}
-								</dt>
-								{#if change.averageChange !== null}
-									<dd class="text-2xl leading-tight font-semibold tracking-[-0.03em] tabular">
-										{points(change.averageChange)}
-									</dd>
-									<dd class="text-xs text-muted-foreground tabular">
-										First to latest full mock exam, {count(change.students, 'student')},
-										{formatNumber(change.improved)} improved
-									</dd>
-								{:else}
-									<dd class="text-xs text-muted-foreground">Not enough students yet (5 needed).</dd>
-								{/if}
-							</div>
+							{@render figure(
+								`Score change, ${LEVELS[change.level].short}`,
+								change.averageChange !== null ? points(change.averageChange) : null,
+								change.averageChange !== null
+									? `${count(change.students, 'student')}, ${formatNumber(change.improved)} improved`
+									: 'needs 5 students'
+							)}
 						{/each}
 					</dl>
 
-					<div class="flex min-w-0 flex-col gap-2">
-						<h3 class="text-[0.8125rem] font-medium">Last 12 weeks</h3>
+					<details class="group mt-3 border-t">
+						<summary
+							class="-mb-2 flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-lg text-[0.8125rem] font-medium [&::-webkit-details-marker]:hidden"
+						>
+							<ChevronRight
+								class="size-4 flex-none text-muted-foreground transition-transform duration-150 group-open:rotate-90"
+								aria-hidden="true"
+							/>
+							Last 12 weeks
+						</summary>
 
 						<!-- 640px and up: a table -->
-						<div class="hidden sm:block">
+						<div class="mt-2 hidden sm:block">
 							<Table.Root>
 								<Table.Caption class="sr-only">Weekly totals, last 12 weeks</Table.Caption>
 								<Table.Header>
 									<Table.Row class="hover:bg-transparent">
-										<Table.Head
-											scope="col"
-											class="h-auto px-3 py-2 align-bottom text-xs font-medium text-muted-foreground"
-											>Week of</Table.Head
-										>
-										{#each ['Sign-ups', 'Exams started', 'Exams finished', 'Students who started an exam'] as column (column)}
-											<Table.Head
-												scope="col"
-												class="h-auto px-3 py-2 text-right align-bottom text-xs font-medium whitespace-normal text-muted-foreground"
-												>{column}</Table.Head
-											>
+										<Table.Head scope="col" class={head}>Week of</Table.Head>
+										{#each ['Sign-ups', 'Exams started', 'Exams finished', 'Active students'] as column (column)}
+											<Table.Head scope="col" class="{head} text-right">{column}</Table.Head>
 										{/each}
 									</Table.Row>
 								</Table.Header>
@@ -494,7 +343,7 @@
 										<Table.Row class="border-border/70">
 											<Table.Head
 												scope="row"
-												class="h-auto px-3 py-2 text-[0.8125rem] font-medium tabular"
+												class="h-auto px-3 py-1.5 text-[0.8125rem] font-medium tabular"
 											>
 												{weekOf(week.weekStart)}
 												{#if i === studyData.weeks.length - 1}
@@ -502,7 +351,7 @@
 												{/if}
 											</Table.Head>
 											{#each [week.signUps, week.examsStarted, week.examsDone, week.activeStudents] as value, col (col)}
-												<Table.Cell class="px-3 py-2 text-right text-[0.8125rem] tabular">
+												<Table.Cell class="px-3 py-1.5 text-right text-[0.8125rem] tabular">
 													{formatNumber(value)}
 												</Table.Cell>
 											{/each}
@@ -513,7 +362,7 @@
 						</div>
 
 						<!-- Phones: one line per week -->
-						<ul class="flex flex-col sm:hidden">
+						<ul class="mt-2 flex flex-col sm:hidden">
 							{#each studyData.weeks as week, i (week.weekStart)}
 								<li
 									class="border-b border-border/70 py-2 text-[0.8125rem] leading-snug tabular last:border-0"
@@ -527,7 +376,10 @@
 								</li>
 							{/each}
 						</ul>
-					</div>
+						<p class="mt-2 max-w-[75ch] text-xs leading-relaxed text-muted-foreground">
+							{studyNote}
+						</p>
+					</details>
 				</div>
 			{/if}
 		</section>
