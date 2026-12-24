@@ -12,6 +12,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'college/math/arithmetic/4-signs-and-big-numbers', title: 'Signs, decimals, big numbers' },
 	{ id: 'college/math/arithmetic/5-proportion', title: 'Direct and inverse proportion' },
 	{ id: 'college/math/arithmetic/6-sequences', title: 'Sequences and fast sums' },
+	{ id: 'college/math/arithmetic/7-interest', title: 'Simple and compound interest' },
 	{ id: 'college/math/algebra/1-like-terms', title: 'Exponents and like terms' },
 	{ id: 'college/math/algebra/2-linear-equations', title: 'Equations and inequalities' },
 	{ id: 'college/math/algebra/3-slope', title: 'Slope and lines' },
