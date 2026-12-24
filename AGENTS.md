@@ -150,7 +150,8 @@ Quick 5 and Daily review as one list of small steps. Spec:
 To add a lesson:
 
 1. Add its row to `LESSONS` in `lib/learn/lessons/index.ts`. The id is
-   `<level>/<subject>/<topic>/<number-name>`, with the slugs the app uses.
+   `<level>/<subject>/<topic>/<number-name>`, with the slugs the app uses. The
+   number is one digit, so a topic holds at most 9 lessons.
 2. Write `lib/learn/lessons/<id>.ts` as
    `export default { … } satisfies Lesson;`. The format is in
    `lib/learn/types.ts`. Use 8 to 12 steps: idea, worked example, then less help
@@ -158,6 +159,7 @@ To add a lesson:
 3. Use only our own examples, texts and drawings. The repo is public: never copy
    from the question bank or a reviewer book. In Filipino topics, wrap every
    Filipino word in `{ fil: '…' }` and write the instructions in English.
+   A `\\frac` shows on one line, as 3/4: put it in brackets next to ×, ÷ or −.
 4. Run `bun scripts/check-lessons.mjs` until your file is clean.
 5. Have someone else solve it blind: `bun scripts/check-lessons.mjs --blind <id>`
    prints it without answers, and `--compare <id> <answers.json>` lists the
