@@ -360,6 +360,16 @@ Tactile ink pills.
 - **Focus:** stroke turns brand green with a 3px green ring at half strength.
 - **Error / Disabled:** danger stroke and danger ring; disabled at half opacity.
 
+### Option row (New exam, Settings)
+One choice on one line: its name on the left, its control on the right, a hairline between rows, at least 56px tall. The control drops under the name when there is no room. A row has no helper text unless the student could get it wrong without it. Longer explanations sit in a native `<details>` at the end.
+
+### Admin pages
+Dense and plain, made for one laptop screen. No page descriptions.
+- **Number strip** (`StatStrip`): a few numbers on one card, split by hairlines; a number that opens a page has an underlined label.
+- **Lists:** one line per row, 0.8125rem text, 8px cell padding (12px on touch screens). A small subject dot stands for the subject. On phones the rows become two short lines, and the question filters sit behind a "Filters" button.
+- **Empty lists** (`EmptyNote`): one line and, when it helps, one button. No icon and no art.
+- **Edit question:** each preview sits beside its field on a laptop. The correct answer is picked on the option's own letter.
+
 ### Navigation
 - **Desktop rail:** 64px wide Rail Green column with 26px radius, logo tile at the top, five 44px round icon links for students (Dashboard, Learn, New exam, History, Progress), Settings and avatar at the bottom. The current page sits on a chalk-yellow circle that slides between items (380ms, spring). Idle icons are Rail Chalk Text and turn white on hover. Labels appear as tooltips to the right on hover or focus.
 - **Phone tab bar:** fixed solid white bar with a top hairline. Each tab is an icon over a 0.8125rem label; the active tab turns brand green and its icon sits on a Chalkboard Wash pill.
@@ -382,7 +392,16 @@ A scan on a white 19.6px-radius frame with a hairline, white in dark mode too, a
 
 ## Learn
 
-The Learn tab (`/app/learn`) and its lesson player (`/app/learn/play`) are where students practise a weak topic in short, hands-on steps. They keep this system's palette, type, cards and shapes, and add three things of their own: buttons that press down, a chalkboard, and quicker motion. Nothing in this section applies to exams, results or any other screen.
+The Learn tab (`/app/learn`) and its lesson player (`/app/learn/play`) are where students practise a weak topic in short, hands-on steps. They keep this system's palette, type, cards and shapes, and add three things of their own: buttons that press down, a chalkboard, and quicker motion. Nothing in this section applies to exams, results or any other screen, except the exam date calendar, which Settings opens too.
+
+### The Learn tab
+One laptop screen, no page description. From 1024px, Today and the chalkboard strip share a 21rem column with Topics beside them; below that they stack.
+- **Today:** one to three rows of at least 56px, with one small ink pill on the first.
+- **Chalkboard strip:** the tally, the study days and the days left to the exam, on one line.
+- **Topics:** one subject at a time, one line per topic, as native `<details>`. The weakest topic, or the one the student came back from, starts open. Opening one never closes another.
+
+### Exam date calendar
+Our own month grid on a chalkboard panel, never the browser's date picker. The picked day is circled in hand-drawn chalk yellow; today is underlined. Arrow keys move by day, Page Up and Page Down by month. It is the one piece of chalkboard outside Learn: Settings opens the same dialog.
 
 ### Press-down button (player only)
 The Learn tab itself keeps the ink pills. In the player, the main button, answer options and sort items look like keys that go down.
