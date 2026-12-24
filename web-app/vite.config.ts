@@ -65,6 +65,8 @@ const PARTS: Record<string, RegExp> = {
 	// kit for them
 	learn:
 		/[\\/]src[\\/]lib[\\/](?:components[\\/]learn[\\/]\w+\.svelte|learn[\\/](?!scenes\.|lessons[\\/](?:college|high_school)[\\/]))/,
+	// The drawings' maths. On its own, or "shared" may join it to a small file admin pages load
+	'learn-scenes': /[\\/]src[\\/]lib[\\/]learn[\\/]scenes\./,
 	'learn-kit': /[\\/]components[\\/]learn[\\/]kit[\\/]/,
 	'learn-save': /[\\/]src[\\/]lib[\\/](?:state[\\/]learn-(?:outbox|place|queue)|api[\\/]learn\.)/
 };
