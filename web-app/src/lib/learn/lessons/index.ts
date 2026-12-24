@@ -21,6 +21,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'college/math/algebra/5-word-problems', title: 'Systems and word problems' },
 	{ id: 'college/math/algebra/6-special-products', title: 'Special products and formula' },
 	{ id: 'college/math/algebra/7-functions', title: 'Functions' },
+	{ id: 'college/math/algebra/8-logarithms', title: 'Logarithms' },
 	{ id: 'college/math/geometry/1-angles-and-triangles', title: 'Angles and triangles' },
 	{ id: 'college/math/geometry/2-area-and-volume', title: 'Area, volume and circles' },
 	{ id: 'college/math/statistics/1-mean-median-mode', title: 'Mean, median and mode' },
