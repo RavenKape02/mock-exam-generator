@@ -14,7 +14,7 @@
 <Button
 	variant="ghost"
 	{href}
-	class="-ml-2 h-11 rounded-full px-2 font-normal text-muted-foreground hover:bg-transparent hover:text-foreground has-data-[icon=inline-start]:pl-1.5"
+	class="-ml-2 h-auto min-h-11 max-w-full shrink rounded-full px-2 text-left font-normal wrap-anywhere whitespace-normal text-muted-foreground hover:bg-transparent hover:text-foreground has-data-[icon=inline-start]:pl-1.5"
 >
 	<ChevronLeft data-icon="inline-start" />
 	{label}
