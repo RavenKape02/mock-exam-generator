@@ -46,6 +46,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'college/science/biology/7-cell-membrane', title: 'Through the cell membrane' },
 	{ id: 'college/science/chemistry/1-atoms-and-bonds', title: 'Atoms and bonds' },
 	{ id: 'college/science/chemistry/2-equations-and-moles', title: 'Equations, moles and acids' },
+	{ id: 'college/science/chemistry/3-solutions', title: 'Solutions' },
 	{ id: 'college/science/physics/1-motion-and-forces', title: 'Motion and forces' },
 	{ id: 'college/science/physics/2-energy-and-circuits', title: 'Energy, waves and circuits' },
 	{ id: 'college/science/astronomy/1-moon-and-seasons', title: 'Moon, seasons and stars' },
