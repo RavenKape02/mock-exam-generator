@@ -57,6 +57,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'college/science/physics/4-newton-and-gravity', title: 'Newton’s laws and gravity' },
 	{ id: 'college/science/physics/5-light-and-sound', title: 'Light and sound' },
 	{ id: 'college/science/physics/6-work-and-momentum', title: 'Work, power and momentum' },
+	{ id: 'college/science/physics/7-throwing-and-falling', title: 'Throwing and falling' },
 	{ id: 'college/science/astronomy/1-moon-and-seasons', title: 'Moon, seasons and stars' },
 	// College reading
 	{ id: 'college/reading/main-idea/1-main-idea', title: 'Find the main idea' },
