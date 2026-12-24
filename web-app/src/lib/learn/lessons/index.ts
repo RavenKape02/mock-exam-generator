@@ -139,6 +139,7 @@ export const LESSONS: readonly LessonInfo[] = [
 		title: 'Pronouns and prepositions'
 	},
 	{ id: 'high_school/english/grammar-usage/3-perfect-tenses', title: 'Perfect tenses' },
+	{ id: 'high_school/english/grammar-usage/4-irregular-verbs', title: 'Irregular verbs' },
 	{
 		id: 'high_school/english/reading-comprehension/1-read-and-prove',
 		title: 'Read, answer, prove it'
