@@ -100,7 +100,7 @@
 		<nav class="relative flex flex-col gap-2">
 			{#if active >= 0}
 				<span
-					class="nav-indicator pointer-events-none absolute top-0 left-0 size-11 rounded-full bg-sidebar-primary transition-transform duration-[380ms] ease-spring"
+					class="nav-indicator pointer-events-none absolute top-0 left-0 size-11 rounded-full bg-sidebar-primary transition-transform duration-[280ms] ease-spring"
 					style:--at={active}
 					aria-hidden="true"
 				></span>

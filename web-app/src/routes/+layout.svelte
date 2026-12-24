@@ -32,18 +32,18 @@
 	// Browsers without it just change page.
 	// Not into or out of the lesson player: taps can be blocked while the fade runs, and its first
 	// step has a slide of its own.
+	// Not between two pages with the navigation bar either: the fade takes a picture of the whole
+	// screen, so the bar's highlight showed twice while it slid, over two pages of text.
 	const PLAYER = '/(focus)/app/learn/play';
-	onNavigate((navigation) => {
-		if (navigation.from?.route.id === PLAYER || navigation.to?.route.id === PLAYER) return;
-		if (
-			!document.startViewTransition ||
-			navigation.from?.url.pathname === navigation.to?.url.pathname
-		)
-			return;
+	const hasBar = (id?: string | null) => /^\/\((student|admin)\)/.test(id ?? '');
+	onNavigate(({ from, to, complete }) => {
+		if (from?.route.id === PLAYER || to?.route.id === PLAYER) return;
+		if (hasBar(from?.route.id) && hasBar(to?.route.id)) return;
+		if (!document.startViewTransition || from?.url.pathname === to?.url.pathname) return;
 		return new Promise((resolve) => {
 			document.startViewTransition(async () => {
 				resolve();
-				await navigation.complete;
+				await complete;
 			});
 		});
 	});
