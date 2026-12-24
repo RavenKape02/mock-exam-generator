@@ -73,13 +73,15 @@
 		className
 	)}
 >
-	<span
-		class="absolute top-[3px] bottom-[3px] left-0 rounded-full bg-card shadow-[0_1px_3px_rgb(24_23_29/0.12)] transition-[transform,width,opacity] duration-[380ms] ease-spring"
-		style:width="{indicator.w}px"
-		style:transform="translateX({indicator.x}px)"
-		style:opacity={indicator.w ? 1 : 0}
-		aria-hidden="true"
-	></span>
+	<!-- Drawn once measured, so it starts in its place instead of growing out of the corner. -->
+	{#if indicator.w}
+		<span
+			class="absolute top-[3px] bottom-[3px] left-0 rounded-full bg-card shadow-[0_1px_3px_rgb(24_23_29/0.12)] transition-[transform,width] duration-[380ms] ease-spring"
+			style:width="{indicator.w}px"
+			style:transform="translateX({indicator.x}px)"
+			aria-hidden="true"
+		></span>
+	{/if}
 	{#each options as option (option.value)}
 		<button
 			type="button"
