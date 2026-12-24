@@ -152,6 +152,7 @@ export const LESSONS: readonly LessonInfo[] = [
 		id: 'high_school/english/reading-comprehension/1-read-and-prove',
 		title: 'Read, answer, prove it'
 	},
+	{ id: 'high_school/english/reading-comprehension/2-feeling-and-tone', title: 'Feeling and tone' },
 	// High school abstract
 	{ id: 'high_school/abstract/figure-series/1-one-change', title: 'One change at a time' },
 	{ id: 'high_school/abstract/odd-one-out/1-shared-rule', title: 'Find the shared rule' },
