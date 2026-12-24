@@ -22,6 +22,9 @@
 
 	let { params }: PageProps = $props();
 
+	const head = 'h-9 px-3 text-xs font-medium text-muted-foreground';
+	const cell = 'px-3 py-2 text-[0.8125rem] pointer-coarse:py-3';
+
 	// A discarded exam has no record to carry its id, so the answer is kept with the id asked for.
 	const detail = resource(async (signal) => {
 		const id = params.id;
@@ -155,7 +158,7 @@
 				variant="outline"
 				href={resolve(`admin/students/${exam.userId}`)}
 				title={exam.userId}
-				class="h-11 max-w-[calc(100vw-2.5rem)] rounded-full px-5 has-data-[icon=inline-start]:pl-4"
+				class="h-11 max-w-[calc(100vw-2.5rem)] rounded-full px-4 has-data-[icon=inline-start]:pl-3.5 pointer-fine:h-9"
 			>
 				<User data-icon="inline-start" />
 				<span class="truncate">Account <span class="tabular">{exam.userId}</span></span>
@@ -164,8 +167,8 @@
 	</PageHeader>
 
 	{#if exam.status === 'abandoned'}
-		<p class="reveal mb-3.5 rounded-2xl bg-muted px-4 py-3 text-sm text-muted-foreground">
-			This exam was discarded, so it has no score. Its questions are listed below.
+		<p class="reveal mb-3 rounded-xl bg-muted px-4 py-2.5 text-sm text-muted-foreground">
+			This exam was discarded, so it has no score.
 		</p>
 	{/if}
 
@@ -174,30 +177,22 @@
 		style="--i: 1"
 		aria-labelledby="questions-title"
 	>
-		<h2 id="questions-title" class="px-[18px] pt-[18px] pb-2 text-sm font-semibold tabular">
+		<h2 id="questions-title" class="px-4 pt-3.5 pb-1 text-sm font-semibold tabular">
 			{formatNumber(exam.items.length)}
 			{exam.items.length === 1 ? 'question' : 'questions'}
 		</h2>
 
 		<div {@attach jumpToHash}>
 			<!-- Tablet and desktop: table -->
-			<div class="hidden px-2 pb-2 md:block">
+			<div class="hidden px-1 pb-1.5 md:block">
 				<Table.Root class="table-fixed">
 					<Table.Caption class="sr-only">Questions in exam order</Table.Caption>
 					<Table.Header>
 						<Table.Row class="hover:bg-transparent">
-							<Table.Head class="w-16 px-3 text-xs font-medium text-muted-foreground"
-								>No.</Table.Head
-							>
-							<Table.Head class="w-28 px-3 text-xs font-medium text-muted-foreground"
-								>Subject</Table.Head
-							>
-							<Table.Head class="w-[28%] px-3 text-xs font-medium text-muted-foreground"
-								>Topic</Table.Head
-							>
-							<Table.Head class="px-3 text-xs font-medium text-muted-foreground"
-								>Question</Table.Head
-							>
+							<Table.Head class="{head} w-16">No.</Table.Head>
+							<Table.Head class="{head} w-28">Subject</Table.Head>
+							<Table.Head class="{head} w-[28%]">Topic</Table.Head>
+							<Table.Head class={head}>Question</Table.Head>
 						</Table.Row>
 					</Table.Header>
 					<Table.Body>
@@ -205,22 +200,22 @@
 							<Table.Row
 								id="n-{item.n}"
 								data-n={item.n}
-								class="scroll-mt-4 border-border/70 align-top data-[target]:bg-brand-soft"
+								class="scroll-mt-4 border-border/70 data-[target]:bg-brand-soft"
 							>
-								<Table.Cell class="px-3 py-3 text-[0.8125rem] font-medium tabular">
+								<Table.Cell class="{cell} font-medium tabular">
 									{item.n}
 								</Table.Cell>
-								<Table.Cell class="px-3 py-3 text-[0.8125rem]">
+								<Table.Cell class={cell}>
 									{@render subjectLine(item)}
 								</Table.Cell>
-								<Table.Cell class="px-3 py-3 text-[0.8125rem] whitespace-normal">
-									{topicLabel(item)}
+								<Table.Cell class={cell}>
+									<span class="block truncate">{topicLabel(item)}</span>
 								</Table.Cell>
-								<Table.Cell class="px-3 py-3 whitespace-normal">
-									<span class="flex min-w-0 items-start gap-2">
+								<Table.Cell class={cell}>
+									<span class="flex min-w-0 items-center gap-2">
 										<a
 											href={questionHref(item)}
-											class="line-clamp-2 min-w-0 flex-1 text-[0.8125rem] text-foreground hover:underline"
+											class="min-w-0 flex-1 truncate text-foreground hover:underline"
 										>
 											{questionText(item)}
 										</a>
@@ -234,12 +229,9 @@
 			</div>
 
 			<!-- Phones: stacked rows -->
-			<ol class="flex flex-col p-1.5 md:hidden">
+			<ol class="flex flex-col divide-y divide-border/70 md:hidden">
 				{#each exam.items as item (item.n)}
-					<li
-						data-n={item.n}
-						class="flex flex-col gap-1 rounded-2xl p-2.5 data-[target]:bg-brand-soft"
-					>
+					<li data-n={item.n} class="flex flex-col gap-0.5 px-4 py-2.5 data-[target]:bg-brand-soft">
 						<span class="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
 							<span class="flex-none font-medium text-foreground tabular">{item.n}</span>
 							<span aria-hidden="true">·</span>
