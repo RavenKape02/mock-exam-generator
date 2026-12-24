@@ -126,6 +126,7 @@ export const LESSONS: readonly LessonInfo[] = [
 		title: 'Synonyms and opposites'
 	},
 	{ id: 'high_school/english/vocabulary/3-finish-the-sentence', title: 'Finish the sentence' },
+	{ id: 'high_school/english/vocabulary/4-idioms', title: 'Idioms' },
 	{ id: 'high_school/english/analogies/1-name-the-link', title: 'Name the link' },
 	{ id: 'high_school/english/grammar-usage/1-agreement-and-tense', title: 'Agreement and tense' },
 	{
