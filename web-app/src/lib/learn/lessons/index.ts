@@ -1,5 +1,5 @@
-// Every lesson the app plans to have, in the order a topic teaches them. Plain data, so today's
-// plan and the check scripts can read it; `load.ts` says which ones have a file.
+// Every lesson, in the order a topic teaches them. Plain data, so today's plan and the check
+// scripts can read it; `load.ts` fetches a lesson's file.
 
 import type { ExamLevel, SubjectSlug } from '#lib/types.js';
 import type { LessonInfo } from '../types.js';
@@ -48,6 +48,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	// High school science
 	{ id: 'high_school/science/scientific-investigation/1-fair-test', title: 'A fair test' },
 	{ id: 'high_school/science/life-science/1-living-things', title: 'Bodies, plants and animals' },
+	{ id: 'high_school/science/life-science/2-plants', title: 'Plants' },
 	{ id: 'high_school/science/ecology-environment/1-food-chains', title: 'Food chains' },
 	{ id: 'high_school/science/matter/1-states-and-changes', title: 'Solid, liquid and gas' },
 	{ id: 'high_school/science/force-motion-energy/1-forces-and-speed', title: 'Forces and speed' },
