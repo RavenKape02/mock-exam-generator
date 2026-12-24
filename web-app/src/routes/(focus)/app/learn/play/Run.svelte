@@ -71,12 +71,17 @@
 	let fileFailures = $state(0);
 
 	const title = $derived(titleOf(request));
-	/** Learn, on this run's level and subject. A review mixes subjects. */
+	/** Learn, on this run's level, subject and topic. A review mixes topics. */
 	const exitHref = $derived.by(() => {
 		let query = `level=${request.level}`;
-		if (request.kind === 'quick5') query += `&subject=${request.subject}`;
-		// A lesson's id is its level, subject, topic and name.
-		if (request.kind === 'lesson') query += `&subject=${request.lesson.id.split('/')[1]}`;
+		if (request.kind !== 'review') {
+			// A lesson's id is its level, subject, topic and name.
+			const [, subject, topic] =
+				request.kind === 'lesson'
+					? request.lesson.id.split('/')
+					: ['', request.subject, request.topic];
+			query += `&subject=${subject}&topic=${topic}`;
+		}
 		return `${resolve('app/learn')}?${query}`;
 	});
 	let userId = '';
