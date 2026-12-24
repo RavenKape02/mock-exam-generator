@@ -11,7 +11,7 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"lint": "prettier --check . && eslint .",
-		"check:learn": "bun scripts/check-learn.mjs && bun scripts/check-lessons.mjs",
+		"check:learn": "bun scripts/check-learn.mjs && bun scripts/check-lessons.mjs --all",
 		"format": "prettier --write ."
 	},
 	"devDependencies": {

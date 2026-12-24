@@ -702,10 +702,10 @@ const checked = (/** @type {(l: any) => void} */ change, id = lesson.id) => {
 const stepOf = (/** @type {any} */ l, /** @type {string} */ id) =>
 	l.steps.find((/** @type {any} */ s) => s.id === id);
 
-await check('the list has 59 lessons, each with its own id in the server’s format', () => {
+await check('the list has 150 lessons, each with its own id in the server’s format', () => {
 	const format = /^(college|high_school)\/[a-z]+\/[a-z0-9-]{1,64}\/[0-9]-[a-z0-9-]{1,48}$/;
-	assert.equal(PLANNED.length, 59);
-	assert.equal(new Set(PLANNED.map((l) => l.id)).size, 59);
+	assert.equal(PLANNED.length, 150);
+	assert.equal(new Set(PLANNED.map((l) => l.id)).size, 150);
 	for (const { id, title } of PLANNED) assert.ok(format.test(id) && title, id);
 });
 
