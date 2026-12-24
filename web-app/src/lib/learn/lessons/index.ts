@@ -48,6 +48,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'college/science/chemistry/2-equations-and-moles', title: 'Equations, moles and acids' },
 	{ id: 'college/science/chemistry/3-solutions', title: 'Solutions' },
 	{ id: 'college/science/chemistry/4-gas-laws', title: 'Gas laws' },
+	{ id: 'college/science/chemistry/5-periodic-table', title: 'Periodic table patterns' },
 	{ id: 'college/science/physics/1-motion-and-forces', title: 'Motion and forces' },
 	{ id: 'college/science/physics/2-energy-and-circuits', title: 'Energy, waves and circuits' },
 	{ id: 'college/science/astronomy/1-moon-and-seasons', title: 'Moon, seasons and stars' },
