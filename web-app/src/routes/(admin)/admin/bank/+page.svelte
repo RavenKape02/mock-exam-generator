@@ -9,6 +9,6 @@
 
 <svelte:head><title>Question bank · Oplan Aral admin</title></svelte:head>
 
-<PageHeader title={data.head.title} description={data.head.description} />
+<PageHeader title={data.head.title} />
 
 <QuestionList source="bank" />

@@ -9,6 +9,6 @@
 
 <svelte:head><title>Ready pool · Oplan Aral admin</title></svelte:head>
 
-<PageHeader title={data.head.title} description={data.head.description} />
+<PageHeader title={data.head.title} />
 
 <QuestionList source="pool" />

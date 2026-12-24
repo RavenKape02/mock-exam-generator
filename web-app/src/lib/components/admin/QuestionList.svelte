@@ -8,17 +8,13 @@
 	import { page } from '$app/state';
 	import { onDestroy } from 'svelte';
 	import SearchIcon from '@lucide/svelte/icons/search';
-	import SearchX from '@lucide/svelte/icons/search-x';
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import FileText from '@lucide/svelte/icons/file-text';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import Library from '@lucide/svelte/icons/library';
-	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import PenLine from '@lucide/svelte/icons/pen-line';
 	import LoadError from '#lib/components/common/LoadError.svelte';
 	import NativeSelect from '#lib/components/common/NativeSelect.svelte';
 	import * as Table from '#lib/components/ui/table/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
@@ -36,7 +32,7 @@
 	import { topicName, topicsFor } from '#lib/data/topics.js';
 	import type { ExamLevel, QuestionKind, QuestionSource, SubjectSlug } from '#lib/types.js';
 	import { cn } from '#lib/utils.js';
-	import SubjectTile from './SubjectTile.svelte';
+	import EmptyNote from './EmptyNote.svelte';
 	import { plainText, runLabel } from './format.js';
 
 	interface Props {
@@ -226,7 +222,16 @@
 		{ value: 'present', label: 'Has one' },
 		{ value: 'missing', label: 'Missing' }
 	];
-	const filter = 'w-full md:w-auto md:min-w-40';
+	const filter = 'w-full md:w-auto md:max-w-60 pointer-fine:h-9';
+	const head = 'h-9 px-3 text-xs font-medium text-muted-foreground';
+	const cell = 'px-3 py-2 text-[0.8125rem] pointer-coarse:py-3';
+
+	/** Phones keep the filters behind a button; from 768px they are always in view. */
+	let filtersOpen = $state(false);
+	/** Filters in use behind that button. The search box shows its own. */
+	const inUse = $derived(
+		[subject, topic, kind, status, explanation].filter((v) => v !== ALL).length
+	);
 </script>
 
 {#snippet kindBadge(q: AdminQuestion)}
@@ -244,8 +249,8 @@
 {/snippet}
 
 <section class="card-surface reveal overflow-hidden" style="--i: 1" aria-label="Questions">
-	<div class="flex flex-col gap-2.5 border-b p-3 md:flex-row md:flex-wrap md:items-center md:p-4">
-		<div class="relative md:min-w-56 md:flex-1">
+	<div class="flex flex-wrap items-center gap-2 border-b p-3">
+		<div class="relative min-w-0 flex-1 basis-40 md:basis-56">
 			<SearchIcon
 				class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
 				aria-hidden="true"
@@ -256,11 +261,28 @@
 				{oninput}
 				placeholder="Search by ID or question text"
 				aria-label="Search questions"
-				class="h-11 rounded-full pl-10 md:text-base"
+				class="h-11 rounded-full pl-10 pointer-fine:h-9"
 			/>
 		</div>
 
-		<div class="grid grid-cols-2 gap-2 md:flex md:flex-wrap">
+		<Button
+			variant="outline"
+			class="h-11 rounded-full px-4 md:hidden pointer-fine:h-9"
+			aria-expanded={filtersOpen}
+			aria-controls="question-filters"
+			onclick={() => (filtersOpen = !filtersOpen)}
+		>
+			<SlidersHorizontal data-icon="inline-start" />
+			Filters{inUse ? ` (${inUse})` : ''}
+		</Button>
+
+		<div
+			id="question-filters"
+			class={cn(
+				'w-full grid-cols-1 gap-2 min-[22rem]:grid-cols-2 md:flex md:w-auto md:flex-wrap',
+				filtersOpen ? 'grid' : 'hidden'
+			)}
+		>
 			<NativeSelect
 				label="Level"
 				options={levelOptions}
@@ -298,7 +320,7 @@
 
 	{#if list.error}
 		<LoadError
-			class="py-12 shadow-none"
+			class="py-6 shadow-none"
 			error={list.error}
 			title="We could not load the questions"
 			onretry={list.retry}
@@ -312,10 +334,7 @@
 			></div>
 			<ul class="flex flex-col" aria-hidden="true">
 				{#each Array.from({ length: 8 }, (_, i) => i) as row (row)}
-					<li class="flex items-center gap-4 border-b border-border/70 py-3.5 last:border-0">
-						<div
-							class="size-9 flex-none rounded-xl bg-muted motion-safe:animate-pulse md:hidden"
-						></div>
+					<li class="flex items-center gap-4 border-b border-border/70 py-2.5 last:border-0">
 						<div class="hidden h-4 w-28 rounded bg-muted motion-safe:animate-pulse md:block"></div>
 						<div class="hidden h-4 w-40 rounded bg-muted motion-safe:animate-pulse md:block"></div>
 						<div class="h-4 flex-1 rounded bg-muted motion-safe:animate-pulse"></div>
@@ -325,59 +344,20 @@
 			<span class="sr-only" role="status">Loading questions</span>
 		</div>
 	{:else if total === 0 && !filtered}
-		<Empty.Root class="py-14">
-			<Empty.Header>
-				<Empty.Media variant="icon"><Library /></Empty.Media>
-				<Empty.Title>No {levelLabel.toLowerCase()} questions yet</Empty.Title>
-				<Empty.Description>
-					{isPool
-						? `No ${levelLabel.toLowerCase()} questions have passed a run's check yet.`
-						: `The ${levelLabel.toLowerCase()} bank has no questions loaded yet.`}
-				</Empty.Description>
-			</Empty.Header>
-			<Empty.Content>
-				<Button
-					variant="outline"
-					class="h-11 rounded-full px-4"
-					onclick={() => setLevel(otherLevel)}
-				>
-					Show {LEVELS[otherLevel].name.toLowerCase()} questions
-				</Button>
-			</Empty.Content>
-		</Empty.Root>
-	{:else if shown.length === 0 && explanation === 'missing'}
-		<Empty.Root class="py-14">
-			<Empty.Header>
-				<Empty.Media variant="icon"><CircleCheck /></Empty.Media>
-				<Empty.Title>No missing explanations</Empty.Title>
-				<Empty.Description>
-					Every question that matches these filters has an explanation.
-				</Empty.Description>
-			</Empty.Header>
-			<Empty.Content>
-				<Button variant="outline" class="h-11 rounded-full px-4" onclick={clearFilters}>
-					Clear filters
-				</Button>
-			</Empty.Content>
-		</Empty.Root>
+		<EmptyNote
+			text="No {levelLabel.toLowerCase()} questions yet."
+			action="Show {LEVELS[otherLevel].name.toLowerCase()}"
+			onclick={() => setLevel(otherLevel)}
+		/>
 	{:else if shown.length === 0}
-		<Empty.Root class="py-14">
-			<Empty.Header>
-				<Empty.Media variant="icon"><SearchX /></Empty.Media>
-				<Empty.Title>No questions match</Empty.Title>
-				<Empty.Description
-					>Try other filters or another search word, or clear the filters.</Empty.Description
-				>
-			</Empty.Header>
-			<Empty.Content>
-				<Button variant="outline" class="h-11 rounded-full px-4" onclick={clearFilters}>
-					Clear filters
-				</Button>
-			</Empty.Content>
-		</Empty.Root>
+		<EmptyNote
+			text={explanation === 'missing' ? 'No missing explanations.' : 'No questions match.'}
+			action="Clear filters"
+			onclick={clearFilters}
+		/>
 	{:else}
 		<div
-			class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-3 pb-1 text-xs text-muted-foreground"
+			class="flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 pt-1 text-xs text-muted-foreground"
 		>
 			<p aria-live="polite">
 				<span class="font-medium text-foreground tabular">{total.toLocaleString('en-US')}</span>
@@ -390,14 +370,14 @@
 				{#if filtered}
 					<Button
 						variant="ghost"
-						class={cn('h-11 rounded-full px-3', !showQueue && '-mr-2')}
+						class={cn('h-11 rounded-full px-3 pointer-fine:h-8', !showQueue && '-mr-2')}
 						onclick={clearFilters}
 					>
 						Clear filters
 					</Button>
 				{/if}
 				{#if showQueue && queueHref}
-					<Button href={queueHref} class="h-11 rounded-full px-4">
+					<Button href={queueHref} class="h-11 rounded-full px-4 pointer-fine:h-8">
 						<PenLine data-icon="inline-start" />
 						Write explanations
 					</Button>
@@ -415,25 +395,14 @@
 				<Table.Root class="table-fixed">
 					<Table.Header>
 						<Table.Row class="hover:bg-transparent">
-							<Table.Head class="w-32 px-3 text-xs font-medium text-muted-foreground lg:w-36"
-								>ID</Table.Head
-							>
-							<Table.Head class="w-40 px-3 text-xs font-medium text-muted-foreground lg:w-52"
-								>Topic</Table.Head
-							>
-							<Table.Head class="px-3 text-xs font-medium text-muted-foreground"
-								>Question</Table.Head
-							>
+							<Table.Head class="{head} w-32">ID</Table.Head>
+							<Table.Head class="{head} w-44 lg:w-56">Topic</Table.Head>
+							<Table.Head class={head}>Question</Table.Head>
 							{#if isPool}
-								<Table.Head class="w-24 px-3 text-xs font-medium text-muted-foreground"
-									>Kind</Table.Head
-								>
-								<Table.Head
-									class="hidden w-24 px-3 text-xs font-medium text-muted-foreground xl:table-cell"
-									>Run</Table.Head
-								>
+								<Table.Head class="{head} w-24">Kind</Table.Head>
+								<Table.Head class="{head} hidden w-24 xl:table-cell">Run</Table.Head>
 							{/if}
-							<Table.Head class="w-16 px-3 text-xs font-medium text-muted-foreground">
+							<Table.Head class="{head} w-16">
 								<span class="sr-only">Figure or passage</span>
 							</Table.Head>
 						</Table.Row>
@@ -441,7 +410,7 @@
 					<Table.Body>
 						{#each shown as q (q.id)}
 							<Table.Row class="relative border-border/70">
-								<Table.Cell class="px-3 py-3 text-xs text-muted-foreground tabular">
+								<Table.Cell class="{cell} tabular">
 									<a
 										href={href(q)}
 										class="font-medium text-foreground after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:outline-none"
@@ -449,36 +418,35 @@
 										{q.id}
 									</a>
 								</Table.Cell>
-								<Table.Cell class="px-3 py-3">
+								<Table.Cell class={cell}>
 									<span class="flex min-w-0 items-center gap-2">
 										<span
 											class="size-2 flex-none rounded-full"
 											style:background={SUBJECTS[q.subject].color}
 											aria-hidden="true"
 										></span>
-										<span class="flex min-w-0 flex-col">
-											<span class="truncate text-xs">{topicName(q.level, q.subject, q.topic)}</span>
-											<span class="truncate text-xs text-muted-foreground">
-												{SUBJECTS[q.subject].name}
-											</span>
+										<span class="truncate">
+											<span class="sr-only">{SUBJECTS[q.subject].name}: </span>{topicName(
+												q.level,
+												q.subject,
+												q.topic
+											)}
 										</span>
 									</span>
 								</Table.Cell>
-								<Table.Cell class="px-3 py-3">
+								<Table.Cell class={cell}>
 									<span class="flex min-w-0 items-center gap-2">
-										<span class="block min-w-0 truncate text-xs">{plainText(q.stem)}</span>
+										<span class="block min-w-0 truncate">{plainText(q.stem)}</span>
 										{@render statusBadge(q)}
 									</span>
 								</Table.Cell>
 								{#if isPool}
-									<Table.Cell class="px-3 py-3">{@render kindBadge(q)}</Table.Cell>
-									<Table.Cell
-										class="hidden px-3 py-3 text-xs text-muted-foreground tabular xl:table-cell"
-									>
+									<Table.Cell class={cell}>{@render kindBadge(q)}</Table.Cell>
+									<Table.Cell class="{cell} hidden text-muted-foreground tabular xl:table-cell">
 										{q.runId ? runLabel(q.runId) : ''}
 									</Table.Cell>
 								{/if}
-								<Table.Cell class="px-3 py-3 text-muted-foreground">
+								<Table.Cell class="{cell} text-muted-foreground">
 									<span class="flex items-center gap-1.5">
 										{#if q.figure}
 											<ImageIcon class="size-4" aria-label="Has a figure" />
@@ -495,34 +463,44 @@
 			</div>
 
 			<!-- Phones: stacked rows -->
-			<ul class="flex flex-col p-1.5 md:hidden">
+			<ul class="flex flex-col divide-y divide-border/70 md:hidden">
 				{#each shown as q (q.id)}
 					<li>
 						<a
 							href={href(q)}
-							class="flex items-start gap-3 rounded-2xl p-2.5 transition-colors duration-150 hover:bg-muted active:bg-muted"
+							class="flex items-start gap-2.5 px-4 py-2.5 transition-colors duration-150 hover:bg-muted active:bg-muted"
 						>
-							<SubjectTile subject={q.subject} class="mt-0.5" />
-							<span class="flex min-w-0 flex-1 flex-col gap-1">
-								<span class="line-clamp-2 text-xs leading-snug font-medium">
+							<span
+								class="mt-1 size-2 flex-none rounded-full"
+								style:background={SUBJECTS[q.subject].color}
+								aria-hidden="true"
+							></span>
+							<span class="flex min-w-0 flex-1 flex-col gap-0.5">
+								<span class="line-clamp-2 text-[0.8125rem] leading-snug">
 									{plainText(q.stem)}
 								</span>
 								<span class="truncate text-xs text-muted-foreground">
 									<span class="tabular">{q.id}</span> · {topicName(q.level, q.subject, q.topic)}
 								</span>
-								{#if isPool || q.figure || q.passageId || q.status !== 'active'}
-									<span class="mt-0.5 flex flex-wrap items-center gap-1.5 text-muted-foreground">
+								{#if isPool || q.status !== 'active'}
+									<span class="mt-0.5 flex flex-wrap items-center gap-1.5">
 										{@render statusBadge(q)}
 										{@render kindBadge(q)}
-										{#if q.figure}<ImageIcon class="size-3.5" aria-label="Has a figure" />{/if}
-										{#if q.passageId}<FileText class="size-3.5" aria-label="Uses a passage" />{/if}
 									</span>
 								{/if}
 							</span>
-							<ChevronRight
-								class="mt-2.5 size-4 flex-none text-muted-foreground"
-								aria-hidden="true"
-							/>
+							{#if q.figure}
+								<ImageIcon
+									class="mt-0.5 size-3.5 text-muted-foreground"
+									aria-label="Has a figure"
+								/>
+							{/if}
+							{#if q.passageId}
+								<FileText
+									class="mt-0.5 size-3.5 text-muted-foreground"
+									aria-label="Uses a passage"
+								/>
+							{/if}
 						</a>
 					</li>
 				{/each}
@@ -530,7 +508,7 @@
 		</div>
 
 		{#if list.current.nextCursor}
-			<div class="flex flex-col items-center gap-2 border-t p-3">
+			<div class="flex flex-col items-center gap-2 border-t p-2">
 				{#if moreError}
 					<p class="text-center text-sm text-destructive" role="alert">{moreError}</p>
 				{/if}
