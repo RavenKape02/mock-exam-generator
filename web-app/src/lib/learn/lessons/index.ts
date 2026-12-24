@@ -60,6 +60,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	},
 	{ id: 'high_school/science/matter/1-states-and-changes', title: 'Solid, liquid and gas' },
 	{ id: 'high_school/science/matter/2-mixtures-and-compounds', title: 'Mixtures and compounds' },
+	{ id: 'high_school/science/matter/3-sink-or-float', title: 'Sink or float' },
 	{ id: 'high_school/science/force-motion-energy/1-forces-and-speed', title: 'Forces and speed' },
 	{
 		id: 'high_school/science/force-motion-energy/2-energy-and-circuits',
