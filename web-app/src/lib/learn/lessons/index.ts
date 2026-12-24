@@ -50,6 +50,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'high_school/science/life-science/1-living-things', title: 'Bodies, plants and animals' },
 	{ id: 'high_school/science/life-science/2-plants', title: 'Plants' },
 	{ id: 'high_school/science/life-science/3-animal-groups', title: 'Animal groups' },
+	{ id: 'high_school/science/life-science/4-inside-your-body', title: 'Inside your body' },
 	{ id: 'high_school/science/ecology-environment/1-food-chains', title: 'Food chains' },
 	{ id: 'high_school/science/matter/1-states-and-changes', title: 'Solid, liquid and gas' },
 	{ id: 'high_school/science/force-motion-energy/1-forces-and-speed', title: 'Forces and speed' },
