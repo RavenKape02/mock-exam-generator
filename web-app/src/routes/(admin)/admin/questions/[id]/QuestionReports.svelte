@@ -114,7 +114,7 @@
 
 {#snippet entry(r: AdminReport)}
 	<li
-		class="flex flex-col gap-1.5 border-b border-border/70 py-3 first:pt-0 last:border-0 last:pb-0"
+		class="flex flex-col gap-1 border-b border-border/70 py-2.5 first:pt-0 last:border-0 last:pb-0"
 	>
 		<div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
 			<p class="text-xs font-medium">{REASON_LABELS[r.reason]}</p>
@@ -133,7 +133,7 @@
 			<div class="-ml-3 flex flex-wrap gap-1">
 				<Button
 					variant="ghost"
-					class="h-11 rounded-full px-3 text-xs"
+					class="h-11 rounded-full px-3 text-xs pointer-fine:h-8"
 					data-resolve
 					onclick={() => ask(r, 'resolve')}
 				>
@@ -141,7 +141,7 @@
 				</Button>
 				<Button
 					variant="ghost"
-					class="h-11 rounded-full px-3 text-xs text-muted-foreground hover:text-foreground"
+					class="h-11 rounded-full px-3 text-xs text-muted-foreground hover:text-foreground pointer-fine:h-8"
 					onclick={() => ask(r, 'dismiss')}
 				>
 					Dismiss<span class="sr-only"> the report from {formatDate(r.createdAt)}</span>
@@ -154,11 +154,11 @@
 <section
 	{@attach keepPanel}
 	id="reports"
-	class="card-surface reveal scroll-mt-4 p-[18px] md:scroll-mt-24"
+	class="card-surface reveal scroll-mt-4 p-4 md:scroll-mt-24"
 	style:--i={i}
 	aria-labelledby="reports-title"
 >
-	<div class="mb-3 flex items-center justify-between gap-3">
+	<div class="mb-2 flex items-center justify-between gap-3">
 		<h2 id="reports-title" tabindex="-1" class="text-sm font-semibold outline-none">Reports</h2>
 		{#if open.length}
 			<Badge variant="destructive" class="tabular">{open.length} open</Badge>
@@ -179,7 +179,7 @@
 			<span class="sr-only" role="status">Loading the reports</span>
 		</div>
 	{:else if items.length === 0}
-		<p class="text-xs text-muted-foreground">No student has reported this question.</p>
+		<p class="text-xs text-muted-foreground">No reports.</p>
 	{:else}
 		{#if open.length}
 			<ul class="flex flex-col">
@@ -187,9 +187,6 @@
 					{@render entry(r)}
 				{/each}
 			</ul>
-			<p class="mt-3 text-xs leading-relaxed text-muted-foreground">
-				Resolving a report does not change the question. Fix it with Edit first if it needs it.
-			</p>
 		{:else}
 			<p class="text-xs text-muted-foreground">No open reports.</p>
 		{/if}

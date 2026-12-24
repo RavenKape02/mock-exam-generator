@@ -2,6 +2,7 @@
 	// A4 Question detail, with D5 Remove question (and Restore, which undoes it).
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import Trash from '@lucide/svelte/icons/trash';
@@ -11,7 +12,6 @@
 	import BackLink from '#lib/components/admin/BackLink.svelte';
 	import RichText from '#lib/components/exam/RichText.svelte';
 	import { questionLang } from '#lib/components/exam/exam.js';
-	import SubjectTile from '#lib/components/admin/SubjectTile.svelte';
 	import OutcomeBadge from '#lib/components/admin/OutcomeBadge.svelte';
 	import BarList from '#lib/components/data-viz/BarList.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -195,23 +195,19 @@
 {:else if !q}
 	<!-- Loading: the question card and its side panels in grey -->
 	<div aria-busy="true">
-		<div class="flex flex-col gap-2 pt-12 pb-5" aria-hidden="true">
+		<div class="flex flex-col gap-2 pt-12 pb-4" aria-hidden="true">
 			<div class="h-9 w-64 max-w-[85%] rounded-lg bg-muted motion-safe:animate-pulse"></div>
 			<div class="h-4 w-80 max-w-[90%] rounded bg-muted motion-safe:animate-pulse"></div>
 		</div>
 		<div class="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-12" aria-hidden="true">
-			<div class="card-surface flex flex-col gap-5 p-[18px] md:p-6 lg:col-span-8">
-				<div class="flex items-center gap-3">
-					<div class="size-9 rounded-xl bg-muted motion-safe:animate-pulse"></div>
-					<div class="h-4 w-40 rounded bg-muted motion-safe:animate-pulse"></div>
-				</div>
+			<div class="card-surface flex flex-col gap-4 p-[18px] lg:col-span-8">
 				<div class="flex flex-col gap-2">
 					<div class="h-5 w-full rounded bg-muted motion-safe:animate-pulse"></div>
 					<div class="h-5 w-3/4 rounded bg-muted motion-safe:animate-pulse"></div>
 				</div>
 				{#each [0, 1, 2, 3] as row (row)}
-					<div class="flex min-h-12 items-center gap-3 rounded-2xl border px-3 py-2.5">
-						<div class="size-8 rounded-full bg-muted motion-safe:animate-pulse"></div>
+					<div class="flex min-h-11 items-center gap-3 rounded-xl border px-2.5 py-1.5">
+						<div class="size-7 rounded-full bg-muted motion-safe:animate-pulse"></div>
 						<div class="h-4 w-1/2 rounded bg-muted motion-safe:animate-pulse"></div>
 					</div>
 				{/each}
@@ -232,12 +228,13 @@
 		title="Question {q.id}"
 		description="{SUBJECTS[q.subject].name} · {topicName(q.level, q.subject, q.topic)} · {LEVELS[
 			q.level
-		].name} {isPool ? 'ready pool' : 'bank'}"
+		].name}"
+		descriptionClass="max-w-none"
 	>
 		{#snippet actions()}
 			<Button
 				href="{resolve(`admin/questions/${q.id}/edit`)}{fromReports ? '?from=reports' : ''}"
-				class="h-11 rounded-full px-5 has-data-[icon=inline-start]:pl-4"
+				class="h-11 rounded-full px-4 has-data-[icon=inline-start]:pl-3.5 pointer-fine:h-9"
 			>
 				<Pencil data-icon="inline-start" />
 				Edit
@@ -245,7 +242,7 @@
 			{#if removed}
 				<Button
 					variant="outline"
-					class="h-11 rounded-full px-5 has-data-[icon=inline-start]:pl-4"
+					class="h-11 rounded-full px-4 has-data-[icon=inline-start]:pl-3.5 pointer-fine:h-9"
 					onclick={restore}
 					disabled={busy}
 				>
@@ -255,7 +252,7 @@
 			{:else}
 				<Button
 					variant="destructive"
-					class="h-11 rounded-full px-5 has-data-[icon=inline-start]:pl-4"
+					class="h-11 rounded-full px-4 has-data-[icon=inline-start]:pl-3.5 pointer-fine:h-9"
 					onclick={askToRemove}
 				>
 					<Trash data-icon="inline-start" />
@@ -285,18 +282,7 @@
 	{/if}
 
 	<div class="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-12">
-		<article
-			class="card-surface reveal flex flex-col gap-5 p-[18px] md:p-6 lg:col-span-8"
-			style="--i: 1"
-		>
-			<header class="flex items-center gap-3">
-				<SubjectTile subject={q.subject} />
-				<div class="min-w-0">
-					<p class="truncate text-sm font-medium">{topicName(q.level, q.subject, q.topic)}</p>
-					<p class="truncate text-xs text-muted-foreground">{SUBJECTS[q.subject].name}</p>
-				</div>
-			</header>
-
+		<article class="card-surface reveal flex flex-col gap-4 p-[18px] lg:col-span-8" style="--i: 1">
 			{#if passage}
 				<details class="group rounded-2xl bg-muted">
 					<summary
@@ -335,27 +321,27 @@
 
 			<section aria-labelledby="options-title" class="flex flex-col gap-2">
 				<h2 id="options-title" class="sr-only">Options</h2>
-				<ol class="flex flex-col gap-2">
+				<ol class="flex flex-col gap-1.5">
 					{#each q.options as option (option.label)}
 						{@const isKey = option.label === q.key}
 						{@const isLlm2 = isPool && option.label === llm2Answer}
 						<li
 							class={cn(
-								'flex min-h-12 items-center gap-3 rounded-2xl border px-3 py-2.5 text-sm',
+								'flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-2.5 py-1.5 text-sm',
 								isKey ? 'border-transparent bg-success-soft' : 'border-border',
 								isLlm2 && !isKey && 'border-transparent bg-warning-soft'
 							)}
 						>
 							<span
 								class={cn(
-									'grid size-8 flex-none place-items-center rounded-full border-[1.5px] text-xs font-semibold',
+									'grid size-7 flex-none place-items-center rounded-full border-[1.5px] text-xs font-semibold',
 									isKey
 										? 'border-foreground bg-foreground text-background'
 										: 'border-input text-muted-foreground'
 								)}
 								aria-hidden="true">{option.label}</span
 							>
-							<span class="min-w-0 flex-1">
+							<span class="min-w-0 flex-1 basis-24 wrap-anywhere">
 								<span class="sr-only">Option {option.label}: </span>
 								<RichText text={option.text} {lang} />
 							</span>
@@ -377,25 +363,23 @@
 				</ol>
 			</section>
 
-			<section aria-labelledby="explanation-title" class="border-t pt-5">
-				<h2 id="explanation-title" class="mb-2 text-sm font-semibold">Explanation</h2>
+			<section aria-labelledby="explanation-title" class="border-t pt-4">
+				<h2 id="explanation-title" class="mb-1.5 text-sm font-semibold">Explanation</h2>
 				{#if q.explanation}
 					<RichText
 						text={q.explanation}
 						class="max-w-[68ch] text-sm leading-relaxed text-muted-foreground"
 					/>
 				{:else}
-					<p class="text-sm text-muted-foreground">
-						No explanation yet. Students see only the correct answer.
-					</p>
+					<p class="text-sm text-muted-foreground">No explanation yet.</p>
 				{/if}
 			</section>
 		</article>
 
 		<aside class="flex flex-col gap-3.5 lg:col-span-4">
 			{#if isPool && q.outcome}
-				<section class="card-surface reveal p-[18px]" style="--i: 2" aria-labelledby="check-title">
-					<div class="mb-4 flex items-center justify-between gap-3">
+				<section class="card-surface reveal p-4" style="--i: 2" aria-labelledby="check-title">
+					<div class="mb-3 flex items-center justify-between gap-3">
 						<h2 id="check-title" class="text-sm font-semibold">Check</h2>
 						<OutcomeBadge outcome={q.outcome} />
 					</div>
@@ -409,23 +393,11 @@
 							{llm2Answer ?? 'None'}
 						</dd>
 					</dl>
-					<p class="mt-4 text-xs leading-relaxed text-muted-foreground">
-						{#if q.outcome === 'agreed'}
-							LLM 2 answered blind and picked the same option, so the question went to the pool.
-						{:else}
-							LLM 2 picked a different option, so a bank question on {topicName(
-								q.level,
-								q.subject,
-								q.topic
-							)}
-							took this one's place in the exam.
-						{/if}
-					</p>
 					{#if q.runId}
 						<Button
 							variant="outline"
 							href={resolve(`admin/runs/${q.runId}`)}
-							class="mt-4 h-11 w-full rounded-full"
+							class="mt-3 h-11 w-full rounded-full pointer-fine:h-9"
 						>
 							<Workflow data-icon="inline-start" />
 							Open {runLabel(q.runId)}
@@ -439,25 +411,19 @@
 			{/key}
 
 			{#if stats}
-				<section
-					class="card-surface reveal p-[18px]"
-					style="--i: 3"
-					aria-labelledby="answers-title"
-				>
-					<h2 id="answers-title" class="mb-4 text-sm font-semibold">How students answered</h2>
+				<section class="card-surface reveal p-4" style="--i: 3" aria-labelledby="answers-title">
+					<h2 id="answers-title" class="mb-2 text-sm font-semibold">How students answered</h2>
 					{#if stats.total === 0 || stats.percentRight === null}
-						<p class="text-[0.8125rem] text-muted-foreground">
-							No student has answered this question yet.
-						</p>
+						<p class="text-[0.8125rem] text-muted-foreground">No answers yet.</p>
 					{:else}
 						<p class="text-sm">
-							<span class="text-2xl font-semibold tabular">{stats.percentRight}%</span> got it right
+							<span class="text-lg font-semibold tabular">{stats.percentRight}%</span> got it right
 						</p>
 						<p class="mt-0.5 text-[0.8125rem] text-muted-foreground tabular">
 							{count(stats.total, 'answer', 'answers')}, {stats.blank} left blank
 						</p>
-						<BarList rows={answerRows} class="mt-4" />
-						<div class="mt-4 flex flex-col gap-2.5">
+						<BarList rows={answerRows} class="mt-3" />
+						<div class="mt-3 flex flex-col gap-2">
 							{#if rival}
 								<p class="rounded-xl bg-warning-soft p-3 text-sm text-warning">
 									Most students chose {rival}, not the key {q.key}. Check the key.
@@ -465,7 +431,7 @@
 							{/if}
 							{#if stats.total < 10}
 								<p class="text-xs leading-relaxed text-muted-foreground">
-									Fewer than 10 answers, so read these numbers loosely.
+									Fewer than 10 answers so far.
 								</p>
 							{/if}
 							{#if stats.regraded > 0}
@@ -474,36 +440,18 @@
 									key.
 								</p>
 							{/if}
-							<p class="text-xs leading-relaxed text-muted-foreground">
-								Counts submitted mock exams and practice sessions, where a question left unanswered
-								counts as blank. Admins are left out.
-							</p>
 						</div>
 					{/if}
 				</section>
 			{/if}
 
-			<section class="card-surface reveal p-[18px]" style="--i: 4" aria-labelledby="details-title">
-				<h2 id="details-title" class="mb-4 text-sm font-semibold">Details</h2>
-				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2.5 text-xs">
-					<dt class="text-muted-foreground">ID</dt>
-					<dd class="truncate text-right font-medium tabular">{q.id}</dd>
-					<dt class="text-muted-foreground">Level</dt>
-					<dd class="text-right font-medium">{LEVELS[q.level].name}</dd>
-					<dt class="text-muted-foreground">Subject</dt>
-					<dd class="text-right font-medium">{SUBJECTS[q.subject].name}</dd>
-					<dt class="text-muted-foreground">Topic</dt>
-					<dd class="text-right font-medium">{topicName(q.level, q.subject, q.topic)}</dd>
-					<dt class="text-muted-foreground">Source</dt>
-					<dd class="text-right font-medium">{listName}</dd>
-					<dt class="text-muted-foreground">Language</dt>
-					<dd class="text-right font-medium">{q.language === 'fil' ? 'Filipino' : 'English'}</dd>
-					<dt class="text-muted-foreground">Figure</dt>
-					<dd class="text-right font-medium">{q.figure ? 'Yes' : 'None'}</dd>
-					<dt class="text-muted-foreground">Passage</dt>
-					<dd class="truncate text-right font-medium">{passageTitle ?? 'None'}</dd>
+			<section class="card-surface reveal p-4" style="--i: 4" aria-labelledby="details-title">
+				<h2 id="details-title" class="mb-2 text-sm font-semibold">Details</h2>
+				<dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-xs">
 					<dt class="text-muted-foreground">Status</dt>
 					<dd class="text-right font-medium">{STATUS_LABELS[q.status]}</dd>
+					<dt class="text-muted-foreground">Language</dt>
+					<dd class="text-right font-medium">{q.language === 'fil' ? 'Filipino' : 'English'}</dd>
 					<dt class="text-muted-foreground">Key</dt>
 					<dd class="text-right font-medium">
 						{q.keySource === 'fixed' ? 'Fixed by an admin' : 'As printed'}
@@ -515,33 +463,34 @@
 						<dd class="text-right font-medium">{formatDate(q.editedAt)}</dd>
 					{/if}
 				</dl>
+				{#if q.auditLog.length}
+					<details class="group mt-2 border-t">
+						<summary
+							class="-mb-2 flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-lg text-xs font-medium [&::-webkit-details-marker]:hidden"
+						>
+							<ChevronRight
+								class="size-3.5 flex-none text-muted-foreground transition-transform duration-150 group-open:rotate-90"
+								aria-hidden="true"
+							/>
+							History ({q.auditLog.length})
+						</summary>
+						<ol class="mt-1 flex flex-col gap-2 text-xs">
+							{#each q.auditLog as entry (entry.id)}
+								{@const note = actionDetail(entry)}
+								<li class="flex items-baseline justify-between gap-3">
+									<span class="min-w-0">
+										{actionLabel(entry)}
+										{#if note}<span class="text-muted-foreground tabular">({note})</span>{/if}
+									</span>
+									<span class="flex-none text-muted-foreground tabular">
+										{formatDate(entry.createdAt)}
+									</span>
+								</li>
+							{/each}
+						</ol>
+					</details>
+				{/if}
 			</section>
-
-			{#if q.auditLog.length}
-				<section
-					class="card-surface reveal p-[18px]"
-					style="--i: 5"
-					aria-labelledby="history-title"
-				>
-					<h2 id="history-title" class="mb-3 text-sm font-semibold">History</h2>
-					<ol class="flex flex-col gap-2 text-xs">
-						{#each q.auditLog as entry (entry.id)}
-							{@const note = actionDetail(entry)}
-							<li class="flex items-baseline justify-between gap-3">
-								<span class="flex min-w-0 flex-col gap-0.5">
-									<span class="font-medium">{actionLabel(entry)}</span>
-									{#if note}
-										<span class="text-xs text-muted-foreground tabular">{note}</span>
-									{/if}
-								</span>
-								<span class="text-xs text-muted-foreground tabular">
-									{formatDate(entry.createdAt)}
-								</span>
-							</li>
-						{/each}
-					</ol>
-				</section>
-			{/if}
 		</aside>
 	</div>
 
