@@ -121,6 +121,10 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'high_school/math/data-probability/1-average-and-chance', title: 'Average and chance' },
 	// High school english
 	{ id: 'high_school/english/vocabulary/1-clues-and-word-parts', title: 'Clues and word parts' },
+	{
+		id: 'high_school/english/vocabulary/2-synonyms-and-opposites',
+		title: 'Synonyms and opposites'
+	},
 	{ id: 'high_school/english/analogies/1-name-the-link', title: 'Name the link' },
 	{ id: 'high_school/english/grammar-usage/1-agreement-and-tense', title: 'Agreement and tense' },
 	{
