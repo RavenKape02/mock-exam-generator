@@ -40,6 +40,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'college/science/biology/1-cells', title: 'Cells and energy' },
 	{ id: 'college/science/biology/2-genetics', title: 'Genetics and evolution' },
 	{ id: 'college/science/biology/3-plants', title: 'Plants' },
+	{ id: 'college/science/biology/4-cell-division-and-dna', title: 'Cell division and DNA' },
 	{ id: 'college/science/chemistry/1-atoms-and-bonds', title: 'Atoms and bonds' },
 	{ id: 'college/science/chemistry/2-equations-and-moles', title: 'Equations, moles and acids' },
 	{ id: 'college/science/physics/1-motion-and-forces', title: 'Motion and forces' },
