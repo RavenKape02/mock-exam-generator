@@ -107,6 +107,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'high_school/math/fractions-decimals-percent/4-decimals', title: 'Decimals' },
 	{ id: 'high_school/math/fractions-decimals-percent/5-simple-interest', title: 'Simple interest' },
 	{ id: 'high_school/math/ratio-rates/1-ratio-and-speed', title: 'Ratio and speed' },
+	{ id: 'high_school/math/ratio-rates/2-proportion', title: 'Proportion' },
 	{ id: 'high_school/math/algebra/1-letters-for-numbers', title: 'Letters for numbers' },
 	{ id: 'high_school/math/geometry-measurement/1-angles-and-shapes', title: 'Angles and shapes' },
 	{
