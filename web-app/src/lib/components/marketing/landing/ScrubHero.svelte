@@ -278,6 +278,10 @@
 		line-height: 1.3;
 		text-shadow: 0 1px 3px color-mix(in srgb, var(--scrim) 85%, transparent);
 	}
+	/* The still art is plain behind the chip, so a blur would only slow a phone's first paint. */
+	.still .chip {
+		backdrop-filter: none;
+	}
 	.ctas {
 		display: flex;
 		flex-direction: column;
@@ -583,7 +587,10 @@
 		padding: max(5.75rem, 16svh) 1.25rem calc(var(--iw) * 0.94);
 		text-shadow: var(--tshadow);
 	}
-	/* Portrait crop anchored to the bottom; the oval sits below the copy, the top melts into the board. */
+	/* Portrait crop anchored to the bottom; the oval sits below the copy, the top melts into the board.
+	   The fades over the art write --board and --scrim out as rgb(): a color-mix() in a gradient is
+	   blended in another colour space, and that made the graphics chip prepare a costly program for
+	   it before a phone's first paint. */
 	.still-art {
 		position: absolute;
 		z-index: -1;
@@ -608,9 +615,9 @@
 		background: linear-gradient(
 			to bottom,
 			var(--board, #18382d) 0%,
-			color-mix(in srgb, var(--board, #18382d) 72%, transparent) 22%,
-			color-mix(in srgb, var(--board, #18382d) 50%, transparent) 40%,
-			color-mix(in srgb, var(--board, #18382d) 42%, transparent) 47%,
+			rgb(24 56 45 / 0.72) 22%,
+			rgb(24 56 45 / 0.5) 40%,
+			rgb(24 56 45 / 0.42) 47%,
 			transparent 51%,
 			transparent 90%,
 			var(--board, #18382d) 100%
@@ -649,9 +656,9 @@
 				linear-gradient(
 					to bottom,
 					var(--board, #18382d) 0%,
-					color-mix(in srgb, var(--board, #18382d) 72%, transparent) 22%,
-					color-mix(in srgb, var(--board, #18382d) 50%, transparent) 40%,
-					color-mix(in srgb, var(--board, #18382d) 42%, transparent) 47%,
+					rgb(24 56 45 / 0.72) 22%,
+					rgb(24 56 45 / 0.5) 40%,
+					rgb(24 56 45 / 0.42) 47%,
 					transparent 51%,
 					transparent 90%,
 					var(--board, #18382d) 100%
@@ -683,13 +690,13 @@
 			background:
 				radial-gradient(
 					ellipse 62% 90% at 16% 52%,
-					color-mix(in srgb, var(--scrim) 72%, transparent) 0%,
-					color-mix(in srgb, var(--scrim) 46%, transparent) 46%,
+					rgb(15 36 29 / 0.72) 0%,
+					rgb(15 36 29 / 0.46) 46%,
 					transparent 76%
 				),
 				linear-gradient(
 					to bottom,
-					color-mix(in srgb, var(--scrim) 55%, transparent) 0%,
+					rgb(15 36 29 / 0.55) 0%,
 					transparent 22%,
 					transparent 78%,
 					var(--board, #18382d) 100%

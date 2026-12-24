@@ -109,7 +109,7 @@
 
 <SocialMeta title="Oplan Aral: free entrance mock exams" description={DESCRIPTION} path="/" />
 
-<div class={['landing isolate min-h-dvh bg-background text-foreground', DARK_GROUND]}>
+<div class={['landing relative isolate min-h-dvh bg-background text-foreground', DARK_GROUND]}>
 	<EnvironmentLayer />
 
 	<a
@@ -192,7 +192,8 @@
 	 * Two backdrops cross-fade: a soft scrim over the board, paper everywhere else. The scrim is the
 	 * header's own background, so the header text sits on it for contrast checkers too (on a sibling
 	 * layer they measured the chalk text against the page's paper behind the header). Its strength
-	 * is a registered property, so it fades like the paper layer's opacity does.
+	 * is a registered property, so it fades like the paper layer's opacity does. It is --board-scrim
+	 * written out as rgb(), for the reason ScrubHero gives at .still-art.
 	 */
 	@property --board-scrim-alpha {
 		syntax: '<percentage>';
@@ -202,7 +203,7 @@
 	.site-header {
 		background-image: linear-gradient(
 			180deg,
-			color-mix(in oklab, var(--board-scrim, #0f241d) var(--board-scrim-alpha, 0%), transparent),
+			rgb(15 36 29 / var(--board-scrim-alpha, 0%)),
 			transparent
 		);
 		transition: --board-scrim-alpha 220ms var(--ease-standard, ease);
@@ -210,13 +211,28 @@
 	.site-header[data-board] {
 		--board-scrim-alpha: 62%;
 	}
+	/* An upright phone has only plain board behind the header, so it takes that colour: the
+	   gradient alone held back the first paint by about a tenth of a second. */
+	@media (max-width: 720px) and (orientation: portrait) {
+		.site-header {
+			background-image: none;
+			transition: background-color 220ms var(--ease-standard, ease);
+		}
+		.site-header[data-board] {
+			background-color: var(--board, #18382d);
+		}
+	}
 	.layer {
 		position: absolute;
 		inset: 0;
 		pointer-events: none;
-		transition: opacity 220ms var(--ease-standard, ease);
+		transition:
+			opacity 220ms var(--ease-standard, ease),
+			visibility 220ms;
 	}
+	/* Hidden as well as see-through: its blur would still be drawn, before the first paint. */
 	.site-header[data-board] .paper-layer {
+		visibility: hidden;
 		opacity: 0;
 	}
 

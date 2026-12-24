@@ -8,7 +8,9 @@
 	  on the same 90 s cycle (transform only); on phones and under reduced motion it stays still
 	  but is still shown, so the ground never goes flat charcoal.
 	The drift pauses on hidden tabs.
-	Place it as the first child of an `isolate` page root so its z-index: -1 sits above the
+	On phones it lies on the page and scrolls with it: fixed behind the page, it made the browser
+	draw the page as extra full-size layers before the first paint.
+	Place it as the first child of an `isolate relative` page root so its z-index: -1 sits above the
 	root's own background and below every section.
 -->
 <script lang="ts">
@@ -141,6 +143,15 @@
 		.wash {
 			animation: none;
 			will-change: auto;
+		}
+	}
+
+	@media (max-width: 720px) {
+		.env {
+			position: absolute;
+		}
+		.wash {
+			inset: 0;
 		}
 	}
 </style>
