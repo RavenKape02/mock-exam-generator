@@ -115,6 +115,8 @@ function* textProblems(/** @type {string} */ text) {
 	if (bare) yield `shows "${bare[0]}": put what is raised in braces, as in H^{+}`;
 	if (/\n\s*\n/.test(text)) yield 'has a blank line: use one text for each paragraph';
 	if (TABLE.test(text)) yield 'has a table';
+	// parseText trims it, so in a mix of English and Filipino two words would run together.
+	if (/^\n|\n$/.test(text)) yield 'starts or ends with a line break, which does not show';
 	// Typed with one backslash, \frac, \times and \rightarrow start with a control character, and \neq
 	// with a line break. No backslash is left to find.
 	const control = /[^\P{Cc}\n]\w*/u.exec(text) ?? /\neq\b/.exec(text);
