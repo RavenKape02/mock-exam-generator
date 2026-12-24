@@ -117,6 +117,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	},
 	{ id: 'high_school/math/geometry-measurement/3-metric-units', title: 'Metric units' },
 	{ id: 'high_school/math/geometry-measurement/4-circles', title: 'Circles' },
+	{ id: 'high_school/math/geometry-measurement/5-solid-shapes', title: 'Solid shapes' },
 	{ id: 'high_school/math/data-probability/1-average-and-chance', title: 'Average and chance' },
 	// High school english
 	{ id: 'high_school/english/vocabulary/1-clues-and-word-parts', title: 'Clues and word parts' },
