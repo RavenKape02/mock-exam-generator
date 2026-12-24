@@ -35,6 +35,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'college/math/trigonometry/3-signs-and-identities', title: 'Trig signs and identities' },
 	// College science
 	{ id: 'college/science/earth-science/1-rocks-and-plates', title: 'Rocks, plates and weather' },
+	{ id: 'college/science/earth-science/2-plates-and-earthquakes', title: 'Plates and earthquakes' },
 	{ id: 'college/science/biology/1-cells', title: 'Cells and energy' },
 	{ id: 'college/science/biology/2-genetics', title: 'Genetics and evolution' },
 	{ id: 'college/science/chemistry/1-atoms-and-bonds', title: 'Atoms and bonds' },
