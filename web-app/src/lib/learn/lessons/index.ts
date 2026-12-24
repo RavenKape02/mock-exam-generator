@@ -69,6 +69,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	},
 	{ id: 'high_school/science/force-motion-energy/3-heat', title: 'Heat' },
 	{ id: 'high_school/science/force-motion-energy/4-light-and-sound', title: 'Light and sound' },
+	{ id: 'high_school/science/force-motion-energy/5-simple-machines', title: 'Simple machines' },
 	{ id: 'high_school/science/earth-space/1-sun-earth-moon', title: 'Sun, Earth and Moon' },
 	// High school math
 	{
