@@ -371,9 +371,10 @@ Dense and plain, made for one laptop screen. No page descriptions.
 - **Edit question:** each preview sits beside its field on a laptop. The correct answer is picked on the option's own letter.
 
 ### Navigation
-- **Desktop rail:** 64px wide Rail Green column with 26px radius, logo tile at the top, five 44px round icon links for students (Dashboard, Learn, New exam, History, Progress), Settings and avatar at the bottom. The current page sits on a chalk-yellow circle that slides between items (380ms, spring). Idle icons are Rail Chalk Text and turn white on hover. Labels appear as tooltips to the right on hover or focus.
+- **Desktop rail:** 64px wide Rail Green column with 26px radius, logo tile at the top, five 44px round icon links for students (Dashboard, Learn, New exam, History, Progress), Settings and avatar at the bottom. The current page sits on a chalk-yellow circle that slides between items (280ms, spring). Idle icons are Rail Chalk Text and turn white on hover. Labels appear as tooltips to the right on hover or focus.
+- **Page change:** the bar stays and only its highlight moves. The old page goes at once, never a fade of the whole screen, which showed two pages and two highlights together. Cards take the place of their skeletons at once and only what is on them fades in (160ms, opacity only), so a skeleton is as tall as the usual card.
 - **Phone tab bar:** fixed solid white bar with a top hairline. Each tab is an icon over a 0.8125rem label; the active tab turns brand green and its icon sits on a Chalkboard Wash pill.
-- **Segmented control:** Soft Slate pill track with a white thumb that slides under the chosen option (380ms, spring). Used for subject tabs on the exam, question counts and theme in Settings.
+- **Segmented control:** Soft Slate pill track with a white thumb that slides under the chosen option (380ms, spring), and is already in place when a page opens. Used for subject tabs on the exam, question counts and theme in Settings.
 
 ### Answer Option (signature)
 A full-width row drawn like a line of the answer sheet: a 32px lettered circle (A–D), the answer text, and on mouse devices a small keyboard-shortcut key on the right. Choosing it fills the circle with ink from 40% scale in 100ms and tints the row Soft Slate. In review, right rows turn Success Wash with a green fill, wrong rows Danger Wash with a red fill, and the correct key gets a dashed green outline.
@@ -442,7 +443,7 @@ The student never waits for an animation: a tap works while something is still m
 
 **What `[data-learn]` quickens.** The outermost element of the Learn page and of the player carries `data-learn`. Shared parts inside it are quickened there, in `app.css`: `.reveal` has no entrance, and the `Segmented` thumb takes 180ms (380ms elsewhere). Skeletons in Learn are grey blocks with no pulse.
 
-**What keeps the app's own motion.** Only what is drawn outside `[data-learn]`: the sidebar, the heading the auth gate shows while it checks, and the page fade between tabs. The player has no page fade, because the fade can block taps.
+**What keeps the app's own motion.** Only what is drawn outside `[data-learn]`: the sidebar and the heading the auth gate shows while it checks. The player has no page fade, because the fade can block taps.
 
 ## Do's and Don'ts
 
@@ -451,7 +452,7 @@ The student never waits for an animation: a tap works while something is still m
 - **Do** put content on white 22px cards with the card shadow, on the Classroom Ground.
 - **Do** colour data by subject: Math green, Science amber, Reading (and English) blue, Language (and Abstract Reasoning) pink.
 - **Do** use tabular figures for every score, count and timer.
-- **Do** animate only to explain a change: bubbles fill (100ms), bars grow (380ms), indicators slide (380ms spring), cards reveal with a 40ms stagger capped at six items. Respect reduced motion. Learn has its own, shorter times (see Learn).
+- **Do** animate only to explain a change: bubbles fill (100ms), bars grow (380ms), indicators slide (380ms spring), what is on a card fades in when its data arrives (160ms; see Page change). Respect reduced motion. Learn has its own, shorter times (see Learn).
 - **Do** define every new colour for both light and dark under the same token name.
 - **Do** keep the Bloom and clay art rare: one piece per hero area at most.
 

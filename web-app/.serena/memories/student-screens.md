@@ -4,7 +4,8 @@ Routes under `src/routes/(student)/app/`: `+page.svelte` (S1), `exams/new` (S2),
 
 Shared parts in `src/lib/components/student/`:
 
-- `Panel.svelte`: a white `.card-surface` card with an `@container`, a heading row plus an `action` snippet, and `i` for the reveal stagger.
+- `Panel.svelte`: a white `.card-surface` card with an `@container`, a heading row plus an `action` snippet, and `i` for the entrance.
+- Page change behind log-in (2026-12-24): no view transition between two pages with the bar (`hasBar` in `routes/+layout.svelte`): it faded a picture of the whole screen, so two highlights and two pages showed. In the shell (`[data-bars='shell'] .reveal` in app.css) the card itself is there at once, in the place of its skeleton, and its direct children fade in (160ms, no stagger). Never fade the whole card: the screen goes empty between skeleton and content. `Segmented` draws its thumb only once measured.
 - `ExamListItem.svelte`: a link row with score tile, title, meta and chevron (S1 recent exams; S4 on phones).
 - `DailyMeter.svelte`: the daily question-limit bar. `using` shows what the exam would take, in red when it is over.
 - `format.ts`: `shortDate`/`longDate` (Manila time), `isoDay` (the Manila day of an ISO timestamp, for file names), `num`, `percent`, `SHORT_SUBJECT`, `examQuestionCount`, `examTypeLabel`, `examMeta`. The topic split preview comes from `/api/exams/plan` (the server owns the formula). `lib/data/exams.ts` has `examScore`, `examTitle`, `weakTopics`; `lib/data/subjects.ts` has `SUBJECTS`, `LEVEL_SUBJECTS`, `QUESTION_COUNTS`.

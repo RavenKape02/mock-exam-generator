@@ -9,6 +9,8 @@
 - Copy outside content.ts that makes the same claims, so check it too: the page's `DESCRIPTION`, the picture panel in `(auth)/+layout.svelte` (never "Each one is new to you": exams repeat once unseen questions run out), the Terms, PRODUCT.md.
 - TryQuestionSheet: real bank question `upcat-math-0048`, copied into `try-question-data.ts` (no API call; sync by hand if the item is edited); the sr-only role=status announces the result.
 
+- **First paint on phones (2026-12-24):** what counts is how many different effects the graphics chip must prepare. So in the first screen: gradients with literal `rgb()` stops, never `color-mix()`; no `backdrop-filter`, not even at opacity 0; no fixed full-screen layer behind the page (EnvironmentLayer is absolute up to 720px); a solid header on upright phones. This took first paint from 1.16 s to 0.88 s and removed Lighthouse's long "Unattributable" task (Chrome waiting for the chip as it drops the old page). Measure several runs: one Lighthouse score swings by 20 points.
+
 ## Link previews (Facebook, Messenger, X)
 
 - `src/app.html` has the shared tags: site name, type, locale, `og:image` (full address) with size and alt, `twitter:card`.
@@ -19,7 +21,7 @@
 ## Log in and sign up
 
 - Split layout `src/routes/(auth)/+layout.svelte`: phone = CSS-only gradient band + Bloom (no image download); md+ = sticky auth-panel.png (eager, high priority, sources only match from 768px) with a caption card; form column bg-card, max-w-sm.
-- `src/lib/components/auth/`: AuthHeading, ClerkAuth (mounts Clerk's sign-in / sign-up UI; its error state has a Try again that remounts via `{#key attempt}` and waits on clerk.ts's shared script/load promises), AuthGate (guards per-user layouts).
+- `src/lib/components/auth/`: AuthHeading, ClerkAuth (mounts Clerk's sign-in / sign-up UI and keeps `?redirect_url=` on the link to the other form, which Clerk drops; its error state has a Try again that remounts via `{#key attempt}` and waits on clerk.ts's shared script/load promises), AuthGate (guards per-user layouts).
 - Pages: login and signup only. Clerk's own screens handle email codes and password resets. The third Clerk screen, Email and password, is behind log-in: see `mem:student-screens`.
 
 ## Other

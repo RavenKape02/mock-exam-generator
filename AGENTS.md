@@ -180,8 +180,9 @@ To add a lesson:
    Field for forms, Empty for empty states, data-icon on button icons), and
    `.claude/skills/svelte-core-bestpractices/SKILL.md`. Run the Svelte
    autofixer on every `.svelte` file you write.
-3. **Motion:** Tailwind/CSS only. Use `animate-reveal` + `style="--i: n"`
-   (or the `.reveal` class) for entrances, `animate-grow-x/y`, `animate-fill`,
+3. **Motion:** Tailwind/CSS only. Use the `.reveal` class for entrances (behind
+   log-in the card shows at once and what is on it fades in; elsewhere
+   `style="--i: n"` staggers it), `animate-grow-x/y`, `animate-fill`,
    `animate-slide-next/prev`, `ease-spring` only for indicators/press,
    `CountUp` for numbers, `@starting-style` for appear transitions. No
    motion libraries, no Svelte `transition:` directives. The lesson player has
