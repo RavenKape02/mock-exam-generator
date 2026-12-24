@@ -10,6 +10,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'college/math/arithmetic/2-fractions-and-percent', title: 'Fractions and percent' },
 	{ id: 'college/math/arithmetic/3-exponents-and-roots', title: 'Exponents and roots' },
 	{ id: 'college/math/arithmetic/4-signs-and-big-numbers', title: 'Signs, decimals, big numbers' },
+	{ id: 'college/math/arithmetic/5-proportion', title: 'Direct and inverse proportion' },
 	{ id: 'college/math/algebra/1-like-terms', title: 'Exponents and like terms' },
 	{ id: 'college/math/algebra/2-linear-equations', title: 'Equations and inequalities' },
 	{ id: 'college/math/algebra/3-slope', title: 'Slope and lines' },
