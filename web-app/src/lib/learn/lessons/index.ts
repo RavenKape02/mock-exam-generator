@@ -91,6 +91,10 @@ export const LESSONS: readonly LessonInfo[] = [
 		title: 'Primes and divisibility'
 	},
 	{ id: 'high_school/math/numbers-operations/4-negative-numbers', title: 'Negative numbers' },
+	{
+		id: 'high_school/math/numbers-operations/5-powers-and-roots',
+		title: 'Powers and square roots'
+	},
 	{ id: 'high_school/math/fractions-decimals-percent/1-equal-fractions', title: 'Equal fractions' },
 	{
 		id: 'high_school/math/fractions-decimals-percent/2-percent-and-discounts',
