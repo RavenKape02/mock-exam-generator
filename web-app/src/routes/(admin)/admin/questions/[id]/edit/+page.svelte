@@ -1,6 +1,7 @@
 <script lang="ts">
 	// A7 Edit question: loads the question, saves the edit to the API and returns to A4. The stem
-	// and the explanation show a live preview in the students' typography. With ?queue=missing
+	// and the explanation show a live preview beside them, in the students' typography; the correct
+	// answer is picked on the option's own letter. With ?queue=missing
 	// (from the bank's "Write explanations") it walks the bank questions that still lack an
 	// explanation: "Save and next" and "Skip" open the next one in id order, within the same
 	// level and, when given, subject, topic, status and search (the bank list's filters).
@@ -15,7 +16,6 @@
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import * as Field from '#lib/components/ui/field/index.js';
 	import NativeSelect from '#lib/components/common/NativeSelect.svelte';
-	import * as RadioGroup from '#lib/components/ui/radio-group/index.js';
 	import { ApiError } from '#lib/api/client.js';
 	import {
 		getQuestion,
@@ -259,8 +259,8 @@
 		heading.focus();
 	}
 
-	const control = 'h-11 rounded-xl px-3.5 md:text-base';
-	const area = 'rounded-xl px-3.5 py-2.5 md:text-base';
+	const control = 'h-11 rounded-xl px-3.5';
+	const area = 'rounded-xl px-3.5 py-2.5';
 </script>
 
 <svelte:head>
@@ -291,11 +291,11 @@
 {:else if !q}
 	<!-- Loading: the form's fields in grey -->
 	<div aria-busy="true">
-		<div class="flex flex-col gap-2 pt-12 pb-5" aria-hidden="true">
+		<div class="flex flex-col gap-2 pt-12 pb-4" aria-hidden="true">
 			<div class="h-9 w-56 rounded-lg bg-muted motion-safe:animate-pulse"></div>
 			<div class="h-4 w-72 max-w-[85%] rounded bg-muted motion-safe:animate-pulse"></div>
 		</div>
-		<div class="card-surface flex max-w-3xl flex-col gap-6 p-[18px] md:p-6" aria-hidden="true">
+		<div class="card-surface flex flex-col gap-4 p-[18px]" aria-hidden="true">
 			<div class="h-11 w-72 max-w-full rounded-xl bg-muted motion-safe:animate-pulse"></div>
 			<div class="h-32 w-full rounded-xl bg-muted motion-safe:animate-pulse"></div>
 			{#each [0, 1, 2, 3] as row (row)}
@@ -322,12 +322,12 @@
 
 	<form
 		{onsubmit}
-		class="card-surface reveal max-w-3xl p-[18px] md:p-6"
+		class="card-surface reveal p-[18px]"
 		style="--i: 1"
 		aria-label="Edit question {q.id}"
 	>
-		<Field.Group>
-			<Field.Field>
+		<Field.Group class="gap-4">
+			<Field.Field class="flex-row flex-wrap items-center gap-x-3 gap-y-1.5 *:w-auto">
 				<Field.Label for="topic">Topic</Field.Label>
 				<NativeSelect
 					id="topic"
@@ -339,35 +339,33 @@
 				/>
 			</Field.Field>
 
-			<Field.Field>
-				<Field.Label for="stem">Question</Field.Label>
-				<Textarea
-					id="stem"
-					bind:value={form.stem}
-					class={cn(area, 'min-h-32')}
-					aria-invalid={tried && !!errors.stem}
-					aria-describedby={tried && errors.stem ? 'stem-error' : undefined}
-				/>
-				<Field.Description
-					>Wrap words in **double stars** to underline them for students.</Field.Description
-				>
-				{#if tried && errors.stem}
-					<Field.Error id="stem-error">{errors.stem}</Field.Error>
-				{/if}
-				<!-- Not a live region: reading out every keystroke is noise. Reached by its heading. -->
-				<section aria-labelledby="stem-preview" class="rounded-2xl border p-4">
-					<h2 id="stem-preview" class="mb-1.5 text-sm font-semibold">Preview</h2>
-					{#if form.stem.trim()}
-						<RichText
-							text={form.stem}
-							lang={questionLang(q)}
-							class="max-w-[68ch] text-[clamp(1rem,0.95rem+0.3vw,1.125rem)] leading-normal font-medium tracking-[-0.01em]"
-						/>
-					{:else}
-						<p class="text-sm text-muted-foreground">The question shows here as you type.</p>
+			<div class="grid items-start gap-3 lg:grid-cols-2">
+				<Field.Field class="gap-1.5">
+					<Field.Label for="stem">Question</Field.Label>
+					<Textarea
+						id="stem"
+						bind:value={form.stem}
+						class={cn(area, 'min-h-28')}
+						aria-invalid={tried && !!errors.stem}
+						aria-describedby={tried && errors.stem ? 'stem-error' : 'stem-help'}
+					/>
+					<Field.Description id="stem-help" class="text-xs"
+						>**double stars** underline, $…$ is math</Field.Description
+					>
+					{#if tried && errors.stem}
+						<Field.Error id="stem-error">{errors.stem}</Field.Error>
 					{/if}
+				</Field.Field>
+				<!-- Not a live region: reading out every keystroke is noise. Reached by its heading. -->
+				<section aria-labelledby="stem-preview" class="min-h-28 rounded-2xl bg-muted p-4">
+					<h2 id="stem-preview" class="mb-1.5 text-sm font-semibold">Preview</h2>
+					<RichText
+						text={form.stem}
+						lang={questionLang(q)}
+						class="max-w-[68ch] text-base leading-normal"
+					/>
 				</section>
-			</Field.Field>
+			</div>
 
 			{#if q.figure}
 				<Field.Field>
@@ -379,96 +377,80 @@
 						width={q.figure.width}
 						height={q.figure.height}
 						loading="lazy"
-						class="h-28 w-auto max-w-full self-start rounded-xl border bg-card object-contain"
+						class="h-24 w-auto max-w-full self-start rounded-xl border bg-card object-contain"
 					/>
-					<Field.Description>Figures are changed in the bank files, not here.</Field.Description>
+					<Field.Description class="text-xs">Changed in the bank files, not here.</Field.Description
+					>
 				</Field.Field>
 			{/if}
 
-			<Field.Set>
-				<Field.Legend variant="label">Options</Field.Legend>
-				<div class="flex flex-col gap-2.5">
+			<Field.Set class="gap-2">
+				<Field.Legend variant="label" class="mb-0">Options</Field.Legend>
+				<Field.Description class="text-xs"
+					>Pick the letter of the correct answer. Leave the last options empty to drop them.</Field.Description
+				>
+				<div class="grid gap-x-4 gap-y-2 lg:grid-cols-2">
 					{#each OPTION_LABELS as label, i (label)}
-						<div class="flex items-center gap-3">
-							<Field.Label
-								for="option-{label}"
-								class={cn(
-									'grid size-9 flex-none place-items-center rounded-full border-[1.5px] text-xs font-semibold',
-									form.key === label
-										? 'border-foreground bg-foreground text-background'
-										: 'border-input text-muted-foreground'
-								)}
-							>
-								<span class="sr-only">Option</span>{label}
-							</Field.Label>
+						<div class="flex items-center gap-2">
+							<label class="relative grid size-11 flex-none cursor-pointer place-items-center">
+								<input
+									type="radio"
+									name="key"
+									value={label}
+									bind:group={form.key}
+									class="peer absolute inset-0 cursor-pointer opacity-0"
+									aria-label="{label} is the correct answer"
+								/>
+								<span
+									class="grid size-8 place-items-center rounded-full border-[1.5px] border-input text-xs font-semibold text-muted-foreground transition-colors duration-150 peer-checked:border-foreground peer-checked:bg-foreground peer-checked:text-background peer-hover:border-foreground peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50"
+									aria-hidden="true">{label}</span
+								>
+							</label>
 							<Input
-								id="option-{label}"
 								bind:value={form.options[i]}
 								class={control}
+								aria-label="Option {label}"
 								aria-invalid={tried &&
 									!!errors.options &&
 									(gapAt >= 0 ? i === gapAt : !form.options[i].trim())}
 							/>
+							<span
+								class={cn(
+									'w-8 flex-none text-xs font-medium text-success',
+									form.key !== label && 'invisible'
+								)}
+								aria-hidden="true">Key</span
+							>
 						</div>
 					{/each}
 				</div>
-				<Field.Description>Leave the last options empty to drop them.</Field.Description>
-				{#if tried && errors.options}
-					<Field.Error>{errors.options}</Field.Error>
-				{/if}
-			</Field.Set>
-
-			<Field.Set>
-				<Field.Legend variant="label">Correct answer</Field.Legend>
-				<Field.Description
-					>The shaded option above is the key students are marked against.</Field.Description
-				>
-				<RadioGroup.Root bind:value={form.key} class="grid grid-cols-5 gap-2 sm:w-fit">
-					{#each OPTION_LABELS as label (label)}
-						<Field.Label for="key-{label}">
-							<Field.Field
-								orientation="horizontal"
-								class="min-h-11 items-center justify-center gap-2.5 sm:px-4"
-							>
-								<RadioGroup.Item value={label} id="key-{label}" aria-label={label} />
-								<span class="font-medium">{label}</span>
-							</Field.Field>
-						</Field.Label>
-					{/each}
-				</RadioGroup.Root>
-				<!-- Always present, so picking a new key reads the note out. While empty, -mt-3 takes
-				     back the set's gap; the note brings its own. -->
-				<div aria-live="polite" class="-mt-3">
-					{#if q && form.key !== q.key}
-						<Field.Description class="pt-3">
-							Changing the key re-grades every past answer to this question. Students' scores and
-							topic results update.
+				<!-- Always present, so picking a new key reads the note out -->
+				<div aria-live="polite" class="empty:-mt-2">
+					{#if form.key !== q.key}
+						<Field.Description>
+							Saving re-grades every past answer to this question.
 						</Field.Description>
 					{/if}
 				</div>
+				{#if tried && errors.options}
+					<Field.Error>{errors.options}</Field.Error>
+				{/if}
 				{#if tried && errors.key}
 					<Field.Error>{errors.key}</Field.Error>
 				{/if}
 			</Field.Set>
 
-			<Field.Field>
-				<Field.Label for="explanation">Explanation</Field.Label>
-				<Textarea
-					id="explanation"
-					bind:value={form.explanation}
-					placeholder="Why the key is correct. Students see this after the exam."
-					class={cn(area, 'min-h-28')}
-					aria-describedby="explanation-help"
-				/>
-				<Field.Description id="explanation-help"
-					>Use $…$ for math, **double stars** to underline. The preview shows the result.</Field.Description
-				>
+			<div class="grid items-start gap-3 lg:grid-cols-2">
+				<Field.Field class="gap-1.5">
+					<Field.Label for="explanation">Explanation</Field.Label>
+					<Textarea id="explanation" bind:value={form.explanation} class={cn(area, 'min-h-28')} />
+				</Field.Field>
 				<Explanation
 					text={form.explanation.trim() ? form.explanation : null}
-					title="Preview: what students see"
-					empty="Students will see “No explanation yet”."
+					title="Preview"
+					empty="No explanation yet."
 				/>
-			</Field.Field>
+			</div>
 		</Field.Group>
 
 		{#if saveError || (tried && !valid)}
@@ -496,7 +478,7 @@
 		{/if}
 		<!-- aria-disabled, not disabled, while busy: a disabled button drops keyboard focus -->
 		<div
-			class="mt-7 flex flex-col-reverse gap-2 border-t pt-5 sm:flex-row sm:flex-wrap sm:justify-end"
+			class="mt-4 flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:flex-wrap sm:justify-end"
 		>
 			<Button variant="outline" href={detailHref} class="h-11 rounded-full px-5">Cancel</Button>
 			{#if queue}
