@@ -1,14 +1,12 @@
 <script lang="ts">
 	// A6 Run detail: results per subject and topic, and the questions LLM 2 disagreed on.
 	import { resolve } from '$app/paths';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import LoadError from '#lib/components/common/LoadError.svelte';
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import BackLink from '#lib/components/admin/BackLink.svelte';
-	import SubjectTile from '#lib/components/admin/SubjectTile.svelte';
+	import EmptyNote from '#lib/components/admin/EmptyNote.svelte';
+	import StatStrip from '#lib/components/admin/StatStrip.svelte';
 	import * as Table from '#lib/components/ui/table/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { getRun, type RunTopicRow } from '#lib/api/admin.js';
 	import { resource } from '#lib/api/resource.svelte.js';
@@ -42,7 +40,18 @@
 
 	const STATUS: Record<string, string> = { running: 'Running', done: 'Done', failed: 'Failed' };
 
-	const head = 'px-3 text-xs font-medium text-muted-foreground';
+	const stats = $derived(
+		run
+			? [
+					{ label: 'Generated', value: run.generated },
+					{ label: 'Agreed', value: agreed, note: `(${Math.round(agreedShare * 10) / 10}%)` },
+					{ label: 'Taken from the bank', value: run.fallbacks }
+				]
+			: []
+	);
+
+	const head = 'h-9 px-3 text-xs font-medium text-muted-foreground';
+	const cell = 'px-3 py-1.5 text-[0.8125rem] tabular';
 </script>
 
 <svelte:head>
@@ -74,17 +83,12 @@
 			<div class="h-9 w-40 rounded-lg bg-muted motion-safe:animate-pulse"></div>
 			<div class="h-4 w-56 rounded bg-muted motion-safe:animate-pulse"></div>
 		</div>
-		<div class="grid items-start gap-3.5 lg:grid-cols-12" aria-hidden="true">
-			<div class="card-surface flex flex-col gap-3 p-4 lg:col-span-8">
-				<div class="mb-1 h-5 w-44 rounded bg-muted motion-safe:animate-pulse"></div>
+		<div class="flex flex-col gap-3.5" aria-hidden="true">
+			<div class="card-surface h-[4.25rem] motion-safe:animate-pulse max-sm:h-36"></div>
+			<div class="card-surface flex flex-col gap-4 p-4">
 				{#each [0, 1, 2, 3, 4, 5] as row (row)}
-					<div class="h-9 w-full rounded-lg bg-muted motion-safe:animate-pulse"></div>
+					<div class="h-5 w-full rounded bg-muted motion-safe:animate-pulse"></div>
 				{/each}
-			</div>
-			<div class="card-surface flex flex-col gap-3 p-[18px] lg:col-span-4">
-				<div class="mb-1 h-5 w-24 rounded bg-muted motion-safe:animate-pulse"></div>
-				<div class="h-12 w-full rounded-lg bg-muted motion-safe:animate-pulse"></div>
-				<div class="h-2 w-full rounded-full bg-muted motion-safe:animate-pulse"></div>
 			</div>
 		</div>
 		<span class="sr-only" role="status">Loading the run</span>
@@ -96,141 +100,104 @@
 			run.status}{run.countsForExperiment
 			? ''
 			: ' · trial, not counted'} · LLM 1 {run.llm1Model}, LLM 2 {run.llm2Model}"
+		descriptionClass="max-w-none"
 	/>
 
-	<div class="grid items-start gap-3.5 lg:grid-cols-12">
-		<section
-			class="card-surface reveal p-[18px] lg:col-span-4 lg:col-start-9 lg:row-start-1"
-			style="--i: 1"
-			aria-labelledby="summary-title"
-		>
-			<h2 id="summary-title" class="mb-4 text-sm font-semibold">Summary</h2>
-			<dl class="grid grid-cols-3 gap-3">
-				<div class="flex flex-col gap-1">
-					<dt class="order-2 text-xs text-muted-foreground">Generated</dt>
-					<dd class="order-1 text-2xl leading-none font-semibold tracking-[-0.03em] tabular">
-						{run.generated}
-					</dd>
-				</div>
-				<div class="flex flex-col gap-1">
-					<dt class="order-2 text-xs text-muted-foreground">Agreed</dt>
-					<dd class="order-1 text-2xl leading-none font-semibold tracking-[-0.03em] tabular">
-						{agreed}
-					</dd>
-				</div>
-				<div class="flex flex-col gap-1">
-					<dt class="order-2 text-xs text-muted-foreground">Replaced by bank</dt>
-					<dd
-						class="order-1 text-2xl leading-none font-semibold tracking-[-0.03em] text-warning tabular"
-					>
-						{run.fallbacks}
-					</dd>
-				</div>
-			</dl>
-			<div
-				class="mt-5 flex h-2 overflow-hidden rounded-full bg-warning-soft"
-				role="img"
-				aria-label="{agreed} of {run.generated} agreed, {run.disagreements} replaced"
-			>
-				<span
-					class="block h-full origin-left animate-grow-x rounded-full bg-success"
-					style:width="{agreedShare}%"
-				></span>
-			</div>
-			<p class="mt-2 text-xs text-muted-foreground tabular">
-				{Math.round(agreedShare * 10) / 10}% agreed on the first try
-			</p>
-		</section>
+	<StatStrip {stats} label="Summary" />
 
+	<div class="mt-3.5 grid items-start gap-3.5 lg:grid-cols-12">
 		<section
-			class="card-surface reveal overflow-hidden lg:col-span-8 lg:col-start-1 lg:row-span-2 lg:row-start-1"
-			style="--i: 2"
+			class="card-surface reveal overflow-hidden lg:col-span-7"
+			style="--i: 1"
 			aria-labelledby="topics-title"
 		>
-			<h2 id="topics-title" class="px-4 pt-4 pb-1 text-sm font-semibold">By subject and topic</h2>
+			<h2 id="topics-title" class="px-4 pt-3.5 pb-1 text-sm font-semibold">By topic</h2>
 
-			<div class="hidden px-2 pb-2 md:block">
-				<Table.Root>
-					<Table.Header>
-						<Table.Row class="hover:bg-transparent">
-							<Table.Head class={head}>Topic</Table.Head>
-							<Table.Head class="{head} text-right">Generated</Table.Head>
-							<Table.Head class="{head} text-right">Agreed</Table.Head>
-							<Table.Head class="{head} text-right">Replaced by bank</Table.Head>
-						</Table.Row>
-					</Table.Header>
-					<Table.Body>
-						{#each groups as group (group.subject)}
-							<Table.Row class="border-border/70 bg-muted/60 hover:bg-muted/60">
-								<Table.Cell colspan={4} class="px-3 py-2 text-xs font-medium">
-									<span class="flex items-center gap-2">
-										<span
-											class="size-2 rounded-full"
-											style:background={SUBJECTS[group.subject].color}
-											aria-hidden="true"
-										></span>
-										{SUBJECTS[group.subject].name}
-									</span>
-								</Table.Cell>
+			{#if groups.length === 0}
+				<EmptyNote text="No questions yet." />
+			{:else}
+				<div class="hidden px-1 pb-1.5 md:block">
+					<Table.Root>
+						<Table.Header>
+							<Table.Row class="hover:bg-transparent">
+								<Table.Head class={head}>Topic</Table.Head>
+								<Table.Head class="{head} text-right">Generated</Table.Head>
+								<Table.Head class="{head} text-right">Agreed</Table.Head>
+								<Table.Head class="{head} text-right">From the bank</Table.Head>
 							</Table.Row>
-							{#each group.rows as row (row.topic)}
-								<Table.Row class="border-border/70">
-									<Table.Cell class="px-3 py-3 text-xs">{row.name}</Table.Cell>
-									<Table.Cell class="px-3 py-3 text-right text-xs tabular"
-										>{row.generated}</Table.Cell
-									>
-									<Table.Cell class="px-3 py-3 text-right text-xs tabular">{row.agreed}</Table.Cell>
-									<Table.Cell
-										class={cn(
-											'px-3 py-3 text-right text-xs tabular',
-											row.replaced > 0 ? 'font-medium text-warning' : 'text-muted-foreground'
-										)}
-									>
-										{row.replaced}
+						</Table.Header>
+						<Table.Body>
+							{#each groups as group (group.subject)}
+								<Table.Row class="border-border/70 bg-muted/60 hover:bg-muted/60">
+									<Table.Cell colspan={4} class="px-3 py-1.5 text-xs font-medium">
+										<span class="flex items-center gap-2">
+											<span
+												class="size-2 rounded-full"
+												style:background={SUBJECTS[group.subject].color}
+												aria-hidden="true"
+											></span>
+											{SUBJECTS[group.subject].name}
+										</span>
 									</Table.Cell>
 								</Table.Row>
+								{#each group.rows as row (row.topic)}
+									<Table.Row class="border-border/70">
+										<Table.Cell class="{cell} whitespace-normal">{row.name}</Table.Cell>
+										<Table.Cell class="{cell} text-right">{row.generated}</Table.Cell>
+										<Table.Cell class="{cell} text-right">{row.agreed}</Table.Cell>
+										<Table.Cell
+											class={cn(
+												cell,
+												'text-right',
+												row.replaced > 0 ? 'font-medium text-warning' : 'text-muted-foreground'
+											)}
+										>
+											{row.replaced}
+										</Table.Cell>
+									</Table.Row>
+								{/each}
 							{/each}
-						{/each}
-					</Table.Body>
-				</Table.Root>
-			</div>
+						</Table.Body>
+					</Table.Root>
+				</div>
 
-			<div class="flex flex-col gap-4 p-3 pt-2 md:hidden">
-				{#each groups as group (group.subject)}
-					<div>
-						<h3 class="flex items-center gap-2 px-1 pb-1.5 text-xs font-medium">
-							<span
-								class="size-2 rounded-full"
-								style:background={SUBJECTS[group.subject].color}
-								aria-hidden="true"
-							></span>
-							{SUBJECTS[group.subject].name}
-						</h3>
-						<ul class="flex flex-col divide-y rounded-2xl bg-muted/60">
-							{#each group.rows as row (row.topic)}
-								<li class="flex flex-col gap-0.5 px-3 py-2.5">
-									<span class="text-xs font-medium">{row.name}</span>
-									<span class="flex flex-wrap gap-x-3 text-xs text-muted-foreground tabular">
-										<span>{row.generated} generated</span>
-										<span>{row.agreed} agreed</span>
-										<span class={cn(row.replaced > 0 && 'font-medium text-warning')}>
-											{row.replaced} replaced
+				<div class="flex flex-col gap-4 p-3 pt-2 md:hidden">
+					{#each groups as group (group.subject)}
+						<div>
+							<h3 class="flex items-center gap-2 px-1 pb-1.5 text-xs font-medium">
+								<span
+									class="size-2 rounded-full"
+									style:background={SUBJECTS[group.subject].color}
+									aria-hidden="true"
+								></span>
+								{SUBJECTS[group.subject].name}
+							</h3>
+							<ul class="flex flex-col divide-y rounded-2xl bg-muted/60">
+								{#each group.rows as row (row.topic)}
+									<li class="flex flex-col px-3 py-2">
+										<span class="text-[0.8125rem]">{row.name}</span>
+										<span class="flex flex-wrap gap-x-3 text-xs text-muted-foreground tabular">
+											<span>{row.generated} generated</span>
+											<span>{row.agreed} agreed</span>
+											<span class={cn(row.replaced > 0 && 'font-medium text-warning')}>
+												{row.replaced} from the bank
+											</span>
 										</span>
-									</span>
-								</li>
-							{/each}
-						</ul>
-					</div>
-				{/each}
-			</div>
+									</li>
+								{/each}
+							</ul>
+						</div>
+					{/each}
+				</div>
+			{/if}
 		</section>
 
 		<section
-			class="card-surface reveal overflow-hidden lg:col-span-4 lg:col-start-9"
+			class="card-surface reveal overflow-hidden lg:col-span-5"
 			style="--i: 3"
 			aria-labelledby="disagreements-title"
 		>
-			<div class="flex items-baseline justify-between gap-3 px-4 pt-4 pb-1">
+			<div class="flex items-baseline justify-between gap-3 px-4 pt-3.5 pb-1">
 				<h2 id="disagreements-title" class="text-sm font-semibold">Disagreements</h2>
 				{#if disagreed.length > 0 && disagreed.length < run.disagreements}
 					<span class="text-xs text-muted-foreground tabular">
@@ -240,45 +207,31 @@
 			</div>
 
 			{#if disagreed.length === 0}
-				<Empty.Root class="py-10">
-					<Empty.Header>
-						<Empty.Media variant="icon"><CircleCheck /></Empty.Media>
-						<Empty.Title>
-							{run.disagreements ? 'No question records' : 'No disagreements'}
-						</Empty.Title>
-						<Empty.Description>
-							{run.disagreements
-								? `LLM 2 disagreed ${run.disagreements} times, but those questions are not on record.`
-								: 'LLM 2 agreed with every question in this run.'}
-						</Empty.Description>
-					</Empty.Header>
-				</Empty.Root>
+				<EmptyNote
+					text={run.disagreements
+						? `${run.disagreements} disagreements, but the questions are not on record.`
+						: 'No disagreements.'}
+				/>
 			{:else}
-				<ul class="flex flex-col p-1.5">
+				<ul class="flex flex-col divide-y divide-border/70">
 					{#each disagreed as q (q.id)}
 						<li>
 							<a
 								href={resolve(`admin/questions/${q.id}`)}
-								class="flex items-start gap-3 rounded-2xl p-2.5 transition-colors duration-150 hover:bg-muted active:bg-muted"
+								class="flex items-start gap-2.5 px-4 py-2.5 transition-colors duration-150 hover:bg-muted active:bg-muted"
 							>
-								<SubjectTile subject={q.subject} class="mt-0.5" />
-								<span class="flex min-w-0 flex-1 flex-col gap-1">
-									<span class="line-clamp-2 text-xs leading-snug font-medium">
-										{plainText(q.stem)}
-									</span>
-									<span class="truncate text-xs text-muted-foreground">
-										<span class="tabular">{q.id}</span> · {topicName(q.level, q.subject, q.topic)}
-									</span>
-									<span class="text-xs tabular">
-										Key <span class="font-semibold">{q.key}</span>
-										<span class="text-muted-foreground">·</span>
-										LLM 2 <span class="font-semibold text-warning">{q.llm2Answer ?? 'none'}</span>
+								<span
+									class="mt-1 size-2 flex-none rounded-full"
+									style:background={SUBJECTS[q.subject].color}
+									aria-hidden="true"
+								></span>
+								<span class="flex min-w-0 flex-1 flex-col gap-0.5">
+									<span class="line-clamp-1 text-[0.8125rem]">{plainText(q.stem)}</span>
+									<span class="text-xs text-muted-foreground tabular">
+										{q.id}, {topicName(q.level, q.subject, q.topic)}. Key {q.key}, LLM 2
+										<span class="font-semibold text-warning">{q.llm2Answer ?? 'none'}</span>
 									</span>
 								</span>
-								<ChevronRight
-									class="mt-2.5 size-4 flex-none text-muted-foreground"
-									aria-hidden="true"
-								/>
 							</a>
 						</li>
 					{/each}
