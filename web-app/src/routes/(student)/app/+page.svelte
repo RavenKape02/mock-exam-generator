@@ -86,11 +86,12 @@
 	<title>Dashboard · Oplan Aral</title>
 </svelte:head>
 
-<!-- Loading: the dashboard's own grid with grey blocks where the cards go -->
+<!-- Loading: the dashboard's own grid with grey blocks where the cards go. The cards are as tall as
+     the real ones are after a full exam, so little moves when the data arrives. -->
 {#snippet skeleton()}
 	<div class="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-12" aria-busy="true">
 		<div
-			class="flex min-h-[184px] flex-col justify-center gap-3 rounded-[var(--radius-card)] p-5 shadow-card sm:p-[26px] md:col-span-2 lg:col-span-8"
+			class="flex min-h-50 flex-col justify-center gap-3 rounded-[var(--radius-card)] p-5 shadow-card sm:p-[26px] md:col-span-2 md:min-h-53 lg:col-span-8 lg:min-h-54.5"
 			style:background="var(--hero-gradient)"
 			aria-hidden="true"
 		>
@@ -98,8 +99,11 @@
 			<div class="h-4 w-80 max-w-[90%] rounded bg-card/70 motion-safe:animate-pulse"></div>
 			<div class="mt-2 h-11 w-40 rounded-full bg-card/70 motion-safe:animate-pulse"></div>
 		</div>
-		{#each ['lg:col-span-4', 'lg:col-span-4', 'lg:col-span-4', 'lg:col-span-4'] as span, i (i)}
-			<div class={cn('card-surface flex flex-col gap-3 p-4 sm:p-[18px]', span)} aria-hidden="true">
+		{#each ['min-h-54', 'min-h-55 lg:min-h-80.5', 'min-h-79.5', 'min-h-70'] as height, i (i)}
+			<div
+				class={cn('card-surface flex flex-col gap-3 p-4 sm:p-[18px] lg:col-span-4', height)}
+				aria-hidden="true"
+			>
 				<div class="h-5 w-36 rounded bg-muted motion-safe:animate-pulse"></div>
 				<div class="h-10 w-28 rounded-lg bg-muted motion-safe:animate-pulse"></div>
 				<div class="h-2 w-full rounded-full bg-muted motion-safe:animate-pulse"></div>
@@ -107,19 +111,21 @@
 			</div>
 		{/each}
 		<div
-			class="card-surface flex flex-col gap-2 p-4 sm:p-[18px] md:col-span-2 lg:col-span-12"
+			class="card-surface @container p-4 sm:p-[18px] md:col-span-2 lg:col-span-12"
 			aria-hidden="true"
 		>
-			<div class="mb-2 h-5 w-32 rounded bg-muted motion-safe:animate-pulse"></div>
-			{#each [0, 1] as row (row)}
-				<div class="flex items-center gap-3 py-2.5">
-					<div class="h-9 w-[3.75rem] rounded-[50%] bg-muted motion-safe:animate-pulse"></div>
-					<div class="flex flex-1 flex-col gap-1.5">
-						<div class="h-4 w-56 max-w-[80%] rounded bg-muted motion-safe:animate-pulse"></div>
-						<div class="h-3 w-40 max-w-[60%] rounded bg-muted motion-safe:animate-pulse"></div>
+			<div class="mt-1.5 mb-5 h-5 w-32 rounded bg-muted motion-safe:animate-pulse"></div>
+			<div class="grid gap-x-4 @3xl:grid-cols-2">
+				{#each [0, 1] as row (row)}
+					<div class="flex h-16 items-center gap-3">
+						<div class="h-9 w-[3.75rem] rounded-[50%] bg-muted motion-safe:animate-pulse"></div>
+						<div class="flex flex-1 flex-col gap-1.5">
+							<div class="h-4 w-56 max-w-[80%] rounded bg-muted motion-safe:animate-pulse"></div>
+							<div class="h-3 w-40 max-w-[60%] rounded bg-muted motion-safe:animate-pulse"></div>
+						</div>
 					</div>
-				</div>
-			{/each}
+				{/each}
+			</div>
 		</div>
 		<span class="sr-only" role="status">Loading your dashboard</span>
 	</div>
