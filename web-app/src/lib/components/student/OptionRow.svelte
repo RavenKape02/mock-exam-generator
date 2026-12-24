@@ -34,5 +34,7 @@
 			<p id={noteId} class="text-xs leading-relaxed wrap-anywhere text-muted-foreground">{note}</p>
 		{/if}
 	</div>
-	<div class="-m-1 flex max-w-[calc(100%+0.5rem)] overflow-x-auto p-1 [&>[role=switch]]:flex-none">{@render children()}</div>
+	<div class="-m-1 flex max-w-[calc(100%+0.5rem)] overflow-x-auto p-1 [&>[role=switch]]:flex-none">
+		{@render children()}
+	</div>
 </div>
