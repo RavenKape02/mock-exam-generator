@@ -72,6 +72,10 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'high_school/science/force-motion-energy/5-simple-machines', title: 'Simple machines' },
 	{ id: 'high_school/science/earth-space/1-sun-earth-moon', title: 'Sun, Earth and Moon' },
 	{ id: 'high_school/science/earth-space/2-weather-and-storms', title: 'Weather and storms' },
+	{
+		id: 'high_school/science/earth-space/3-rocks-and-inside-earth',
+		title: 'Rocks and inside the Earth'
+	},
 	// High school math
 	{
 		id: 'high_school/math/numbers-operations/1-place-value-and-order',
