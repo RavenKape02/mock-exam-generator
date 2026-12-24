@@ -32,6 +32,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'college/math/statistics/3-spread-and-position', title: 'Spread and position' },
 	{ id: 'college/math/trigonometry/1-right-triangles', title: 'Sine, cosine and tangent' },
 	{ id: 'college/math/trigonometry/2-unit-circle', title: 'Special angles' },
+	{ id: 'college/math/trigonometry/3-signs-and-identities', title: 'Trig signs and identities' },
 	// College science
 	{ id: 'college/science/earth-science/1-rocks-and-plates', title: 'Rocks, plates and weather' },
 	{ id: 'college/science/biology/1-cells', title: 'Cells and energy' },
