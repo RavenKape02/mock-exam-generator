@@ -9,6 +9,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Info from '@lucide/svelte/icons/info';
 	import PlayCircle from '@lucide/svelte/icons/circle-play';
 	import Modal from '#lib/components/common/Modal.svelte';
@@ -16,12 +17,9 @@
 	import PageHeader from '#lib/components/common/PageHeader.svelte';
 	import Segmented from '#lib/components/common/Segmented.svelte';
 	import * as Alert from '#lib/components/ui/alert/index.js';
-	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Field from '#lib/components/ui/field/index.js';
-	import * as RadioGroup from '#lib/components/ui/radio-group/index.js';
 	import { Switch } from '#lib/components/ui/switch/index.js';
-	import DailyMeter from '#lib/components/student/DailyMeter.svelte';
+	import OptionRow from '#lib/components/student/OptionRow.svelte';
 	import Panel from '#lib/components/student/Panel.svelte';
 	import TurnstileCheck from '#lib/components/student/TurnstileCheck.svelte';
 	import { num, shortDate } from '#lib/components/student/format.js';
@@ -375,11 +373,11 @@
 			.slice(0, 3);
 	});
 
-	// The "From your …" line closes with its button, so focus goes back to the My mistakes card.
+	// The "From your …" line closes with its button, so focus goes back to My mistakes.
 	async function useAllExams() {
 		fromExam = null;
 		await tick();
-		document.getElementById('source-mistakes')?.focus();
+		document.querySelector<HTMLElement>('[data-value=mistakes]')?.focus();
 	}
 
 	/**
@@ -394,6 +392,17 @@
 			.reduce((n, s) => n + s.total - s.correct, 0);
 		return shown.mistakes < graded ? { servable: shown.mistakes, graded } : null;
 	});
+
+	/** Under "Questions from", once My mistakes is chosen */
+	const mistakesNote = $derived(
+		!mistakesRun || plan.error
+			? undefined
+			: !shown || shown.mistakes === null
+				? 'Counting your mistakes…'
+				: shown.mistakes
+					? `${num(shown.mistakes)} you got wrong or left blank`
+					: 'No mistakes to retry yet'
+	);
 
 	let check = $state<ReturnType<typeof TurnstileCheck>>();
 	let token = $state<string | null>(null);
@@ -485,56 +494,43 @@
 	<title>{practice ? 'New practice' : 'New exam'} · Oplan Aral</title>
 </svelte:head>
 
-<PageHeader
-	title={practice ? 'New practice' : data.head.title}
-	description={data.head.description}
-/>
+<PageHeader title={practice ? 'New practice' : data.head.title} />
 
 {#snippet subjectPicker()}
-	<RadioGroup.Root
-		bind:value={
-			() => (mistakesRun ? (wholeScope ? 'all' : practiceSubject) : subject),
-			(v) => pickSubject(v as SubjectSlug | 'all')
-		}
-		class="grid grid-cols-1 gap-2 wrap-anywhere @md:grid-cols-2"
-	>
-		{#if offerAll}
-			<!-- A mistakes practice can take every subject in scope at once -->
-			<Field.Label for="subject-all" class="has-[>[data-slot=field]]:rounded-2xl">
-				<Field.Field orientation="horizontal" class="min-h-12 px-3.5! py-3!">
-					<Field.Content>
-						<Field.Title>All subjects</Field.Title>
-					</Field.Content>
-					<RadioGroup.Item value="all" id="subject-all" aria-label="All subjects" />
-				</Field.Field>
-			</Field.Label>
-		{/if}
-		{#each mistakesRun ? pickable : examSubjects as s (s.slug)}
-			<Field.Label for="subject-{s.slug}" class="has-[>[data-slot=field]]:rounded-2xl">
-				<Field.Field orientation="horizontal" class="min-h-12 px-3.5! py-3!">
-					<Field.Content>
-						<Field.Title>
-							<span class="size-2 rounded-full" style:background={SUBJECTS[s.slug].color}></span>
-							{s.name}
-						</Field.Title>
-					</Field.Content>
-					<RadioGroup.Item value={s.slug} id="subject-{s.slug}" aria-label={s.name} />
-				</Field.Field>
-			</Field.Label>
-		{/each}
-	</RadioGroup.Root>
+	<OptionRow label="Subject">
+		<Segmented
+			label="Subject"
+			bind:value={
+				() => (mistakesRun ? (wholeScope ? 'all' : practiceSubject) : subject),
+				(v) => pickSubject(v)
+			}
+			options={[
+				// A mistakes practice can take every subject in scope at once
+				...(offerAll ? [{ value: 'all' as const, label: 'All' }] : []),
+				...(mistakesRun ? pickable : examSubjects).map((s) => ({
+					value: s.slug,
+					label: SUBJECTS[s.slug].short
+				}))
+			]}
+		/>
+	</OptionRow>
 {/snippet}
 
 {#if !runningChecked}
 	<!-- Skeleton in the shape of the form and its summary, as the auth gate draws them -->
-	<div class="grid grid-cols-1 gap-3.5 lg:grid-cols-12" aria-busy="true">
-		<div class="card-surface flex flex-col gap-3 p-[18px] lg:col-span-8" aria-hidden="true">
-			<div class="h-5 w-40 rounded bg-muted motion-safe:animate-pulse"></div>
-			<div class="h-16 rounded-2xl bg-muted motion-safe:animate-pulse"></div>
-			<div class="h-16 rounded-2xl bg-muted motion-safe:animate-pulse"></div>
-			<div class="h-4 w-2/3 rounded bg-muted motion-safe:animate-pulse"></div>
+	<div
+		class="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_21rem]"
+		aria-busy="true"
+	>
+		<div class="card-surface flex flex-col gap-4 p-[18px]" aria-hidden="true">
+			{#each { length: 5 }, k (k)}
+				<div class="flex items-center justify-between gap-4">
+					<div class="h-4 w-24 rounded bg-muted motion-safe:animate-pulse"></div>
+					<div class="h-10 w-40 rounded-full bg-muted motion-safe:animate-pulse"></div>
+				</div>
+			{/each}
 		</div>
-		<div class="card-surface flex flex-col gap-3 p-[18px] lg:col-span-4" aria-hidden="true">
+		<div class="card-surface flex flex-col gap-3 p-[18px]" aria-hidden="true">
 			<div class="h-5 w-28 rounded bg-muted motion-safe:animate-pulse"></div>
 			<div class="h-24 rounded-xl bg-muted motion-safe:animate-pulse"></div>
 		</div>
@@ -582,231 +578,146 @@
 {/if}
 
 {#if runningChecked}
-	<div class="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-12">
-		<!-- Choices -->
-		<!-- The form is the page's main content, so it shows at first paint with no entrance;
-	     only the summary beside it reveals. (A hidden-then-revealed form pushed LCP to 4.3s on a slow phone.) -->
-		<Panel class="md:col-span-2 lg:col-span-8">
-			<Field.Group class="gap-7">
-				<!-- Mode -->
-				<Field.Set>
-					<Field.Legend>Mode</Field.Legend>
-					<Field.Description>
-						{#if practice}
-							No timer. Check each answer as you go to see if it's right, and why.
-						{:else}
-							Timed like the real test. You see the answers after you submit.
-						{/if}
-					</Field.Description>
-					<!-- With large text these rows scroll sideways, not the page. -->
-					<div class="-m-1 overflow-x-auto p-1">
-						<Segmented
-							label="Mode"
-							bind:value={mode}
-							onchange={pickMode}
-							stretch
-							class="max-w-sm min-w-max"
-							options={[
-								{ value: 'mock', label: 'Mock exam' },
-								{ value: 'practice', label: 'Practice' }
-							]}
-						/>
-					</div>
-				</Field.Set>
-
-				<!-- Exam -->
-				<Field.Set>
-					<Field.Legend>Exam</Field.Legend>
-					<RadioGroup.Root
-						bind:value={() => level, (v) => pickLevel(v as ExamLevel)}
-						class="grid grid-cols-1 gap-2.5 wrap-anywhere @md:grid-cols-2"
-					>
-						{#each levels as l (l.slug)}
-							<Field.Label for="level-{l.slug}" class="has-[>[data-slot=field]]:rounded-2xl">
-								<Field.Field orientation="horizontal" class="min-h-16 p-3.5!">
-									<Field.Content>
-										<Field.Title>
-											{LEVELS[l.slug].name}
-											{#if !l.isOpen}<Badge variant="secondary">Coming soon</Badge>{/if}
-										</Field.Title>
-										<Field.Description class="text-xs">
-											{l.subjects.map((s) => s.name).join(', ')}
-										</Field.Description>
-									</Field.Content>
-									<RadioGroup.Item
-										value={l.slug}
-										id="level-{l.slug}"
-										aria-label={LEVELS[l.slug].name}
-									/>
-								</Field.Field>
-							</Field.Label>
-						{/each}
-					</RadioGroup.Root>
-					{#if !ready}
-						<Alert.Root>
-							<Info />
-							<Alert.Title>{LEVELS[level].name} questions are coming soon</Alert.Title>
-							<Alert.Description>
-								We are still building this question bank. You can look around, but exams at this
-								level cannot start yet.
-							</Alert.Description>
-						</Alert.Root>
-					{/if}
-				</Field.Set>
-
-				{#if practice}
-					<!-- Questions from -->
-					<Field.Set>
-						<Field.Legend>Questions from</Field.Legend>
-						<RadioGroup.Root
-							bind:value={source}
-							class="grid grid-cols-1 gap-2.5 wrap-anywhere @md:grid-cols-2"
-						>
-							<Field.Label for="source-fresh" class="has-[>[data-slot=field]]:rounded-2xl">
-								<Field.Field orientation="horizontal" class="min-h-16 p-3.5!">
-									<Field.Content>
-										<Field.Title>New questions</Field.Title>
-										<Field.Description class="text-xs">
-											From one subject or one topic. Questions you haven't seen come first.
-										</Field.Description>
-									</Field.Content>
-									<RadioGroup.Item value="fresh" id="source-fresh" aria-label="New questions" />
-								</Field.Field>
-							</Field.Label>
-							<Field.Label for="source-mistakes" class="has-[>[data-slot=field]]:rounded-2xl">
-								<Field.Field orientation="horizontal" class="min-h-16 p-3.5!">
-									<Field.Content>
-										<Field.Title>My mistakes</Field.Title>
-										<Field.Description class="text-xs">
-											{#if !mistakesRun}
-												Questions you got wrong or left blank. Retrying them doesn't use your daily
-												questions.
-											{:else if shown && shown.mistakes !== null}
-												{shown.mistakes === 0
-													? 'No mistakes to retry yet'
-													: `${num(shown.mistakes)} ${shown.mistakes === 1 ? 'question' : 'questions'} you got wrong or left blank`}
-											{:else if plan.error}
-												Questions you got wrong or left blank
-											{:else}
-												<!-- The count is on its way -->
-												<span
-													class="inline-block h-3.5 w-40 max-w-full rounded bg-muted align-middle motion-safe:animate-pulse"
-													aria-hidden="true"
-												></span>
-												<span class="sr-only">Counting your mistakes</span>
-											{/if}
-										</Field.Description>
-									</Field.Content>
-									<RadioGroup.Item value="mistakes" id="source-mistakes" aria-label="My mistakes" />
-								</Field.Field>
-							</Field.Label>
-						</RadioGroup.Root>
-						{#if mistakesRun && fromExam}
-							<!-- One exam's mistakes; the button widens it to every exam of the level -->
-							<div
-								class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl bg-muted py-1.5 pr-1.5 pl-3.5 text-sm"
-							>
-								<p class="min-w-0 py-1.5">
-									{#if sourceExam}
-										From your {examTitle(sourceExam)} on
-										<span class="tabular">{shortDate(sourceExam.date)}</span>
-									{:else if fromRecord.error}
-										From one of your exams
-									{:else}
-										<span
-											class="inline-block h-4 w-56 max-w-full rounded bg-background align-middle motion-safe:animate-pulse"
-											aria-hidden="true"
-										></span>
-										<span class="sr-only">Loading the exam</span>
-									{/if}
-								</p>
-								<Button type="button" variant="ghost" class={pill} onclick={useAllExams}>
-									Use all my exams
-								</Button>
-							</div>
-						{/if}
-					</Field.Set>
-
-					<!-- Subject and topic -->
-					<Field.Set>
-						<Field.Legend>Subject</Field.Legend>
-						{@render subjectPicker()}
-						{#if source === 'fresh'}
-							<Field.Field class="max-w-md">
-								<Field.Label for="topic">Topic</Field.Label>
-								<NativeSelect
-									id="topic"
-									label="Topic"
-									variant="field"
-									options={topicOptions}
-									bind:value={topic}
-									class="w-full"
-								/>
-							</Field.Field>
-						{/if}
-					</Field.Set>
-				{:else}
-					<!-- Type -->
-					<Field.Set>
-						<Field.Legend>Type</Field.Legend>
-						<Field.Description>
-							A full exam has every subject. One subject is shorter, and still counts toward your
-							weak topics.
-						</Field.Description>
-						<div class="-m-1 overflow-x-auto p-1">
-							<Segmented
-								label="Exam type"
-								bind:value={type}
-								stretch
-								class="max-w-sm min-w-max"
-								options={[
-									{ value: 'full', label: 'Full exam' },
-									{ value: 'subject', label: 'One subject' }
-								]}
-							/>
-						</div>
-						{#if type === 'subject'}
-							{@render subjectPicker()}
-						{/if}
-					</Field.Set>
+	<div class="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[minmax(0,1fr)_21rem]">
+		<!-- The form is the page's main content, so it shows at first paint with no entrance. (A
+		     hidden-then-revealed form pushed LCP to 4.3s on a slow phone.) -->
+		<Panel>
+			<div class="-my-1.5">
+				<OptionRow label="Mode" note={practice ? 'Answers as you go' : 'Answers at the end'}>
+					<Segmented
+						label="Mode"
+						bind:value={mode}
+						onchange={pickMode}
+						options={[
+							{ value: 'mock', label: 'Mock exam' },
+							{ value: 'practice', label: 'Practice' }
+						]}
+					/>
+				</OptionRow>
+				<OptionRow label="Exam">
+					<Segmented
+						label="Exam"
+						bind:value={() => level, (v) => pickLevel(v)}
+						options={levels.map((l) => ({ value: l.slug, label: LEVELS[l.slug].short }))}
+					/>
+				</OptionRow>
+				{#if !ready}
+					<Alert.Root class="mb-3">
+						<Info />
+						<Alert.Title>{LEVELS[level].name} questions are coming soon</Alert.Title>
+						<Alert.Description>
+							We are still building this question bank. You can look around, but exams at this level
+							cannot start yet.
+						</Alert.Description>
+					</Alert.Root>
 				{/if}
 
-				<!-- Count -->
-				<Field.Set>
-					<Field.Legend
-						>{examType === 'full' && !practice
-							? 'Questions per subject'
-							: 'Questions'}</Field.Legend
-					>
-					<Field.Description>
-						{#if practice}
-							Practice has 10, 20 or 30 questions.
-						{:else}
-							Your default is {account.me?.settings.defaultCount ?? 60}. You can change it in
-							<a href={resolve('app/settings')}>Settings</a>.
-						{/if}
-					</Field.Description>
-					<div class="-m-1 overflow-x-auto p-1">
+				{#if practice}
+					<OptionRow label="Questions from" note={mistakesNote}>
 						<Segmented
-							label={examType === 'full' ? 'Questions per subject' : 'Questions'}
-							bind:value={count}
-							onchange={pickCount}
-							stretch
-							class="max-w-md min-w-max"
-							options={(practice ? PRACTICE_COUNTS : counts).map((n) => ({
-								value: n,
-								label: String(n)
-							}))}
+							label="Questions from"
+							bind:value={source}
+							options={[
+								{ value: 'fresh', label: 'New questions' },
+								{ value: 'mistakes', label: 'My mistakes' }
+							]}
 						/>
-					</div>
-					{#if extra.length}
-						<div class="rounded-2xl bg-muted p-3.5 text-sm">
-							<p class="text-muted-foreground">
+					</OptionRow>
+					{#if mistakesRun && fromExam}
+						<!-- One exam's mistakes; the button widens it to every exam of the level -->
+						<OptionRow
+							label={sourceExam
+								? `From your ${examTitle(sourceExam)} on ${shortDate(sourceExam.date)}`
+								: fromRecord.error
+									? 'From one of your exams'
+									: 'Loading the exam…'}
+						>
+							<Button
+								type="button"
+								variant="secondary"
+								class={cn(pill, 'pointer-fine:min-h-9')}
+								onclick={useAllExams}
+							>
+								Use all my exams
+							</Button>
+						</OptionRow>
+					{/if}
+					{@render subjectPicker()}
+					{#if source === 'fresh'}
+						<OptionRow label="Topic" for="topic">
+							<NativeSelect
+								id="topic"
+								label="Topic"
+								variant="field"
+								options={topicOptions}
+								bind:value={topic}
+								class="w-72 max-w-full"
+							/>
+						</OptionRow>
+					{/if}
+				{:else}
+					<OptionRow label="Type">
+						<Segmented
+							label="Exam type"
+							bind:value={type}
+							options={[
+								{ value: 'full', label: 'Full exam' },
+								{ value: 'subject', label: 'One subject' }
+							]}
+						/>
+					</OptionRow>
+					{#if type === 'subject'}
+						{@render subjectPicker()}
+					{/if}
+				{/if}
+
+				<OptionRow label={examType === 'full' && !practice ? 'Questions per subject' : 'Questions'}>
+					<Segmented
+						label={examType === 'full' ? 'Questions per subject' : 'Questions'}
+						bind:value={count}
+						onchange={pickCount}
+						options={(practice ? PRACTICE_COUNTS : counts).map((n) => ({
+							value: n,
+							label: String(n)
+						}))}
+					/>
+				</OptionRow>
+				{#if !practice}
+					<OptionRow
+						label="Time limit"
+						for="timer"
+						labelId="timer-label"
+						note={timed
+							? `${minutesEach} minutes${type === 'full' ? ' for each subject' : ''}`
+							: 'None'}
+					>
+						<Switch
+							id="timer"
+							aria-labelledby="timer-label"
+							bind:checked={timed}
+							onCheckedChange={() => (touched.timed = true)}
+						/>
+					</OptionRow>
+				{/if}
+
+				{#if extra.length}
+					<details class="group border-t py-1">
+						<summary
+							class="-mx-2 flex min-h-11 cursor-pointer touch-manipulation list-none items-center gap-2 rounded-xl px-2 text-sm text-muted-foreground transition-colors duration-150 hover:bg-muted [&::-webkit-details-marker]:hidden"
+						>
+							<ChevronRight
+								class="size-4 flex-none transition-transform duration-150 group-open:rotate-90"
+								aria-hidden="true"
+							/>
+							How your topics are picked
+						</summary>
+						<div class="pt-1 pb-3 pl-6 text-sm">
+							<p class="max-w-[65ch] leading-relaxed text-muted-foreground">
 								Half of each subject's questions are spread evenly across its topics. The other half
 								go to topics you missed more in your last exam.
 								{examType === 'full' ? 'These get the most:' : 'This time:'}
 							</p>
-							<ul class="mt-2.5 flex flex-col gap-1.5">
+							<ul class="mt-2 flex max-w-md flex-col gap-1">
 								{#each extra as t (t.name)}
 									<li class="flex items-center gap-2">
 										<span
@@ -821,123 +732,33 @@
 								{/each}
 							</ul>
 						</div>
-					{/if}
-				</Field.Set>
-
-				{#if !practice}
-					<!-- Time limit (practice has none) -->
-					<Field.Field orientation="horizontal" class="rounded-2xl bg-muted p-3.5">
-						<Field.Content>
-							<Field.Label for="timer" id="timer-label">Time limit</Field.Label>
-							<Field.Description class="text-xs">
-								{#if timed}
-									{minutesEach} minutes for each subject. You can turn it off during the exam.
-								{:else}
-									No time limit. Practice at your own pace.
-								{/if}
-							</Field.Description>
-						</Field.Content>
-						<Switch
-							id="timer"
-							aria-labelledby="timer-label"
-							bind:checked={timed}
-							onCheckedChange={() => (touched.timed = true)}
-						/>
-					</Field.Field>
+					</details>
 				{/if}
-			</Field.Group>
+			</div>
 		</Panel>
 
 		<!-- Summary and start -->
-		<Panel
-			title={practice ? 'Your practice' : 'Your exam'}
-			i={2}
-			class="md:col-span-2 lg:sticky lg:top-0 lg:col-span-4 lg:self-start"
-		>
-			<dl class="grid gap-x-4 gap-y-2 text-sm @min-[12rem]:grid-cols-[auto_1fr]">
-				{#if practice}
-					<dt class="text-muted-foreground">Mode</dt>
-					<dd class="text-right font-medium">Practice</dd>
-					<dt class="text-muted-foreground">Subject</dt>
-					<dd class="text-right font-medium">
-						{#if mistakesRun}
-							{wholeScope ? 'All subjects' : subjectName(practiceSubject)}
-						{:else}
-							{subjectName(subject)}{topicInfo ? `, ${topicInfo.name}` : ''}
-						{/if}
-					</dd>
-					<dt class="text-muted-foreground">Questions</dt>
-					<dd class="text-right font-medium tabular">
-						{num(total)}{#if mistakesRun && shown?.mistakes && total < shown.mistakes}&nbsp;<span
-								class="font-normal text-muted-foreground"
-							>
-								of {num(shown.mistakes)} mistakes</span
-							>{/if}
-					</dd>
-					<dt class="text-muted-foreground">Timer</dt>
-					<dd class="text-right font-medium">None</dd>
+		<Panel class="lg:sticky lg:top-0">
+			<h2 class="text-lg leading-snug font-semibold tracking-[-0.02em] tabular">
+				{num(total)}
+				{total === 1 ? 'question' : 'questions'}{#if !practice}{timed
+						? `, ${num(minutes)} minutes`
+						: ', no time limit'}{/if}
+			</h2>
+			<p class="mt-0.5 text-sm text-muted-foreground tabular">
+				{LEVELS[level].short}
+				{#if !practice}
+					{type === 'full' ? 'full exam' : `exam, ${subjectName(subject)}`}
+				{:else if mistakesRun}
+					practice, {wholeScope
+						? 'all subjects'
+						: subjectName(practiceSubject)}{#if shown?.mistakes && total < shown.mistakes}, from {num(
+							shown.mistakes
+						)} mistakes{/if}
 				{:else}
-					<dt class="text-muted-foreground">Exam</dt>
-					<dd class="text-right font-medium">
-						{LEVELS[level].short}, {type === 'full' ? 'full' : subjectName(subject)}
-					</dd>
-					<dt class="text-muted-foreground">Questions</dt>
-					<dd class="text-right font-medium tabular">
-						{#if type === 'full' && total === count * subjectCount}{subjectCount} × {count} = {num(
-								total
-							)}{:else}{num(total)}{/if}
-					</dd>
-					<dt class="text-muted-foreground">Time</dt>
-					<dd class="text-right font-medium tabular">
-						{timed ? `${minutes} minutes` : 'No limit'}
-					</dd>
+					practice, {topicInfo?.name ?? subjectName(subject)}
 				{/if}
-				{#if shown !== null && !mistakesRun}
-					<dt class="text-muted-foreground">New questions left</dt>
-					<dd class="font-medium">
-						{#if shown}
-							<ul class="flex flex-col items-end gap-1">
-								{#if topicInfo}
-									<!-- A one-topic practice: that topic's new questions -->
-									{@const unseen = unseenIn(topicInfo.slug)}
-									<li class="text-right">
-										<span class="font-normal text-muted-foreground">{topicInfo.name}:</span>
-										{#if unseen === undefined}
-											<!-- The plan for this subject is still on its way -->
-											<span
-												class="inline-block h-4 w-8 rounded bg-muted align-middle motion-safe:animate-pulse"
-												aria-hidden="true"
-											></span>
-											<span class="sr-only">Loading</span>
-										{:else}
-											<span class="tabular">{num(unseen)}</span>
-										{/if}
-									</li>
-								{:else}
-									{#each shown.subjects as s (s.slug)}
-										<li class="flex items-center gap-1.5">
-											<span
-												class="size-2 flex-none rounded-full"
-												style:background={SUBJECTS[s.slug].color}
-												aria-hidden="true"
-											></span>
-											<span class="font-normal text-muted-foreground">{SUBJECTS[s.slug].short}</span
-											>
-											<span class="tabular">{num(s.unseen)}</span>
-										</li>
-									{/each}
-								{/if}
-							</ul>
-						{:else}
-							<div
-								class="mt-0.5 ml-auto h-4 w-24 rounded bg-muted motion-safe:animate-pulse"
-								aria-hidden="true"
-							></div>
-							<span class="sr-only">Loading</span>
-						{/if}
-					</dd>
-				{/if}
-			</dl>
+			</p>
 
 			{#if retired}
 				<!-- Some graded mistakes cannot be served now: taken out of the bank, switched off, or in
@@ -960,7 +781,7 @@
 				{/if}
 			</div>
 
-			<div class="mt-5 flex flex-col gap-2.5 border-t pt-4">
+			<div class="mt-3">
 				{#if mistakesRun}
 					{#if plan.error}
 						<p class="text-sm text-muted-foreground">
@@ -974,16 +795,17 @@
 							>
 						</p>
 					{:else}
-						<p class="text-sm">Retrying mistakes doesn't use your daily questions.</p>
+						<p class="text-sm text-muted-foreground">
+							Retrying mistakes doesn't use your daily questions.
+						</p>
 					{/if}
 				{:else if usage}
-					<p class="text-sm" aria-live="polite">
-						This uses <span class={cn('font-semibold tabular', over && 'text-danger')}
-							>{num(total)}</span
-						>
-						of your <span class="font-semibold tabular">{num(left)}</span> questions left today.
+					<p class="text-sm text-muted-foreground tabular" aria-live="polite">
+						Uses {num(total)} of your
+						<span class={cn('font-medium', over ? 'text-danger' : 'text-foreground')}
+							>{num(left)}</span
+						> questions left today
 					</p>
-					<DailyMeter {left} limit={usage.dailyLimit} using={total} />
 				{:else if plan.error}
 					<p class="text-sm text-muted-foreground">
 						We could not check today's question limit.
@@ -994,19 +816,19 @@
 						>
 					</p>
 				{:else}
-					<div class="flex flex-col gap-2.5" aria-hidden="true">
-						<div class="h-5 w-64 max-w-full rounded bg-muted motion-safe:animate-pulse"></div>
-						<div class="h-2 rounded-full bg-muted motion-safe:animate-pulse"></div>
-					</div>
+					<div
+						class="h-5 w-64 max-w-full rounded bg-muted motion-safe:animate-pulse"
+						aria-hidden="true"
+					></div>
 				{/if}
 			</div>
 
 			<!-- Cloudflare Turnstile: the server checks its token before it builds the exam -->
-			<div class="mt-5">
+			<div class="mt-4">
 				<TurnstileCheck bind:this={check} action="start-exam" ontoken={setToken} />
 			</div>
 
-			<div class="mt-5 flex flex-col gap-2">
+			<div class="mt-4 flex flex-col gap-2">
 				{#if !blocker}
 					<Button onclick={start} disabled={starting} class={cn(pill, 'w-full')}>
 						{starting ? `Starting your ${noun}…` : startLabel}
@@ -1026,7 +848,6 @@
 						{blocker}
 					</p>
 				{/if}
-				<Button href={resolve('app')} variant="ghost" class={cn(pill, 'w-full')}>Cancel</Button>
 			</div>
 		</Panel>
 	</div>
