@@ -84,6 +84,10 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'college/language/english-grammar/4-sentence-order', title: 'Put sentences in order' },
 	{ id: 'college/language/english-grammar/5-perfect-tenses', title: 'Perfect tenses and verbs' },
 	{ id: 'college/language/english-grammar/6-prepositions', title: 'Prepositions' },
+	{
+		id: 'college/language/english-grammar/7-commas-and-semicolons',
+		title: 'Commas and semicolons'
+	},
 	{ id: 'college/language/filipino-vocabulary/1-kahulugan', title: 'Word meanings in Filipino' },
 	{ id: 'college/language/filipino-grammar/1-ng-at-nang', title: 'When to use ng and nang' },
 	{ id: 'college/language/filipino-grammar/2-aspekto-at-pokus', title: 'Filipino verbs' },
