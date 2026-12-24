@@ -29,6 +29,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'college/math/geometry/5-conic-sections', title: 'Conic sections' },
 	{ id: 'college/math/statistics/1-mean-median-mode', title: 'Mean, median and mode' },
 	{ id: 'college/math/statistics/2-probability', title: 'Counting and probability' },
+	{ id: 'college/math/statistics/3-spread-and-position', title: 'Spread and position' },
 	{ id: 'college/math/trigonometry/1-right-triangles', title: 'Sine, cosine and tangent' },
 	{ id: 'college/math/trigonometry/2-unit-circle', title: 'Special angles' },
 	// College science
