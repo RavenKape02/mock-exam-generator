@@ -73,14 +73,16 @@
 		className
 	)}
 >
-	<!-- Drawn once measured, so it starts in its place instead of growing out of the corner. -->
+	<!-- Drawn once measured, so it starts in its place instead of growing out of the corner. Its spring
+	     goes a little too far, so it is cut at the track: past it, a row that scrolls shows a scrollbar. -->
 	{#if indicator.w}
-		<span
-			class="absolute top-[3px] bottom-[3px] left-0 rounded-full bg-card shadow-[0_1px_3px_rgb(24_23_29/0.12)] transition-[transform,width] duration-[380ms] ease-spring"
-			style:width="{indicator.w}px"
-			style:transform="translateX({indicator.x}px)"
-			aria-hidden="true"
-		></span>
+		<span class="absolute inset-0 overflow-hidden rounded-full" aria-hidden="true">
+			<span
+				class="absolute top-[3px] bottom-[3px] left-0 rounded-full bg-card shadow-[0_1px_3px_rgb(24_23_29/0.12)] transition-[transform,width] duration-[380ms] ease-spring"
+				style:width="{indicator.w}px"
+				style:transform="translateX({indicator.x}px)"
+			></span>
+		</span>
 	{/if}
 	{#each options as option (option.value)}
 		<button
