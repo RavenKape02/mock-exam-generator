@@ -116,6 +116,7 @@ export const LESSONS: readonly LessonInfo[] = [
 		title: 'Perimeter, area and volume'
 	},
 	{ id: 'high_school/math/geometry-measurement/3-metric-units', title: 'Metric units' },
+	{ id: 'high_school/math/geometry-measurement/4-circles', title: 'Circles' },
 	{ id: 'high_school/math/data-probability/1-average-and-chance', title: 'Average and chance' },
 	// High school english
 	{ id: 'high_school/english/vocabulary/1-clues-and-word-parts', title: 'Clues and word parts' },
