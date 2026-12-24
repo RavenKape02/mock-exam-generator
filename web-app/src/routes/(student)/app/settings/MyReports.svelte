@@ -6,13 +6,11 @@
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
-	import Flag from '@lucide/svelte/icons/flag';
 	import LoadError from '#lib/components/common/LoadError.svelte';
 	import Panel from '#lib/components/student/Panel.svelte';
 	import { longDate } from '#lib/components/student/format.js';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { Button } from '#lib/components/ui/button/index.js';
-	import * as Empty from '#lib/components/ui/empty/index.js';
 	import { listMyReports, type MyReportRow } from '#lib/api/reports.js';
 	import { resource } from '#lib/api/resource.svelte.js';
 	import { snippetText } from '#lib/components/exam/exam.js';
@@ -24,14 +22,6 @@
 	} from '#lib/data/reports.js';
 	import { SUBJECTS } from '#lib/data/subjects.js';
 	import { cn } from '#lib/utils.js';
-
-	interface Props {
-		/** Entrance order in the Settings grid */
-		i?: number;
-		class?: string;
-	}
-
-	let { i, class: className }: Props = $props();
 
 	/** The API sends at most this many (the newest). */
 	const LIMIT = 50;
@@ -69,7 +59,7 @@
 	>
 {/snippet}
 
-<Panel title="Your reports" titleId="my-reports-title" {i} class={className}>
+<Panel title="Your reports" titleId="my-reports-title">
 	<p class="sr-only" role="status">{loadingMessage}</p>
 	{#if reports.error && !reports.current}
 		<LoadError
@@ -82,7 +72,7 @@
 		<!-- Loading: three rows laid out like the real ones, their words in grey -->
 		<ul class="flex flex-col divide-y divide-border" aria-busy="true" aria-hidden="true" inert>
 			{#each ['Question 12 · Mathematics', 'Question 48 · Science', 'Question 7 · Reading'] as head, k (k)}
-				<li class="flex flex-col gap-2 py-3.5 first:pt-0 last:pb-0 md:flex-row md:items-center">
+				<li class="flex flex-col gap-2 py-2.5 first:pt-0 last:pb-0 md:flex-row md:items-center">
 					<div class="flex min-w-0 flex-1 flex-col gap-1">
 						<div class="flex items-center justify-between gap-3">
 							<p class="text-sm font-medium">{@render grey(head)}</p>
@@ -101,20 +91,14 @@
 			{/each}
 		</ul>
 	{:else if items.length === 0}
-		<Empty.Root class="py-8">
-			<Empty.Header>
-				<Empty.Media variant="icon"><Flag /></Empty.Media>
-				<Empty.Title>You haven't reported any questions.</Empty.Title>
-				<Empty.Description>
-					If a question looks wrong, use Report a problem on the exam's review.
-				</Empty.Description>
-			</Empty.Header>
-		</Empty.Root>
+		<p class="text-sm leading-relaxed text-muted-foreground">
+			None yet. If a question looks wrong, report it from the exam's review.
+		</p>
 	{:else}
 		<ul class="flex flex-col divide-y divide-border" aria-labelledby="my-reports-title">
 			{#each items as r (r.id)}
 				{@const outcome = studentOutcome(r)}
-				<li class="flex flex-col gap-2 py-3.5 first:pt-0 last:pb-0 md:flex-row md:items-center">
+				<li class="flex flex-col gap-2 py-2.5 first:pt-0 last:pb-0 md:flex-row md:items-center">
 					<div class="flex min-w-0 flex-1 flex-col gap-1">
 						<div class="flex items-start justify-between gap-3">
 							<p class="flex min-w-0 items-center gap-2 text-sm font-medium">
