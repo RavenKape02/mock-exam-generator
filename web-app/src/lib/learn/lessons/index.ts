@@ -93,6 +93,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'college/language/filipino-vocabulary/1-kahulugan', title: 'Word meanings in Filipino' },
 	{ id: 'college/language/filipino-grammar/1-ng-at-nang', title: 'When to use ng and nang' },
 	{ id: 'college/language/filipino-grammar/2-aspekto-at-pokus', title: 'Filipino verbs' },
+	{ id: 'college/language/filipino-grammar/3-baybay', title: 'Filipino spelling' },
 	// High school science
 	{ id: 'high_school/science/scientific-investigation/1-fair-test', title: 'A fair test' },
 	{ id: 'high_school/science/life-science/1-living-things', title: 'Bodies, plants and animals' },
