@@ -73,6 +73,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'college/language/english-vocabulary/3-word-pack-1', title: 'Word pack 1: People' },
 	{ id: 'college/language/english-vocabulary/4-word-pack-2', title: 'Word pack 2: Arguments' },
 	{ id: 'college/language/english-vocabulary/5-word-pack-3', title: 'Word pack 3: Change' },
+	{ id: 'college/language/english-vocabulary/6-word-pack-4', title: 'Word pack 4: Tone' },
 	{ id: 'college/language/english-grammar/1-agreement-and-tense', title: 'Agreement and tense' },
 	{
 		id: 'college/language/english-grammar/2-pronouns-and-modifiers',
