@@ -109,6 +109,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'high_school/math/ratio-rates/1-ratio-and-speed', title: 'Ratio and speed' },
 	{ id: 'high_school/math/ratio-rates/2-proportion', title: 'Proportion' },
 	{ id: 'high_school/math/algebra/1-letters-for-numbers', title: 'Letters for numbers' },
+	{ id: 'high_school/math/algebra/2-like-terms', title: 'Like terms' },
 	{ id: 'high_school/math/geometry-measurement/1-angles-and-shapes', title: 'Angles and shapes' },
 	{
 		id: 'high_school/math/geometry-measurement/2-area-and-volume',
