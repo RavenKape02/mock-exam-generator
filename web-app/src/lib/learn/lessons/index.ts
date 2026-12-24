@@ -161,7 +161,8 @@ export const LESSONS: readonly LessonInfo[] = [
 	{
 		id: 'high_school/abstract/number-letter-symbol/1-number-and-letter-patterns',
 		title: 'Number and letter patterns'
-	}
+	},
+	{ id: 'high_school/abstract/number-letter-symbol/2-letter-series', title: 'Letter series' }
 ];
 
 /** A topic's lessons, in order. */
