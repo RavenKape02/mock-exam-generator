@@ -144,6 +144,10 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'high_school/english/grammar-usage/6-linking-words', title: 'Linking words' },
 	{ id: 'high_school/english/grammar-usage/7-describing-words', title: 'Describing words' },
 	{
+		id: 'high_school/english/grammar-usage/8-plurals-and-apostrophes',
+		title: 'One, many and who owns it'
+	},
+	{
 		id: 'high_school/english/reading-comprehension/1-read-and-prove',
 		title: 'Read, answer, prove it'
 	},
