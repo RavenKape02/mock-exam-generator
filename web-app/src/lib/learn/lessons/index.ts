@@ -130,6 +130,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'high_school/english/vocabulary/5-word-pack-1', title: 'Word pack 1: People' },
 	{ id: 'high_school/english/vocabulary/6-word-pack-2', title: 'Word pack 2: Feelings' },
 	{ id: 'high_school/english/vocabulary/7-word-pack-3', title: 'Word pack 3: Actions' },
+	{ id: 'high_school/english/vocabulary/8-word-pack-4', title: 'Word pack 4: How much' },
 	{ id: 'high_school/english/analogies/1-name-the-link', title: 'Name the link' },
 	{ id: 'high_school/english/grammar-usage/1-agreement-and-tense', title: 'Agreement and tense' },
 	{
