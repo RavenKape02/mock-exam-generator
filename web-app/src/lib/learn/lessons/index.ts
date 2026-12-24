@@ -140,6 +140,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	},
 	{ id: 'high_school/english/grammar-usage/3-perfect-tenses', title: 'Perfect tenses' },
 	{ id: 'high_school/english/grammar-usage/4-irregular-verbs', title: 'Irregular verbs' },
+	{ id: 'high_school/english/grammar-usage/5-tricky-agreement', title: 'Tricky agreement' },
 	{
 		id: 'high_school/english/reading-comprehension/1-read-and-prove',
 		title: 'Read, answer, prove it'
