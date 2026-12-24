@@ -25,6 +25,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	{ id: 'college/math/geometry/1-angles-and-triangles', title: 'Angles and triangles' },
 	{ id: 'college/math/geometry/2-area-and-volume', title: 'Area, volume and circles' },
 	{ id: 'college/math/geometry/3-similar-and-right-triangles', title: 'Triangles that match' },
+	{ id: 'college/math/geometry/4-circle-angles', title: 'Circle angles' },
 	{ id: 'college/math/statistics/1-mean-median-mode', title: 'Mean, median and mode' },
 	{ id: 'college/math/statistics/2-probability', title: 'Counting and probability' },
 	{ id: 'college/math/trigonometry/1-right-triangles', title: 'Sine, cosine and tangent' },
