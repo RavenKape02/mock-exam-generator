@@ -47,7 +47,7 @@
 	let dateOpen = $state(false);
 	let dateFailed = $state(false);
 	/** The date form comes after the page: its fields weigh as much as the rest of Learn. */
-	let ExamDate = $state.raw<typeof import('./ExamDate.svelte').default>();
+	let ExamDate = $state.raw<typeof import('#lib/components/learn/ExamDate.svelte').default>();
 
 	const home = $derived(homes[level]);
 
@@ -129,7 +129,7 @@
 
 	// ---- Exam date -------------------------------------------------------------------------------
 	async function fetchDateForm() {
-		ExamDate ??= (await import('./ExamDate.svelte')).default;
+		ExamDate ??= (await import('#lib/components/learn/ExamDate.svelte')).default;
 	}
 
 	async function openDate() {
