@@ -18,16 +18,15 @@
 
 	interface Props {
 		home: LearnHome;
-		class?: string;
 	}
 
-	let { home, class: className }: Props = $props();
+	let { home }: Props = $props();
 
 	interface Row {
 		title: string;
 		note: string;
-		/** The main button's words */
-		action: string;
+		/** The main button's word. The title says the rest. */
+		action: 'Start' | 'Continue';
 		href: string;
 		done: boolean;
 	}
@@ -48,7 +47,7 @@
 				note: done
 					? `${questions(task.count)} reviewed today`
 					: `${questions(task.count)} you got wrong before`,
-				action: 'Start review',
+				action: 'Start',
 				href: playHref(`review=${home.level}`),
 				done
 			};
@@ -65,7 +64,7 @@
 						: lastOn
 							? `Your last one was on ${shortDate(lastOn)}`
 							: 'It shows which topics to work on',
-				action: open ? 'Continue exam' : 'Set up exam',
+				action: open ? 'Continue' : 'Start',
 				href: resolve(open ? `app/exams/${open}` : 'app/exams/new'),
 				done
 			};
@@ -74,8 +73,8 @@
 		if (task.kind === 'lesson') {
 			return {
 				title: task.lesson.title,
-				note: done ? 'Lesson finished today' : `A short lesson in ${name ?? 'your weakest topic'}`,
-				action: 'Start lesson',
+				note: done ? 'Lesson finished today' : `Lesson in ${name ?? 'your weakest topic'}`,
+				action: 'Start',
 				href: playHref(`lesson=${task.lesson.id}`),
 				done
 			};
@@ -88,8 +87,8 @@
 				? 'Finished today'
 				: started
 					? `${questions(left)} left`
-					: `${questions(size)} you have not seen yet`,
-			action: `${started ? 'Continue' : 'Start'} Quick ${size}`,
+					: `${size} new question${size === 1 ? '' : 's'}`,
+			action: started ? 'Continue' : 'Start',
 			href: playHref(`quick=${home.level}/${task.subject}/${task.topic}`),
 			done
 		};
@@ -97,50 +96,56 @@
 </script>
 
 {#snippet words(row: Row)}
-	<span class="min-w-0 flex-1">
+	<!-- With very large text the button goes under the words. -->
+	<span class="min-w-0 flex-1 @max-[12rem]:basis-[calc(100%-2rem)]">
 		<span
-			class={cn('block leading-snug font-medium text-balance', row.done && 'text-muted-foreground')}
+			class={cn(
+				'block text-[0.9375rem] leading-snug font-medium',
+				row.done && 'text-muted-foreground'
+			)}
 		>
 			{#if row.done}<span class="sr-only">Done: </span>{/if}{row.title}
 		</span>
-		<span class="mt-0.5 block text-sm text-muted-foreground tabular">{row.note}</span>
+		<span class="block text-xs leading-relaxed text-muted-foreground tabular">{row.note}</span>
 	</span>
 {/snippet}
 {#snippet todo()}
-	<span class="m-0.5 size-6 flex-none rounded-full border-2 border-input" aria-hidden="true"></span>
+	<span class="size-5 flex-none rounded-full border-2 border-input" aria-hidden="true"></span>
 {/snippet}
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- every href here is built with resolve() -->
-<Panel title="Today" class={className}>
+<Panel title="Today">
 	{#if rows.length && next < 0}
-		<p class="mb-2 text-lg leading-snug font-semibold tracking-[-0.02em]">That's it for today.</p>
+		<p class="mb-3 text-sm font-medium">That's it for today.</p>
 	{:else if !rows.length}
 		<p class="text-sm leading-relaxed text-muted-foreground">
-			Nothing is planned for today. Pick any topic below.
+			Nothing is planned for today. Pick any topic.
 		</p>
 	{/if}
-	<ul class="-my-1 flex flex-col divide-y divide-border">
+	<ul class="-mt-2 -mb-2 flex flex-col divide-y divide-border @max-[12rem]:hyphens-auto">
 		{#each rows as row, i (row.href)}
 			<li>
 				{#if row.done}
-					<div class="flex min-h-16 items-center gap-3 py-3">
-						<ChalkMark kind="right" />
+					<div class="flex min-h-14 items-center gap-3 py-2">
+						<ChalkMark kind="right" class="size-5" />
 						{@render words(row)}
 					</div>
 				{:else if i === next}
-					<div class="flex flex-wrap items-center gap-3 py-3">
+					<div class="flex min-h-14 items-center gap-3 py-2 @max-[12rem]:flex-wrap">
 						{@render todo()}
 						{@render words(row)}
-						<Button href={row.href} class={cn(pill, 'w-full @md:w-auto')}>{row.action}</Button>
+						<Button href={row.href} class={cn(pill, 'px-4 pointer-fine:min-h-9')}>
+							{row.action}<span class="sr-only">: {row.title}</span>
+						</Button>
 					</div>
 				{:else}
 					<a
 						href={row.href}
-						class="-mx-2 flex min-h-16 touch-manipulation items-center gap-3 rounded-xl px-2 py-3 transition-colors duration-150 hover:bg-muted"
+						class="-mx-2 flex min-h-14 touch-manipulation items-center gap-3 rounded-xl px-2 py-2 transition-colors duration-150 hover:bg-muted"
 					>
 						{@render todo()}
 						{@render words(row)}
-						<ChevronRight class="size-4.5 flex-none text-muted-foreground" aria-hidden="true" />
+						<ChevronRight class="size-4 flex-none text-muted-foreground" aria-hidden="true" />
 					</a>
 				{/if}
 			</li>

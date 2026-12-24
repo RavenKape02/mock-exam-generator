@@ -1,9 +1,4 @@
-// The Learn tab's grid, shared with its skeleton so nothing moves when the data arrives.
+// The Learn tab's two columns, shared with its skeleton so nothing moves when the data arrives:
+// today beside the topics, or above them when there is no room.
 
-export const GRID = 'grid grid-cols-1 gap-3.5 lg:grid-cols-12';
-
-export const AREAS = {
-	today: 'lg:col-span-8',
-	board: 'lg:col-span-4',
-	topics: 'lg:col-span-12'
-};
+export const GRID = 'grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[21rem_minmax(0,1fr)]';

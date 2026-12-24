@@ -22,7 +22,7 @@
 	import { studyLevel } from '#lib/state/level.svelte.js';
 	import type { ExamLevel, SubjectSlug } from '#lib/types.js';
 	import type { PageProps } from './$types';
-	import { AREAS, GRID } from './grid.js';
+	import { GRID } from './grid.js';
 	import Skeleton from './Skeleton.svelte';
 	import StudyBoard from './StudyBoard.svelte';
 	import Today from './Today.svelte';
@@ -157,8 +157,8 @@
 	<title>Learn · Oplan Aral</title>
 </svelte:head>
 
-<div data-learn>
-	<PageHeader title={data.head.title} description={data.head.description}>
+<div data-learn class="wrap-break-word">
+	<PageHeader title={data.head.title}>
 		{#snippet actions()}
 			<!-- With large text the switch scrolls sideways in its own box, not the page. -->
 			<div class="-m-1 max-w-[calc(100vw-2.5rem)] overflow-x-auto p-1">
@@ -193,14 +193,16 @@
 
 	{#if home}
 		<div class={GRID}>
-			<Today {home} class={AREAS.today} />
-			<StudyBoard {home} ondate={openDate} class={AREAS.board} />
+			<div class="flex flex-col gap-3.5">
+				<Today {home} />
+				<StudyBoard {home} ondate={openDate} />
+			</div>
 			{#if subject}
 				<Topics
 					{home}
 					{subject}
+					from={page.url.searchParams.get('topic')}
 					onsubject={(next) => keepInAddress({ level, subject: next })}
-					class={AREAS.topics}
 				/>
 			{/if}
 		</div>
