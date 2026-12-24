@@ -70,6 +70,7 @@ export const LESSONS: readonly LessonInfo[] = [
 	// College language
 	{ id: 'college/language/english-vocabulary/1-word-parts', title: 'Word parts' },
 	{ id: 'college/language/english-vocabulary/2-idioms', title: 'Idioms' },
+	{ id: 'college/language/english-vocabulary/3-word-pack-1', title: 'Word pack 1: People' },
 	{ id: 'college/language/english-grammar/1-agreement-and-tense', title: 'Agreement and tense' },
 	{
 		id: 'college/language/english-grammar/2-pronouns-and-modifiers',
