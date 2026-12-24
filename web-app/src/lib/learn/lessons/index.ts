@@ -76,6 +76,7 @@ export const LESSONS: readonly LessonInfo[] = [
 		id: 'high_school/science/earth-space/3-rocks-and-inside-earth',
 		title: 'Rocks and inside the Earth'
 	},
+	{ id: 'high_school/science/earth-space/4-space', title: 'Planets, stars and comets' },
 	// High school math
 	{
 		id: 'high_school/math/numbers-operations/1-place-value-and-order',
