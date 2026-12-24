@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Attachment } from 'svelte/attachments';
+	import { resolve } from '$app/paths';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { ApiError } from '#lib/api/client.js';
 	import { getClerkUI } from '#lib/auth/clerk.js';
@@ -19,12 +20,18 @@
 		if (!raw) return undefined;
 		try {
 			const target = new URL(raw, location.origin);
-			if (target.origin !== location.origin) return undefined;
+			// A path that starts with // would be read as another site's address
+			if (target.origin !== location.origin || target.pathname.startsWith('//')) return undefined;
 			return target.pathname + target.search + target.hash;
 		} catch {
 			return undefined;
 		}
 	}
+
+	/** The other form, going back to the same page afterwards: Clerk's own link forgets it. */
+	const otherForm = (path: 'login' | 'signup', back: string) =>
+		`${resolve(path)}?redirect_url=${encodeURIComponent(back)}`;
+
 	let message = $state('');
 
 	/** Each try mounts Clerk's screen into a fresh element. */
@@ -72,13 +79,21 @@
 				if (mode === 'sign-in') {
 					clerk.mountSignIn(target, {
 						routing: 'hash',
-						...(back && { fallbackRedirectUrl: back, signUpFallbackRedirectUrl: back })
+						...(back && {
+							fallbackRedirectUrl: back,
+							signUpFallbackRedirectUrl: back,
+							signUpUrl: otherForm('signup', back)
+						})
 					});
 					unmount = () => clerk.unmountSignIn(target);
 				} else {
 					clerk.mountSignUp(target, {
 						routing: 'hash',
-						...(back && { fallbackRedirectUrl: back, signInFallbackRedirectUrl: back })
+						...(back && {
+							fallbackRedirectUrl: back,
+							signInFallbackRedirectUrl: back,
+							signInUrl: otherForm('login', back)
+						})
 					});
 					unmount = () => clerk.unmountSignUp(target);
 				}
